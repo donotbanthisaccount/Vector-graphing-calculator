@@ -158,7 +158,7 @@ input.param-bound{background:#fff!important;color:#526984!important;border:1px s
 @media(max-width:640px){.parameter-slider{padding-left:23px}.param-bound{width:35px}.param-value{min-width:40px}}
 /* Type selectors are removed: math expressions determine their own visualization. */
 .expr-controls{margin-left:62px;margin-top:0;min-height:16px}
-.typehint{font-size:10px;font-weight:500;color:#8498af}.value-result{font:14px ui-monospace,Consolas,monospace;color:#2674b7;padding:0px 14px 9px 62px}.value-result:empty{display:none}.vg-scalar-answer{min-height:20px;overflow-wrap:anywhere;padding:2px 0}.vg-scalar-answer .katex{font-size:1.05em}#answerExact[aria-pressed="true"],#answerDecimal[aria-pressed="true"]{background:#2674b7;color:white;border-color:#2674b7}.axis-indicator{position:absolute;left:18px;bottom:60px;padding:7px 10px;background:#eaf3ffed;border:1px solid #bbd6f1;border-radius:6px;color:#245c93;font-size:12px;pointer-events:none}.axis-indicator[hidden]{display:none}
+.typehint{font-size:10px;font-weight:500;color:#8498af}.value-result{font:14px ui-monospace,Consolas,monospace;color:#2674b7;padding:0px 14px 9px 62px}.value-result:empty{display:none}.vg-scalar-answer{min-height:20px;overflow-wrap:anywhere;padding:2px 0}.vg-scalar-answer .katex{font-size:1.05em}#expressions>.expr .vg-answer-toggles{display:flex;gap:2px;height:20px;flex:none;align-items:center}#expressions>.expr .vg-answer-toggles[hidden]{display:none!important}#expressions>.expr .vg-answer-toggle{box-sizing:border-box;height:20px;min-height:20px;padding:0 4px;border:1px solid #9aafc3;border-radius:4px;background:transparent;color:inherit;font:600 9px/18px system-ui,sans-serif;cursor:pointer;white-space:nowrap}#expressions>.expr .vg-answer-toggle[aria-pressed="true"]{background:#2674b7;color:white;border-color:#2674b7}#expressions>.expr .vg-answer-toggle:focus-visible{outline:2px solid #3299ff;outline-offset:1px}.axis-indicator{position:absolute;left:18px;bottom:60px;padding:7px 10px;background:#eaf3ffed;border:1px solid #bbd6f1;border-radius:6px;color:#245c93;font-size:12px;pointer-events:none}.axis-indicator[hidden]{display:none}
 #vectorLengthScale{width:100%;accent-color:#3f8dd5}
 
 .viewport-settings{border:1px solid #e2eaf4;background:#fbfdff;border-radius:10px;padding:12px;margin:10px 0;display:grid;gap:9px}
@@ -565,7 +565,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <div class="vp-bound-row"><b style="color:#148c64">Y</b><input aria-label="Y minimum" id="bound-y-min" step="any" type="number"/><input aria-label="Y maximum" id="bound-y-max" step="any" type="number"/></div>
 <div class="vp-bound-row"><b style="color:#4375cb">Z</b><input aria-label="Z minimum" id="bound-z-min" step="any" type="number"/><input aria-label="Z maximum" id="bound-z-max" step="any" type="number"/></div>
 <div aria-live="polite" class="vp-error" id="boundsError"></div></div>
-<div class="viewport-settings"><div class="vp-head"><strong>Number formatting</strong></div><div class="axes-setting" role="group" aria-label="Scalar answer format"><button class="btn" id="answerExact" type="button" aria-pressed="true">Exact</button><button class="btn" id="answerDecimal" type="button" aria-pressed="true">Decimal</button></div><div class="typehint">Select either or both. Unsupported exact results show an approximation.</div>
+<div class="viewport-settings"><div class="vp-head"><strong>Number formatting</strong></div>
 <div class="setting"><div><label class="fieldlabel" for="decimals">Maximum decimal places</label><select id="decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option selected="" value="4">4</option></select></div>
 <div><label class="fieldlabel" for="sciDigits">Scientific notation decimals</label><select id="sciDigits"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option selected="" value="3">3</option></select></div></div></div>
 <div class="setting"><div style="display:none"><input id="span" type="number" value="6"/></div><div><label class="fieldlabel" for="mesh">Surface quality</label><select id="mesh"><option value="28">Fast</option><option selected="" value="42">Balanced</option><option value="65">Detailed</option></select></div></div><div class="new-settings viewport-settings"><label class="check-setting"><input checked="" id="zeroSlice" type="checkbox"/><span><b>Show 3D graphs in 2D</b></span></label><div class="cloud-setting"><div class="setting-label"><label for="cloudDensity">3D ray samples / pixel</label><output id="cloudDensityLabel">18 ray samples / pixel</output></div><input id="cloudDensity" max="40" min="8" step="2" type="range" value="18"/></div>
@@ -1166,7 +1166,15 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
      if(!a.length)throw Error('Enter a trigonometric argument');
      result.push(...wrap([token,...wrap(expandTrig(a)),{t:'^'},...wrap(expandTrig(power))]));j=k-1;continue;
     }
-    if(scalarAtom(arg)){result.push(token,...wrap([arg]));j++;continue;}
+    if(scalarAtom(arg)){
+     let k=j+1;
+     if(tokens[k].t==='n'&&tokens[k+1]?.t==='name'&&['pi','tau'].includes(tokens[k+1].v))k++;
+     if(tokens[k].t==='name'&&['pi','tau'].includes(tokens[k].v)){
+      if(tokens[k+1]?.t==='/'&&scalarAtom(tokens[k+2]))k+=2;
+      result.push(token,...wrap(tokens.slice(j+1,k+1)));j=k;continue;
+     }
+     result.push(token,...wrap([arg]));j++;continue;
+    }
    }
    result.push(token);
   }
@@ -2428,7 +2436,18 @@ function mathEditorShortcut(input,event){
   }
  }
  if(event.key===')'&&a===b){
-  const end=vgOperatorExitPosition(input.value,a);
+  let end=vgOperatorExitPosition(input.value,a);
+  const pairs=easyMathPairs(input.value);
+  while(input.value[end]==='}'){
+   const open=pairs.get(end);
+   if(open===undefined||!input.value.slice(open+1,end).trim())break;
+   // Only skip a completed fraction denominator if the visible ) is
+   // outside it. The matched denominator may itself contain parentheses.
+   const fraction=easyFractionRanges(input.value).find(f=>f.denEnd===end);
+   if(!fraction)break;
+   try{checkVariables(compiled(input.value.slice(open+1,end)));}catch{break}
+   end=vgOperatorExitPosition(input.value,end+1);
+  }
   // A bare inner trig argument may be followed by an enclosing parenthesis.
   // Close that visible group rather than inserting an unmatched parenthesis.
   if(end>a&&input.value[end]===')'){
@@ -2690,13 +2709,21 @@ function renderRows(focusId=null,constantMode=false){
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
-   extend.hidden=!canExtend3D(kind);extend.classList.toggle('off',!extends3D(entry));
+   extend.hidden=!canExtend3D(kind);answerToggles.hidden=constantMode||kind!=='value';extend.classList.toggle('off',!extends3D(entry));
    extend.textContent=extends3D(entry)?'3D ↗':'3D —';extend.title='Extend to 3D (extrude along the unused coordinate)';
    extend.setAttribute('aria-pressed',String(extends3D(entry)));
   }
   extend.onclick=()=>{entry.extend3d=!extends3D(entry);updateExtend();schedule();save()};
   const rowAnchor=document.createElement('label');rowAnchor.className='frame-anchor';const rowAnchorCheck=document.createElement('input');rowAnchorCheck.type='checkbox';rowAnchor.append(rowAnchorCheck,document.createTextNode('On curve'));rowAnchor.title='Anchor Frenet vector on its curve; otherwise at O';rowAnchorCheck.onchange=()=>{entry.anchorOnCurve=rowAnchorCheck.checked;anchor.checked=rowAnchorCheck.checked;schedule();save()};anchor.addEventListener('change',()=>rowAnchorCheck.checked=anchor.checked);
-  actions.append(rowAnchor,extend,del);line.append(number,toggle,math,actions);box.append(stylePanel);
+  const answerToggles=document.createElement('div');answerToggles.className='vg-answer-toggles';answerToggles.hidden=true;answerToggles.setAttribute('role','group');answerToggles.setAttribute('aria-label','Answer format for this expression');
+  for(const [key,label] of [['exact','Exact'],['decimal','Decimal']]){
+   const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title='Toggle '+label.toLowerCase()+' answer for this expression';
+   button.setAttribute('aria-pressed',String(vgRowAnswerSettings(entry)[key]));
+   button.onmousedown=event=>event.preventDefault();
+   button.onclick=()=>{entry[key+'Answer']=!vgRowAnswerSettings(entry)[key];button.setAttribute('aria-pressed',String(entry[key+'Answer']));refreshValueRows();save()};
+   answerToggles.append(button);
+  }
+  actions.append(rowAnchor,extend,del,answerToggles);line.append(number,toggle,math,actions);box.append(stylePanel);
   let result=document.createElement('div');result.className='value-result';result.setAttribute('aria-live','polite');
   let err=document.createElement('div');err.className='exprerror';
   let slider=document.createElement('div');slider.className='parameter-slider';
@@ -2752,7 +2779,7 @@ function renderRows(focusId=null,constantMode=false){
    if(easyInProgress)err.style.display='none';
    result.textContent='';
    if(valid){try{const kind=resolvedKind(entry);
-    if(kind==='value'){const ast=checkVariables(compiled(entry.text)),n=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(result,ast,n);}
+    if(kind==='value'){const ast=checkVariables(compiled(entry.text)),n=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(result,ast,n,entry);}
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')result.textContent='= ⟨'+evalVector(entry.text,{x:0,y:0,z:0,t:0}).map(formatNumber).join(', ')+'⟩';
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
@@ -2877,11 +2904,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const n=BigInt(digits||'0')*(m[1]==='-'?-1n:1n);
    return e>=0?rat(n*10n**BigInt(e)):rat(n,10n**BigInt(-e));
   };
-  const key=(p,rad)=>p+';'+rad.map(([v,n,d])=>v+':'+n+'/'+d).join(',');
-  const map=(c,rad=[],p=0)=>c[0]===0n?new Map():new Map([[key(p,rad),{c,rad,p}]]);
+  const key=(p,rad,g=0)=>p+';'+rad.map(([v,n,d])=>v+':'+n+'/'+d).join(',')+';'+g;
+  const map=(c,rad=[],p=0,g=0)=>c[0]===0n?new Map():new Map([[key(p,rad,g),{c,rad,p,g}]]);
   const Q=(n,d=1n)=>map(rat(BigInt(n),BigInt(d)));
   const one=()=>Q(1),zero=()=>Q(0);
-  const put=(out,t)=>{tick();const k=key(t.p,t.rad),old=out.get(k),c=old?addR(old.c,t.c):t.c;if(c[0])out.set(k,{...t,c});else out.delete(k);if(out.size>32)fail();return out};
+  const put=(out,t)=>{tick();const k=key(t.p,t.rad,t.g),old=out.get(k),c=old?addR(old.c,t.c):t.c;if(c[0])out.set(k,{...t,c});else out.delete(k);if(out.size>32)fail();return out};
   const sum=(a,b,sign=1)=>{const out=new Map(a);for(const t of b.values())put(out,{...t,c:sign===1?t.c:negR(t.c)});return out};
   const factor=n=>{
    n=abs(n);if(n>1000000000000n)fail();
@@ -2899,12 +2926,30 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     coeff=whole>=0n?mulR(coeff,rat(limit(prime**whole))):divR(coeff,rat(limit(prime**(-whole))));
     if(rem)rad.push([prime,rem,d]);
    }
-   return {c:coeff,rad,p};
+   return {c:coeff,rad,p,g:0};
   };
-  const mult=(a,b)=>{const out=new Map();for(const x of a.values())for(const y of b.values())put(out,radNormalize(mulR(x.c,y.c),[...x.rad,...y.rad],x.p+y.p));return out};
-  const rational=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p||t.rad.length)fail();return t.c};
+  // u is positive and u^2=10-2sqrt(5), so products reduce exactly.
+  const u=()=>map(rat(1n),[],0,1);
+  const sqrt5=()=>map(rat(1n),[[5n,1n,2n]]);
+  const uSquared=()=>sum(Q(10),map(rat(-2n),[[5n,1n,2n]]));
+  const mult=(a,b)=>{
+   const out=new Map();
+   for(const x of a.values())for(const y of b.values()){
+    const t=radNormalize(mulR(x.c,y.c),[...x.rad,...y.rad],x.p+y.p),g=(x.g||0)+(y.g||0);
+    if(g<2)put(out,{...t,g});
+    else for(const z of uSquared().values())put(out,radNormalize(mulR(t.c,z.c),[...t.rad,...z.rad],t.p+z.p));
+   }
+   return out;
+  };
+  const splitU=a=>{const A=new Map(),B=new Map();for(const t of a.values())put(t.g?B:A,{...t,g:0});return [A,B]};
+  const rational=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p||t.rad.length||t.g)fail();return t.c};
   const div=(a,b)=>{
    if(!b.size)undef();
+   if([...b.values()].some(t=>t.g)){
+    const [A,B]=splitU(b),conjugate=sum(A,mult(B,u()),-1),den=mult(b,conjugate);
+    if([...den.values()].some(t=>t.g))fail();
+    return div(mult(a,conjugate),den);
+   }
    if(b.size===1){const t=b.values().next().value,inv=radNormalize(divR([1n,1n],t.c),t.rad.map(([p,n,d])=>[p,-n,d]),-t.p);return mult(a,map(inv.c,inv.rad,inv.p))}
    // Rationalize a binomial of square radicals by its conjugate.
    if(b.size===2){const [x,y]=b.values();if(x.p===y.p&&[...x.rad,...y.rad].every(q=>q[2]===2n)){
@@ -2918,12 +2963,18 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(n===0n)undef();if(abs(n)>12n)fail();if(n<0n)return div(one(),root(a,-n));if(n===1n)return a;
    if(!a.size)return zero();
    if(a.size===1){const t=a.values().next().value;
+    if(t.g)fail();
     if(t.rad.length||t.p){
      if(t.c[0]<0n&&n%2n===0n)undef();if(BigInt(t.p)%n)fail();
      const scalar=root(map(t.c),n),out=new Map();
      for(const q of scalar.values())put(out,radNormalize(q.c,[...q.rad,...t.rad.map(([p,e,d])=>[p,e,d*n])],Number(BigInt(t.p)/n)));
      return out;
     }
+   }
+   // Recognize the two positive pentagonal radicals in user input.
+   if(n===2n&&a.size===2){
+    if(equal(a,uSquared()))return u();
+    if(equal(a,sum(Q(10),map(rat(2n),[[5n,1n,2n]]))))return mult(div(sum(one(),sqrt5()),Q(2)),u());
    }
    const [x,y]=rational(a);if(x<0n&&n%2n===0n)undef();if(!x)return zero();
    const exactRoot=(v)=>{let lo=0n,hi=1n;while(hi**n<v){tick();hi*=2n}while(lo<=hi){tick();const m=(lo+hi)/2n,w=m**n;if(w===v)return m;if(w<v)lo=m+1n;else hi=m-1n;}return null};
@@ -2934,20 +2985,32 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   };
   const pow=(a,b)=>{const [n,d]=rational(b);if(d!==1n&&a.size===1&&a.values().next().value.c[0]<0n)fail();return d===1n?intpow(a,n):intpow(root(a,d),n)};
   const pi=()=>map(rat(1n),[],1);
-  const piMultiple=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p!==1||t.rad.length)fail();return t.c};
+  const piMultiple=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p!==1||t.rad.length||t.g)fail();return t.c};
   const trig=(fn,a)=>{
-   const [n,d]=piMultiple(a);if((12n*n)%d)fail();
+   const [n,d]=piMultiple(a);
+   let S,C;
+   if((10n*n)%d===0n&&(12n*n)%d!==0n){
+    const k=Number(((10n*n/d)%20n+20n)%20n);
+    // sin 18°, 36°, 54°, 72°, 90° derived from the golden ratio.
+    const vals=[zero(),div(sum(sqrt5(),one(),-1),Q(4)),div(u(),Q(4)),div(sum(one(),sqrt5()),Q(4)),div(mult(sum(one(),sqrt5()),u()),Q(8)),one()];
+    const sine=j=>{j=(j%20+20)%20;const sign=j>=10?-1:1;j%=10;return mult(vals[j<=5?j:10-j],Q(sign))};
+    S=sine(k);C=sine(k+5);
+   }else{
+   if((12n*n)%d)fail();
    const k=Number(((12n*n/d)%24n+24n)%24n);
    const R=n=>root(Q(n),2n);
    const vals=[zero(),div(sum(R(6),R(2),-1),Q(4)),Q(1,2),div(R(2),Q(2)),div(R(3),Q(2)),div(sum(R(6),R(2)),Q(4)),one()];
    const sine=j=>{j=(j%24+24)%24;const sign=j>=12?-1:1;j%=12;return mult(vals[j<=6?j:12-j],Q(sign))};
-   const S=sine(k),C=sine(k+6);
+   S=sine(k);C=sine(k+6);
+   }
    return fn==='sin'?S:fn==='cos'?C:fn==='tan'?div(S,C):fn==='sec'?div(one(),C):fn==='csc'?div(one(),S):div(C,S);
   };
   const equal=(a,b)=>sum(a,b,-1).size===0;
   const inverse=(fn,a)=>{
    const name=fn==='asin'?'sin':fn==='acos'?'cos':'tan',lo=fn==='acos'?0:fn==='atan'?-5:-6,hi=fn==='acos'?12:fn==='atan'?5:6;
-   for(let j=lo;j<=hi;j++){const angle=mult(Q(j,12),pi());if(equal(trig(name,angle),a))return angle;}fail();
+   for(let j=lo;j<=hi;j++){const angle=mult(Q(j,12),pi());if(equal(trig(name,angle),a))return angle;}
+   const start=fn==='acos'?0:fn==='atan'?-4:-5,end=fn==='acos'?10:fn==='atan'?4:5;
+   for(let j=start;j<=end;j++){const angle=mult(Q(j,10),pi());if(equal(trig(name,angle),a))return angle;}fail();
   };
   const seen=new Set();
   function evaluateExact(a,env=new Map()){
@@ -2998,6 +3061,26 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
   const latex=a=>{
    if(!a.size)return '0';
+   // Factor the nested radical out of sums rather than displaying a
+   // sprawling expansion. (1+sqrt5)*u/2 = sqrt(10+2sqrt5).
+   if([...a.values()].some(t=>t.g)){
+    const [A,B]=splitU(a);let coefficient=B,rad='\\sqrt{10-2\\sqrt{5}}';
+    const plus=map(rat(1n),[[5n,1n,2n]]),terms=[...B.values()];
+    if(terms.length===2&&terms.every(t=>t.p===0)&&terms.some(t=>!t.rad.length)&&terms.some(t=>t.rad.length===1&&t.rad[0][0]===5n&&t.rad[0][1]===1n&&t.rad[0][2]===2n)){
+     const plain=terms.find(t=>!t.rad.length),irr=terms.find(t=>t.rad.length);
+     if(plain.c[0]===irr.c[0]&&plain.c[1]===irr.c[1]){coefficient=map(mulR(plain.c,rat(2n)));rad='\\sqrt{10+2\\sqrt{5}}';}
+    }
+    let body;
+    if(coefficient.size===1){
+     const t=coefficient.values().next().value;
+     if(!t.rad.length&&!t.p){
+      const [n,d]=t.c,neg=n<0n?' -':'',v=abs(n),num=(v===1n?'':String(v))+rad;
+      body=(neg?'-':'')+(d===1n?num:'\\frac{'+num+'}{'+d+'}');
+     }
+    }
+    if(body===undefined)body='\\left('+latex(coefficient)+'\\right)'+rad;
+    return A.size?latex(A)+(body.startsWith('-')?'':'+')+body:body;
+   }
    const terms=[...a.values()].sort((x,y)=>x.p-y.p||x.rad.length-y.rad.length||key(x.p,x.rad).localeCompare(key(y.p,y.rad)));
    let common=1n;for(const t of terms)common=limit(common/gcd(common,t.c[1])*t.c[1]);
    const rendered=terms.map((t,i)=>{
@@ -3015,7 +3098,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    return '\\frac{'+rendered+'}{'+common+'}';
   };
   try{
-   const a=evaluateExact(ast),approx=[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
+   const a=evaluateExact(ast),approx=[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
    return {latex:latex(a),approx,undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
@@ -3039,9 +3122,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
   return lines;
  }
- function vgRenderScalarResult(node,ast,value){
+ function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal};}
+ function vgRenderScalarResult(node,ast,value,entry){
   node.textContent='';
-  for(const line of vgScalarResultLines(ast,value,numberSettings)){
+  for(const line of vgScalarResultLines(ast,value,vgRowAnswerSettings(entry))){
    const row=document.createElement('div');row.className='vg-scalar-answer';
    if(line.latex)typeset(row,line.latex);else row.textContent=line.text;
    node.append(row);
@@ -3052,7 +3136,7 @@ function refreshValueRows(){
  for(const e of expressions){if(e.updateSlider)e.updateSlider();}
  for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
-  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(r,ast,value);}
+  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(r,ast,value,e);}
    else if(['vector3','vector2'].includes(resolvedKind(e)))r.textContent='= ⟨'+evalVector(e.text,{x:0,y:0,z:0,t:0}).map(formatNumber).join(', ')+'⟩';
    else if(resolvedKind(e)==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
@@ -4974,10 +5058,6 @@ for(const a of ['x','y','z'])for(const side of ['min','max']){
 }
 
 $('resetBounds').onclick=()=>{pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;refreshBoundsInputs();schedule();save()};
-for(const [id,key] of [['answerExact','exact'],['answerDecimal','decimal']]){
- const button=$(id);button.setAttribute('aria-pressed',String(numberSettings[key]));
- button.onclick=()=>{numberSettings[key]=!numberSettings[key];button.setAttribute('aria-pressed',String(numberSettings[key]));refreshValueRows();save()};
-}
 $('decimals').value=numberSettings.decimals;$('sciDigits').value=numberSettings.scientific;
 $('decimals').onchange=()=>{numberSettings.decimals=clampInt($('decimals').value,0,4,4);schedule();renderRows();save()};
 $('sciDigits').onchange=()=>{numberSettings.scientific=clampInt($('sciDigits').value,0,3,3);schedule();renderRows();save()};
