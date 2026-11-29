@@ -1142,7 +1142,19 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
   }
   const parts=search(0);return parts&&parts.length>1?parts:[name];
  };
- const expanded=raw.flatMap(token=>token.t==='name'?splitIdentifier(token.v).map(ch=>({t:'name',v:ch})):[token]);
+ const symbols=raw.flatMap(token=>token.t==='name'?splitIdentifier(token.v).map(ch=>({t:'name',v:ch})):[token]);
+ // Bare trig shorthand binds to one known scalar atom, so sinxcosx is a
+ // product, not sin*x*cos*x. Explicit parentheses retain their own meaning.
+ const expanded=[];
+ const bareTrig=new Set(['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh']);
+ for(let j=0;j<symbols.length;j++){
+  const token=symbols[j],arg=symbols[j+1];
+  expanded.push(token);
+  if(token.t==='name'&&bareTrig.has(token.v)&&arg&&
+    (arg.t==='n'||arg.t==='name'&&knownIdentifiers.has(arg.v)&&!FUN[arg.v]&&!CALC_NAMES.has(arg.v)&&!userFunctions.has(arg.v))){
+   expanded.push({t:'('},arg,{t:')'});j++;
+  }
+ }
  const out=[];for(let j=0;j<expanded.length;j++){let a=expanded[j-1],b=expanded[j];let left=a&&(a.t==='n'||a.t==='name'||a.t===')');let right=b.t==='n'||b.t==='name'||b.t==='(';let isFunction=a&&a.t==='name'&&b.t==='('&&(FUN[a.v]||CALC_NAMES.has(a.v)||userFunctions.has(a.v)||a.v.startsWith('__prime_'));if(left&&right&&!isFunction)out.push({t:'*'});out.push(b)}out.push({t:'end'});return out}
 function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, take=a=>{if(peek()!==a)throw Error('Expected '+a+', got '+peek());return t[i.n++]};function primary(){if(peek()==='n')return c(take('n').v);if(peek()==='name'){const name=take('name').v;if(peek()==='('&&(FUN[name]||CALC_NAMES.has(name)||userFunctions.has(name)||name.startsWith('__prime_'))){take('(');const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){take(',');args.push(expr())}}take(')');
  if(name.startsWith('__prime_'))return expandDerivativeFunction(name.slice('__prime_'.length),args);
@@ -2337,6 +2349,15 @@ function mathEditorShortcut(input,event){
    return true;
   }
  }
+ if(event.key===')'&&a===b){
+  const end=vgOperatorExitPosition(input.value,a);
+  // A bare inner trig argument may be followed by an enclosing parenthesis.
+  // Close that visible group rather than inserting an unmatched parenthesis.
+  if(end>a&&input.value[end]===')'){
+   event.preventDefault();input.setSelectionRange(end,end);
+   return mathEditorShortcut(input,event);
+  }
+ }
  if(event.key===','&&a===b&&vgUnaryGroupAtClose(input.value,a)){
   event.preventDefault();mathEditorReplace(input,a+1,a+1,',',1);return true;
  }
@@ -2427,6 +2448,19 @@ function easyFillAccent(input,key){
  mathEditorReplace(input,accent.start,accent.start+snippet.length,content,content.length);
  return true;
 }
+// Detect a freshly typed adjacent trig function at the end of a completed
+// argument (or exponent). Move the invisible closing braces before the new
+// function rather than putting that function inside the previous argument.
+function vgAdjacentTrigExit(source,at,cursor){
+ if(source[cursor]!=='}')return at;
+ const without=source.slice(0,at)+source.slice(cursor);
+ const end=vgOperatorExitPosition(without,at);
+ if(end===at)return at;
+ const open=easyMathPairs(without).get(at);
+ if(open===undefined)return at;
+ try{checkVariables(compiled(without.slice(open+1,at)));}catch{return at;}
+ return end;
+}
 function mathEditorAutocommands(input){
  const cursor=input.selectionStart??input.value.length,left=input.value.slice(0,cursor);
  const rel=left.match(/(?:<=|>=)$/);if(rel){const tex=rel[0]==='<='?'\\le ':'\\ge ';mathEditorReplace(input,cursor-2,cursor,tex,tex.length);return true;}
@@ -2439,11 +2473,15 @@ function mathEditorAutocommands(input){
  }
  // Longest names first. A leading letter is part of the name, not multiplication.
  for(const name of Object.keys(easyFunctionWords).sort((a,b)=>b.length-a.length)){
-  if(left.endsWith(name)&&!/[\\A-Za-z]/.test(left.charAt(left.length-name.length-1))){
-   const templ=easyFunctionTemplate(name),at=cursor-name.length;
-   mathEditorReplace(input,at,cursor,templ.latex,templ.offset);
-   input._easyAuto={start:at,cursor:at+templ.offset,latex:templ.latex,undo:name.slice(0,-1),name};
-   input._easyAccent=['vec','hat'].includes(name)?{start:at,cursor:at+templ.offset,name}:null;
+  if(!left.endsWith(name))continue;
+  const at=cursor-name.length,templ=easyFunctionTemplate(name);
+  const trig=/^(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh|arcsin|arccos|arctan|arcsinh|arccosh|arctanh)$/.test(name);
+  const end=trig?vgAdjacentTrigExit(input.value,at,cursor):at;
+  if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))){
+   const closers=input.value.slice(cursor,cursor+end-at);
+   mathEditorReplace(input,at,cursor+end-at,closers+templ.latex,closers.length+templ.offset);
+   input._easyAuto={start:end,cursor:end+templ.offset,latex:templ.latex,undo:name.slice(0,-1),name};
+   input._easyAccent=['vec','hat'].includes(name)?{start:end,cursor:end+templ.offset,name}:null;
    return true;
   }
  }
