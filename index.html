@@ -443,7 +443,15 @@ body.dark-ui .constant-tile{border-color:#354761!important;background:#1b273b}.g
 #expressions>.expr .expr-main{min-height:47px;grid-template-columns:33px 24px minmax(0,1fr) auto;gap:6px;align-items:center}
 #expressions>.expr .math-view{font-size:18px;line-height:1.5;min-height:36px;padding:7px 2px;}
 #expressions>.expr .color-dot{height:33px;width:23px}
-#expressions>.expr .row-actions{flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:30px}
+/* Reserve the rightmost column for delete, regardless of expression type. */
+#expressions>.expr .row-actions{display:grid;grid-template-columns:auto 22px;grid-template-rows:auto;column-gap:4px;row-gap:0;align-items:start;justify-content:end;align-self:start;margin-top:3px;min-width:22px}
+#expressions>.expr .row-actions>.iconbtn{grid-column:2;grid-row:1;width:22px;justify-self:end;align-self:start}
+#expressions>.expr .row-actions>.extend3d,#expressions>.expr .row-actions>.vg-answer-toggles,#expressions>.expr .row-actions>.frame-anchor{grid-column:1;grid-row:1;justify-self:end}
+#expressions>.expr .vg-answer-toggles{display:flex;flex-direction:column;align-items:stretch;height:auto;gap:2px}
+#expressions>.expr .vg-answer-toggle{width:100%}
+#expressions>.expr .extend3d[aria-pressed="true"]{background:#2674b7;color:#fff;border-color:#2674b7}
+#expressions>.expr .extend3d[aria-pressed="false"]{background:transparent;color:inherit;border-color:#9aafc3}
+#expressions>.expr .extend3d:focus-visible{outline:2px solid #3299ff;outline-offset:1px}
 #expressions>.expr .row-actions .iconbtn{font-size:16px;min-height:18px;min-width:22px;padding:0 4px;line-height:18px}
 #expressions>.expr .extend3d{min-height:20px;min-width:36px;padding:2px 4px;font-size:10px;line-height:14px}
 #expressions>.expr.editing .expr-main{align-items:start}
@@ -2732,7 +2740,7 @@ function renderRows(focusId=null,constantMode=false){
    button.onclick=()=>{entry[key+'Answer']=!vgRowAnswerSettings(entry)[key];button.setAttribute('aria-pressed',String(entry[key+'Answer']));refreshValueRows();save()};
    answerToggles.append(button);
   }
-  actions.append(rowAnchor,extend,del,answerToggles);line.append(number,toggle,math,actions);box.append(stylePanel);
+  actions.append(rowAnchor,extend,answerToggles,del);line.append(number,toggle,math,actions);box.append(stylePanel);
   let result=document.createElement('div');result.className='value-result';result.setAttribute('aria-live','polite');
   let err=document.createElement('div');err.className='exprerror';
   let slider=document.createElement('div');slider.className='parameter-slider';
