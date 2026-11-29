@@ -1145,16 +1145,34 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
  const symbols=raw.flatMap(token=>token.t==='name'?splitIdentifier(token.v).map(ch=>({t:'name',v:ch})):[token]);
  // Bare trig shorthand binds to one known scalar atom, so sinxcosx is a
  // product, not sin*x*cos*x. Explicit parentheses retain their own meaning.
- const expanded=[];
  const bareTrig=new Set(['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh']);
- for(let j=0;j<symbols.length;j++){
-  const token=symbols[j],arg=symbols[j+1];
-  expanded.push(token);
-  if(token.t==='name'&&bareTrig.has(token.v)&&arg&&
-    (arg.t==='n'||arg.t==='name'&&knownIdentifiers.has(arg.v)&&!FUN[arg.v]&&!CALC_NAMES.has(arg.v)&&!userFunctions.has(arg.v))){
-   expanded.push({t:'('},arg,{t:')'});j++;
+ const scalarAtom=q=>q&&(q.t==='n'||q.t==='name'&&knownIdentifiers.has(q.v)&&!FUN[q.v]&&!CALC_NAMES.has(q.v)&&!userFunctions.has(q.v));
+ const groupEnd=(tokens,start)=>{let depth=0;for(let k=start;k<tokens.length;k++){if(tokens[k].t==='(')depth++;else if(tokens[k].t===')'&&!--depth)return k;}return -1;};
+ const wrap=tokens=>[{t:'('},...tokens,{t:')'}];
+ function expandTrig(tokens){
+  const result=[];
+  for(let j=0;j<tokens.length;j++){
+   const token=tokens[j],arg=tokens[j+1];
+   if(token.t==='name'&&bareTrig.has(token.v)){
+    // A superscript on the function name raises its result to a power.
+    if(arg?.t==='^'){
+     let k=j+2,start=k;
+     if(tokens[k]?.t==='('){const end=groupEnd(tokens,k);if(end<0)throw Error('Unclosed trigonometric exponent');k=end+1;}
+     else {if(tokens[k]?.t==='-')k++;if(!scalarAtom(tokens[k]))throw Error('Enter a trigonometric exponent');k++;}
+     const power=tokens.slice(start,k);let a;
+     if(tokens[k]?.t==='('){const end=groupEnd(tokens,k);if(end<0)throw Error('Unclosed trigonometric argument');a=tokens.slice(k+1,end);k=end+1;}
+     else if(scalarAtom(tokens[k]))a=[tokens[k++]];
+     else throw Error('Enter an argument after the trigonometric power');
+     if(!a.length)throw Error('Enter a trigonometric argument');
+     result.push(...wrap([token,...wrap(expandTrig(a)),{t:'^'},...wrap(expandTrig(power))]));j=k-1;continue;
+    }
+    if(scalarAtom(arg)){result.push(token,...wrap([arg]));j++;continue;}
+   }
+   result.push(token);
   }
+  return result;
  }
+ const expanded=expandTrig(symbols);
  const out=[];for(let j=0;j<expanded.length;j++){let a=expanded[j-1],b=expanded[j];let left=a&&(a.t==='n'||a.t==='name'||a.t===')');let right=b.t==='n'||b.t==='name'||b.t==='(';let isFunction=a&&a.t==='name'&&b.t==='('&&(FUN[a.v]||CALC_NAMES.has(a.v)||userFunctions.has(a.v)||a.v.startsWith('__prime_'));if(left&&right&&!isFunction)out.push({t:'*'});out.push(b)}out.push({t:'end'});return out}
 function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, take=a=>{if(peek()!==a)throw Error('Expected '+a+', got '+peek());return t[i.n++]};function primary(){if(peek()==='n')return c(take('n').v);if(peek()==='name'){const name=take('name').v;if(peek()==='('&&(FUN[name]||CALC_NAMES.has(name)||userFunctions.has(name)||name.startsWith('__prime_'))){take('(');const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){take(',');args.push(expr())}}take(')');
  if(name.startsWith('__prime_'))return expandDerivativeFunction(name.slice('__prime_'.length),args);
@@ -1343,7 +1361,7 @@ function latexPlain(source){
  }
  out=out.trim();
  // Desmos-style trig shorthand such as \sin x and \sin^{2}(x).
- out=out.replace(/\b(sin|cos|tan|sinh|cosh|tanh)\^\(?(\d+)\)?\(([^()]*)\)/g,(_,fn,power,arg)=>'('+fn+'('+arg+'))^'+power);
+ // Function powers are normalized by tokenize(), including grouped arguments.
  out=out.replace(/\b(sin|cos|tan|ln|log|exp|sinh|cosh|tanh)\s+([xyzt])\b/g,(_,fn,arg)=>fn+'('+arg+')');
  return out;
 }
@@ -2077,6 +2095,9 @@ function easyMathStructures(text,pairs=easyMathPairs(text)){
  for(const match of text.matchAll(command)){
   const name=match[0].slice(1),start=match.index;let end=start+match[0].length;
   if(name==='sqrt'&&text[end]==='['&&pairs.has(end))end=pairs.get(end)+1;
+  // Include both slots in the structure for selection/deletion.
+  if(name==='operatorname'&&text[end]==='{'&&pairs.has(end)&&vgTrigCommandBefore(text,pairs.get(end)+1))end=pairs.get(end)+1;
+  if(vgTrigCommandBefore(text,end)&&text.slice(end,end+2)==='^{'&&pairs.has(end+1))end=pairs.get(end+1)+1;
   const expected=['frac','dfrac','tfrac','binom'].includes(name)?2:namedWithGroup.has(name)?1:0;
   for(let n=0;n<expected;n++){
    let j=end;while(text[j]===' ')j++;
@@ -2252,6 +2273,15 @@ function easyLeftAtom(source,cursor){
 function easyMathStructuralKey(input,key){
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
+ // Trig function powers are separate exponent and argument slots.
+ // Right exits only from the end of the exponent; Down/Tab from anywhere
+ // in the exponent. Up returns to the power without altering its contents.
+ for(const q of vgTrigPowerSlots(text).reverse()){
+  let target;
+  if(at>q.open&&at<=q.close&&(key==='Tab'||key==='ArrowDown'||key==='ArrowRight'&&at===q.close))target=q.argOpen+1;
+  else if(at>q.argOpen&&at<=q.argClose&&key==='ArrowUp')target=q.close;
+  if(target!==undefined){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(target,target);input.dispatchEvent(new Event('mathcursor'));return true;}
+ }
  // Tab commits an unobtrusive unit-vector suggestion, without forcing it.
  if(key==='Tab'){
   const hint=easyHatSuggestion(text,at);
@@ -2292,9 +2322,29 @@ function easyMathStructuralKey(input,key){
 function vgUnaryGroupAtClose(text,close){
  if(text[close]!=='}')return null;
  const pairs=easyMathPairs(text),open=pairs.get(close);
- if(open===undefined||!(/\\(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|ln|log|exp|abs|sinc|operatorname\s*\{(?:asinh|acosh|atanh)\})\s*$/.test(text.slice(0,open))))return null;
+ if(open===undefined||!(vgTrigArgumentBefore(text,open,pairs)||/\\(?:ln|log|exp|abs|sinc)\s*$/.test(text.slice(0,open))))return null;
  if(!text.slice(open+1,close).trim())return null;
  return {open,close,pairs};
+}
+function vgTrigCommandBefore(text,at){
+ return /\\(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|operatorname\s*\{(?:asinh|acosh|atanh)\})\s*$/.test(text.slice(0,at));
+}
+function vgTrigArgumentBefore(text,open,pairs){
+ if(vgTrigCommandBefore(text,open))return true;
+ const exponentOpen=pairs.get(open-1);
+ return text[open-1]==='}'&&exponentOpen!==undefined&&text[exponentOpen-1]==='^'&&vgTrigCommandBefore(text,exponentOpen-1);
+}
+// Identify both slots from the source, including existing expressions and
+// undo/redo. No transient "currently typing power" flag is needed.
+function vgTrigPowerSlots(text,pairs=easyMathPairs(text)){
+ const slots=[];
+ for(const m of text.matchAll(/\^\{/g)){
+  if(!vgTrigCommandBefore(text,m.index))continue;
+  const open=m.index+1,close=pairs.get(open),argOpen=close+1,argClose=pairs.get(argOpen);
+  if(close===undefined||text[argOpen]!=='{'||argClose===undefined)continue;
+  slots.push({open,close,argOpen,argClose});
+ }
+ return slots;
 }
 function vgUnaryClosePosition(text,at){
  if(text[at]!==')')return at+1;
@@ -2313,10 +2363,12 @@ function vgOperatorExitPosition(text,at){
   const open=pairs.get(pos);
   if(open===undefined)break;
   const before=text.slice(0,open);
-  const trig=/\\(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|operatorname\s*\{(?:asinh|acosh|atanh)\})\s*$/.test(before);
+  const trig=vgTrigArgumentBefore(text,open,pairs);
   const power=before.endsWith('^');
   if(!trig&&!power)break;
   if(power){
+   // Trig powers have their own explicit navigation, including binary operators.
+   if(vgTrigCommandBefore(text,open-1))break;
    // A sum, product or integral upper bound is not an ordinary power.
    const lowerClose=open-2,lowerOpen=pairs.get(lowerClose);
    if(text[lowerClose]==='}'&&lowerOpen!==undefined&&text[lowerOpen-1]==='_'&&/\\(?:sum|prod|int|lim)(?:\\limits)?\s*$/.test(text.slice(0,lowerOpen-1)))break;
@@ -2340,6 +2392,9 @@ function vgOperatorExitPosition(text,at){
 function mathEditorShortcut(input,event){
  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return false;
  const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
+ if(a===b&&event.key==='^'&&input.value.slice(a-1,a+1)==='{}'&&vgTrigCommandBefore(input.value,a-1)){
+  event.preventDefault();mathEditorReplace(input,a-1,a+1,'^{}{}',2);return true;
+ }
  if(a===b&&['+','-','<','>','='].includes(event.key)){
   const end=vgOperatorExitPosition(input.value,a);
   if(end!==a){
