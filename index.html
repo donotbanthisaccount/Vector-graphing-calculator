@@ -2841,7 +2841,7 @@ const unit=()=>{
  const orthoWidth=2*(Math.abs(cy)+Math.abs(sy)),orthoHeight=2*(Math.abs(cp)+Math.abs(sp)*(Math.abs(cy)+Math.abs(sy)));
  let lowX=Infinity,highX=-Infinity,lowY=Infinity,highY=-Infinity;
  for(const X of [-1,1])for(const Y of [-1,1])for(const Z of [-1,1]){
-  const side=cy*X-sy*Y,depth=sy*X+cy*Y,up=cp*Z-sp*depth,front=cp*depth+sp*Z;
+  const side=-cy*X+sy*Y,depth=sy*X+cy*Y,up=cp*Z-sp*depth,front=cp*depth+sp*Z;
   const factor=cameraDistance/(cameraDistance-front),xx=side*factor,yy=up*factor;
   lowX=Math.min(lowX,xx);highX=Math.max(highX,xx);lowY=Math.min(lowY,yy);highY=Math.max(highY,yy);
  }
@@ -2914,9 +2914,11 @@ const activeAxisNames=()=>[...pressedAxes].filter(a=>mode==='3d'||a!=='z');
 function axisStatus(){let names=activeAxisNames();const el=$('axisIndicator');if(el){el.hidden=!names.length;el.textContent=names.length?'Constrained '+names.join(' + ').toUpperCase()+' · drag selected axis/plane · wheel: scale selected axes':'';}}
 
 function project2(x,y){return [CW/2+(x-pan.x)*screenX(),CH/2-(y-pan.y)*screenY()]}
+// In normalized world coordinates, screen-right × screen-up points toward
+// the camera. Keep the inverse CPU/GPU ray and drag transforms in sync.
 function project3(x,y,z){
  const X=(x-pan.x)/viewHalf('x'),Y=(y-pan.y)/viewHalf('y'),Z=(z-pan.z)/viewHalf('z'),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
- const side=cy*X-sy*Y,depth=sy*X+cy*Y,up=cp*Z-sp*depth,front=cp*depth+sp*Z;
+ const side=-cy*X+sy*Y,depth=sy*X+cy*Y,up=cp*Z-sp*depth,front=cp*depth+sp*Z;
  const k=unit()*cameraDistance/Math.max(0.2,cameraDistance-front);
  // The third component is camera ray distance, shared with the volume depth buffer.
  return [CW/2+side*k,CH/2-up*k,1-front/cameraDistance];
@@ -3700,13 +3702,13 @@ function updateCloudLegend(visible,range,heatmap=false){
 // Volume compositor. A scalar field is evaluated along each camera ray; opacity accumulates
 // as optical depth (Beer-Lambert), not as circles. Opaque geometry writes a per-pixel
 // nearest-depth buffer, so surfaces, curves and vectors occlude volume *behind* them.
-// The view is orthographic: project3() is inverted exactly in cameraRay().
+// The perspective projection project3() is inverted exactly in cameraRay().
 function cameraRay(px,py){
  const k=unit(),side=(px-CW/2)/k,up=(CH/2-py)/k;
  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const hx=viewHalf('x'),hy=viewHalf('y'),hz=viewHalf('z'),D=cameraDistance;
  return {o:[pan.x+D*sy*cp*hx,pan.y+D*cy*cp*hy,pan.z+D*sp*hz],
-         d:[(cy*side-sy*sp*up-D*sy*cp)*hx,(-sy*side-cy*sp*up-D*cy*cp)*hy,(cp*up-D*sp)*hz]};
+         d:[(-cy*side-sy*sp*up-D*sy*cp)*hx,(sy*side-cy*sp*up-D*cy*cp)*hy,(cp*up-D*sp)*hz]};
 }
 function rayCube(o,d,unused){
  let near=-Infinity,far=Infinity;
@@ -3995,7 +3997,7 @@ function installGPUProgram(volumes){
   float up=(uCanvas.y*0.5-css.y)/uUnit;
   float cy=cos(uAngles.x),sy=sin(uAngles.x),cp=cos(uAngles.y),sp=sin(uAngles.y);
   vec3 o=uPan+vec3(sy*cp,cy*cp,sp)*uHalf*uCameraDistance;
-  vec3 d=vec3(cy*side-sy*sp*up-uCameraDistance*sy*cp,-sy*side-cy*sp*up-uCameraDistance*cy*cp,cp*up-uCameraDistance*sp)*uHalf;
+  vec3 d=vec3(-cy*side-sy*sp*up-uCameraDistance*sy*cp,sy*side-cy*sp*up-uCameraDistance*cy*cp,cp*up-uCameraDistance*sp)*uHalf;
   float nearT=-1.0e20,farT=1.0e20;
   bool hit=true;
   for(int axis=0;axis<3;axis++){
@@ -4515,13 +4517,13 @@ function moveConstrained(dx,dy){
   return;
  }
  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
- const projections={x:[cy*u/viewHalf('x'),sy*sp*u/viewHalf('x')],y:[-sy*u/viewHalf('y'),cy*sp*u/viewHalf('y')],z:[0,-cp*u/viewHalf('z')]};
+ const projections={x:[-cy*u/viewHalf('x'),sy*sp*u/viewHalf('x')],y:[sy*u/viewHalf('y'),cy*sp*u/viewHalf('y')],z:[0,-cp*u/viewHalf('z')]};
  if(keys.length===1){const [a,b]=projections[keys[0]],value=(a*dx+b*dy)/(a*a+b*b||1);pan[keys[0]]-=value;return;}
  if(keys.length===2){const [a,b]=projections[keys[0]],[c,d]=projections[keys[1]],det=a*d-b*c;
   if(Math.abs(det)>1e-6){pan[keys[0]]-=(dx*d-dy*c)/det;pan[keys[1]]-=(a*dy-b*dx)/det;return;}
  }
  const sx=dx/u,up=-dy/u;
- const shift={x:(cy*sx-sy*sp*up)*viewHalf('x'),y:(-sy*sx-cy*sp*up)*viewHalf('y'),z:cp*up*viewHalf('z')};
+ const shift={x:(-cy*sx-sy*sp*up)*viewHalf('x'),y:(sy*sx-cy*sp*up)*viewHalf('y'),z:cp*up*viewHalf('z')};
  for(const key of (keys.length?keys:['x','y','z']))pan[key]-=shift[key];
 }
 function pointAtPixel(x,y){
@@ -4531,10 +4533,16 @@ function movePoint(hit,dx,dy){
  const {entry,point}=hit;if(String(entry.text).trim()==='O')return;let coord=point.coord.slice();
  if(mode==='2d'){coord[0]+=dx/screenX();coord[1]-=dy/screenY();}
  else{
-  // XY-plane drag through the original Z, using the same orthographic projection matrix.
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),sp=Math.sin(pitch),u=unit();
-  const a=cy*u/viewHalf('x'),b=-sy*u/viewHalf('y'),c=sy*sp*u/viewHalf('x'),d=cy*sp*u/viewHalf('y'),det=a*d-b*c;
-  if(Math.abs(det)>1e-6){coord[0]+=(dx*d-dy*b)/det;coord[1]+=(a*dy-c*dx)/det;}
+  // Drag in the point's XY plane using the same perspective rays as rendering.
+  const screen=project3(...coord),ray=cameraRay(screen[0]+dx,screen[1]+dy);
+  const dz=ray.d[2];
+  if(Math.abs(dz/viewHalf('z'))>1e-8){
+   const t=(coord[2]-ray.o[2])/dz;
+   if(t>0&&Number.isFinite(t)){
+    const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1];
+    if(Number.isFinite(x)&&Number.isFinite(y)){coord[0]=x;coord[1]=y;}
+   }
+  }
  }
  hit.point.coord=coord.slice();
  const fmtCoord=n=>Number(n.toPrecision(8)),parts=coord.slice(0,point.dimension).map(fmtCoord);
