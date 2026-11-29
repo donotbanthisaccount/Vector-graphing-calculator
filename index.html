@@ -2040,7 +2040,7 @@ function mathCursorMarkup(source,at,showHint=true){
  latex=latex.replace(/\{\}/g,'{\\square}').replace(/\^\{\}/g,'^{\\square}');
  return latex;
 }
-function animateEasyCaret(live){
+function animateEasyCaret(live,knownColor){
  // Chromium serializes the KaTeX color as rgb(), not the hexadecimal source.
  const marker=[...live.querySelectorAll('.katex-html .rule')].find(el=>el.closest('[style*="#3299ff"], [style*="50, 153, 255"]')||el.style.color==='rgb(50, 153, 255)')||[...live.querySelectorAll('.katex-html [style]')].find(el=>el.style.color==='rgb(50, 153, 255)');
  if(marker)marker.classList.add('math-easy-caret');
@@ -2051,7 +2051,7 @@ function animateEasyCaret(live){
  const fraction=partialGhost[0]?.closest('.mfrac');const bar=fraction?.querySelector('.frac-line');if(bar){bar.style.color='#a855f7';bar.classList.add('math-easy-hat-hint');}
  // Only the accent should pulse; preserve the existing letter's normal color.
  const base=nodes.filter(el=>el.style.color==='rgb(1, 2, 3)');
- const baseColor=getComputedStyle(live).color;for(const el of base)el.style.color=baseColor;
+ const baseColor=knownColor??getComputedStyle(live).color;for(const el of base)el.style.color=baseColor;
  const accentBodies=[...live.querySelectorAll('.katex-html .accent-body')].filter(el=>el.closest('[style*="168, 85, 247"]')||el.querySelector('[style*="168, 85, 247"]'));
  if(base.length){for(const el of accentBodies)el.classList.add('math-easy-hat-hint');}
  else if(!partialGhost.length){const suggestion=nodes.find(el=>el.style.color==='rgb(168, 85, 247)');if(suggestion)suggestion.classList.add('math-easy-hat-hint');}
@@ -2059,15 +2059,24 @@ function animateEasyCaret(live){
 // Map each valid LaTeX insertion position to a rendered caret location. The
 // off-screen probe uses the same KaTeX layout, including nested fractions.
 function easyProbePositions(live,source){
- const probe=document.createElement('div');probe.className='math-live';probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;width:max-content;white-space:nowrap;pointer-events:none;';
- const style=getComputedStyle(live);probe.style.fontSize=style.fontSize;probe.style.fontFamily=style.fontFamily;probe.style.lineHeight=style.lineHeight;document.body.append(probe);
- const out=[];
- try{for(const pos of easyCursorPositions(source)){
-  const latex=mathCursorMarkup(source,pos,false);
-  typeset(probe,latex);if(probe.classList.contains('math-error'))continue;
-  animateEasyCaret(probe);const math=probe.querySelector('.katex'),marker=probe.querySelector('.math-easy-caret');if(!math||!marker)continue;
-  const m=math.getBoundingClientRect(),r=marker.getBoundingClientRect();out.push({pos,x:r.left-m.left,y:r.top-m.top,h:r.height});
- }}finally{probe.remove()}
+ const style=getComputedStyle(live),fontSize=style.fontSize,fontFamily=style.fontFamily,lineHeight=style.lineHeight,color=style.color;
+ const out=[],positions=easyCursorPositions(source),batchSize=8;
+ // Render small batches off-DOM, attach them together, then perform only layout
+ // reads. This avoids alternating DOM writes and forced layout for every caret.
+ for(let i=0;i<positions.length;i+=batchSize){
+  const batch=[];
+  try{
+   for(const pos of positions.slice(i,i+batchSize)){
+    const probe=document.createElement('div');probe.className='math-live';probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;width:max-content;white-space:nowrap;pointer-events:none;';
+    probe.style.fontSize=fontSize;probe.style.fontFamily=fontFamily;probe.style.lineHeight=lineHeight;
+    typeset(probe,mathCursorMarkup(source,pos,false));if(probe.classList.contains('math-error'))continue;
+    animateEasyCaret(probe,color);const math=probe.querySelector('.katex'),marker=probe.querySelector('.math-easy-caret');
+    if(math&&marker)batch.push({pos,probe,math,marker});
+   }
+   document.body.append(...batch.map(q=>q.probe));
+   for(const {pos,math,marker} of batch){const m=math.getBoundingClientRect(),r=marker.getBoundingClientRect();out.push({pos,x:r.left-m.left,y:r.top-m.top,h:r.height});}
+  }finally{for(const {probe} of batch)probe.remove();}
+ }
  return out;
 }
 function easySelectionRange(source,a,b){
@@ -3581,7 +3590,7 @@ function drawPolygon(q){if(gpuCapture){gpuGeometry.polygon(q.p,q.fill,q.iso?null
 function curveDomain(entry,is3){
  const evaluator=compiledCurveEvaluator(entry),p=t=>evaluator({x:0,y:0,z:0,t});
  let center,left,right;
- try{center=p(0);left=p(-2*Math.PI);right=p(2*Math.PI)}catch{return [-3*Math.PI,3*Math.PI]}
+ try{center=p(0);left=p(-2*Math.PI);right=p(2*Math.PI);if(![center,left,right].every(v=>Array.isArray(v)&&v.every(Number.isFinite)))return [-3*Math.PI,3*Math.PI]}catch{return [-3*Math.PI,3*Math.PI]}
  let extent=Infinity,hasDrift=false;
  for(let i=0;i<(is3?3:2);i++){
   const axis='xyz'[i],slope=(right[i]-left[i])/(4*Math.PI);
@@ -3591,7 +3600,7 @@ function curveDomain(entry,is3){
   const d=Math.max(Math.abs(lo-center[i]),Math.abs(hi-center[i]));
   extent=Math.min(extent,(d+half*.15)/Math.abs(slope));
  }
- const linearCandidate=!/(?:sin|cos|tan|sinc|sqrt|abs|exp|log|floor|ceil|mod|\^|FRAME)/i.test(vectorNotationPlain(sourceDefinition(entry.text)?.rhs||entry.text));
+ const linearCandidate=evaluator.vgAffine===true;
  let span=hasDrift?Math.min(linearCandidate?1e10:1800,Math.max(3*Math.PI,extent*1.08)):3*Math.PI;
  return [-span,span];
 }
@@ -3600,7 +3609,7 @@ function clipParametricSegment(a,b,is3){
  let u=0,v=1;
  for(let k=0;k<(is3?3:2);k++){
   const [lo,hi]=plotBounds('xyz'[k],is3),d=b[k]-a[k];
-  if(Math.abs(d)<1e-12){if(a[k]<lo||a[k]>hi)return null;continue}
+  if(d===0){if(a[k]<lo||a[k]>hi)return null;continue}
   const t0=(lo-a[k])/d,t1=(hi-a[k])/d;
   u=Math.max(u,Math.min(t0,t1));v=Math.min(v,Math.max(t0,t1));if(u>v)return null;
  }
@@ -3613,18 +3622,35 @@ function compiledCurveEvaluator(entry){
  const key=entry.text;
  if(curveEvaluatorCache.has(key))return curveEvaluatorCache.get(key);
  const def=sourceDefinition(key),raw=def?.rhs||key,plain=vectorNotationPlain(raw),source=def?.accent==='hat'?'UNIT('+plain+')':plain;
+ // Only certify expressions whose AST is affine in t and defined at the fixed
+ // non-parameter coordinates. Unknown operations conservatively take the
+ // adaptive path, including functions that happen to look linear at a midpoint.
+ const fixed={x:0,y:0,z:0,t:0};
+ function degree(a){
+  if(a.k==='n')return Number.isFinite(a.v)?0:Infinity;
+  if(a.k==='v')return a.s==='t'?1:Number.isFinite(evaluate(a,fixed))?0:Infinity;
+  if(a.k!=='o')return Infinity;
+  const A=degree(a.a),B=degree(a.b);
+  if(!Number.isFinite(A)||!Number.isFinite(B))return Infinity;
+  if(a.s==='+'||a.s==='-')return Math.max(A,B);
+  if(a.s==='*')return A+B;
+  if(a.s==='/'){const d=B===0?evaluate(a.b,fixed):NaN;return Number.isFinite(d)&&d!==0?A:Infinity}
+  if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0)return 0;if(n===1)return A}
+  return Infinity;
+ }
+ const tagged=(fn,affine,zeroZ=false)=>Object.assign(fn,{vgAffine:affine,vgZeroZ:zeroZ});
  function make(text){
   let s=text.trim();
   const terms=splitTopVector(s);
-  if(terms.length>1){const evaluators=terms.map(make);if(evaluators.every(Boolean))return p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]);}
+  if(terms.length>1){const evaluators=terms.map(make);if(evaluators.every(Boolean))return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
   let sign=1;while(s[0]==='+'||s[0]==='-'){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
-  if(components.length===2||components.length===3){try{const asts=components.map(q=>compiled(q));return p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]}}catch{return null}}
-  const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};if(basis[s])return ()=>basis[s].map(x=>sign*x);
-  const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return p=>vecScale(vecNorm(ev(p)),sign)}
+  if(components.length===2||components.length===3){try{const asts=components.map(q=>compiled(q));return tagged(p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]},asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0)}catch{return null}}
+  const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='k');
+  const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|[ijk])$/.exec(s);
-  if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return p=>vecScale(basisFn(p),sign*evaluate(scalar,p))}catch{}}
+  if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^[ijk]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
   return null;
  }
  let fn;try{fn=make(source)}catch{}
@@ -3637,28 +3663,35 @@ function curveSegments(entry,is3){
  const project=p=>is3?project3(...p):project2(p[0],p[1]);
  const append=(a,b)=>{const clipped=clipParametricSegment(a,b,is3);if(!clipped)return;
   const A=project(clipped[0]),B=project(clipped[1]);
-  if(A.every(Number.isFinite)&&B.every(Number.isFinite)&&Math.hypot(A[0]-B[0],A[1]-B[1])<Math.max(CW,CH)*.6)pieces.push([A,B]);};
+  if(A.every(Number.isFinite)&&B.every(Number.isFinite))pieces.push([A,B]);};
  const sample=t=>{try{const v=evalAt({x:0,y:0,z:0,t});return Array.isArray(v)&&v.length>=3&&v.every(Number.isFinite)&&vgAllows(entry,vgCoords(v[0],v[1],v[2],t))?v:null}catch{return null}};
- // For affine parameterizations a single clipped segment is exact, even at extreme zoom.
- if(!entry._vgDomain&&!/(?:sin|cos|tan|sinc|sqrt|abs|\^|exp|log|floor|ceil|mod|FRAME)/i.test(vectorNotationPlain(sourceDefinition(entry.text)?.rhs||entry.text))){
-  const a=sample(tmin),b=sample(tmax),m=sample((tmin+tmax)/2);
-  if(a&&b&&m&&m.every((v,i)=>Math.abs(v-(a[i]+b[i])/2)<1e-7*Math.max(1,Math.abs(a[i]),Math.abs(b[i])))){
-   append(a,b);return pieces;
-  }
+ // Only AST-certified affine curves may use the single clipped segment.
+ // In particular, a long visible straight line must not be dropped.
+ if(evalAt.vgAffine&&!entry._vgDomain&&!vgSplitDomain(entry.text).domain){
+  const a=sample(tmin),b=sample(tmax);if(a&&b){append(a,b);return pieces;}
  }
- const base=48,maxSegments=1400,maxDepth=8;
- const subdivide=(t0,p0,t1,p1,depth)=>{
-  if(!p0||!p1||pieces.length>=maxSegments)return;
-  const mid=(t0+t1)/2,pm=sample(mid);
-  if(!pm)return;
-  const pa=project(p0),pb=project(p1),pc=project(pm);
-  const err=Math.hypot(pc[0]-(pa[0]+pb[0])/2,pc[1]-(pa[1]+pb[1])/2);
-  if(depth<maxDepth&&pieces.length<maxSegments&&err>0.85){subdivide(t0,p0,mid,pm,depth+1);subdivide(mid,pm,t1,p1,depth+1)}
-  else append(p0,p1);
- };
- let last=sample(tmin);
- for(let i=1;i<=base;i++){let ti=tmin+(tmax-tmin)*i/base,p=sample(ti);
-  if(last&&p)subdivide(tmin+(tmax-tmin)*(i-1)/base,last,ti,p,0);last=p;
+ const base=48,maxSegments=1400,maxDepth=8,intervalBudget=96;
+ for(let i=0;i<base&&pieces.length<maxSegments;i++){
+  const t0=tmin+(tmax-tmin)*i/base,t1=tmin+(tmax-tmin)*(i+1)/base,cache=new Map();
+  const at=t=>{if(cache.has(t))return cache.get(t);if(cache.size>=intervalBudget)return null;const p=sample(t);cache.set(t,p);return p;};
+  const subdivide=(a,b,depth)=>{
+   if(pieces.length>=maxSegments||cache.size>=intervalBudget)return;
+   const mid=a+(b-a)/2,q1=a+(b-a)/4,q3=a+3*(b-a)/4;
+   if(mid===a||mid===b)return;
+   const ts=[a,q1,mid,q3,b],ps=ts.map(at),valid=ps.filter(Boolean).length;
+   if(!valid)return;
+   if(valid===5){
+    const qs=ps.map(project);
+    if(qs.every(q=>q.every(Number.isFinite))){
+     const err=Math.max(...qs.slice(1,4).map((q,k)=>Math.hypot(q[0]-(qs[0][0]+(qs[4][0]-qs[0][0])*(k+1)/4),q[1]-(qs[0][1]+(qs[4][1]-qs[0][1])*(k+1)/4))));
+     if(err<=.85){append(ps[0],ps[4]);return;}
+     if(depth>=maxDepth){if(err<=2)append(ps[0],ps[4]);return;}
+    }
+   }
+   if(depth<maxDepth){subdivide(a,mid,depth+1);subdivide(mid,b,depth+1);}
+   // Do not bridge unresolved jumps, poles, or invalid intervals at the cap.
+  };
+  subdivide(t0,t1,0);
  }
  return pieces;
 }
@@ -3668,8 +3701,8 @@ function curveSegments(entry,is3){
 // The same test handles touching zeros without requiring a sign change.
 function drawParametricSlice2(entry){
  const [lo,hi]=curveDomain(entry,true),evalAt=compiledCurveEvaluator(entry);
- const candidates=[0,1,-1,2.371].map(t=>{try{return evalAt({x:0,y:0,z:0,t})[2]}catch{return NaN}});
- if(candidates.every(z=>Number.isFinite(z)&&Math.abs(z)<1e-11)){
+ // A handful of zero samples cannot prove a curve lies in the slice plane.
+ if(evalAt.vgZeroZ){
   const segments=curveSegments(entry,false);if(gpuCapture){for(const [a,b] of segments)gpuGeometry.line(a,b,entryRGBA(entry),vgLineWeight(entry,2.7))}
   else{ctx.save();ctx.beginPath();for(const [a,b] of segments){ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.strokeStyle=entryRGBA(entry);ctx.lineWidth=vgLineWeight(entry,2.7);ctx.stroke();ctx.restore()}
   return;
@@ -3740,7 +3773,77 @@ function drawInequality2(entry){
  for(let strict=0;strict<2;strict++){const paths=chains(lines[strict]);const stroke=(color,dash)=>{ctx.beginPath();for(const path of paths){ctx.moveTo(...path[0]);for(const p of path.slice(1))ctx.lineTo(...p)}ctx.strokeStyle=color;ctx.lineWidth=vgLineWeight(entry,2.5);ctx.lineCap='round';ctx.setLineDash(dash);ctx.stroke()};if(strict){stroke(entryRGBA(entry),[2,5])}else stroke(entryRGBA(entry),[])}ctx.restore();
 }
 function drawInequality3(entry,arr){const region=vgRegion(entry.text);if(!region)return;const pattern=entry.boundaryPattern||'checker',alt=entry.boundaryColor||'#ffffff';for(const tri of implicitSurfaceTriangles(entry,region)){const center=[0,1,2].map(k=>tri.reduce((a,p)=>a+p[k],0)/3),strict=region.test(vgCoords(...center)).strict,p=tri.map(q=>project3(...q)),depth=p.reduce((a,q)=>a+q[2],0)/3;const stripe=Math.floor(center[0]*4)+Math.floor(center[1]*4)+Math.floor(center[2]*4),secondary=strict&&stripe%2===0;let fill=entryRGBA(entry,.22),stroke=null;if(strict&&pattern==='checker'){const rgb=hexRgb(alt);fill=secondary?`rgba(${rgb.join(',')},${.48*entryAlpha(entry)})`:entryRGBA(entry,.46);}if(strict&&pattern==='wireframe')stroke=alt;if(strict&&pattern==='dotted'&&secondary)arr.push({kind:'cloud',p:project3(...center),depth,fill:alt,r:1.7,alpha:.9});arr.push({kind:'polygon',p,depth,fill,stroke,iso:!stroke});}}
-function draw2Func(e){const ast=compiled(e.text),sample=x=>{const y=bounded(ast,{x,y:0,z:0,t:x},1e20);return {x,y,valid:Number.isFinite(y)&&vgAllows(e,vgCoords(x,y,0,x))}};let prev=null,last=null,ends=[];beginGraphPath();for(let i=0;i<=Math.ceil(CW/1.5);i++){const sx=i*1.5,x=pan.x+(sx-CW/2)/screenX(),now=sample(x);if(e._vgDomain&&last&&last.valid!==now.valid&&Number.isFinite(last.y)&&Number.isFinite(now.y)){let a=last.x,b=x;for(let k=0;k<24;k++){const m=(a+b)/2;if(sample(m).valid===last.valid)a=m;else b=m}const mid=sample((a+b)/2),q=project2(mid.x,mid.y),strict=e._vgDomain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;if(last.valid&&prev)lineGraphPath(...q);ends.push({q,strict});if(now.valid){moveGraphPath(...q);prev=q}else prev=null}last=now;if(!now.valid){prev=null;continue}const p=project2(x,now.y);if(!prev||Math.abs(p[1]-prev[1])>CH*1.5)moveGraphPath(...p);else lineGraphPath(...p);prev=p}strokeGraphPath(entryRGBA(e),vgLineWeight(e,2.5));for(const {q,strict} of ends){if(gpuCapture){gpuGeometry.disk(q,entryRGBA(e),4.2);if(strict)gpuGeometry.disk([q[0],q[1],(q[2]??.5)-.001],e.boundaryColor||'#ffffff',2.7)}else{ctx.save();ctx.beginPath();ctx.arc(q[0],q[1],3.7,0,2*Math.PI);ctx.fillStyle=strict?e.boundaryColor||'#ffffff':entryRGBA(e);ctx.fill();ctx.strokeStyle=entryRGBA(e);ctx.lineWidth=1.7;ctx.stroke();ctx.restore()}}}
+// Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
+// Each coarse interval has its own budget, so an expensive feature cannot
+// consume all samples and blank the rest of the viewport.
+function vgAdaptiveGraphSegments(sample,width,height){
+ if(!(width>0&&height>0))return [];
+ const n=Math.min(4096,Math.max(1,Math.ceil(width/4))),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
+ let left=sample(0);
+ for(let i=0;i<n;i++){
+  const a=width*i/n,b=width*(i+1)/n,cache=new Map([[a,left]]);
+  left=sample(b);cache.set(b,left);
+  const at=x=>{if(cache.has(x))return cache.get(x);if(cache.size>=limit)return null;const p=sample(x);cache.set(x,p);return p;};
+  const inspect=(lo,hi,depth)=>{
+   const mid=lo+(hi-lo)/2,xs=[lo,lo+(hi-lo)/4,mid,lo+3*(hi-lo)/4,hi],ps=xs.map(at);
+   if(ps.some(p=>p===null))return;
+   const count=ps.filter(p=>p.valid).length;
+   if(!count)return;
+   if(count===5){
+    const ys=ps.map(p=>p.sy);
+    const err=Math.max(...ys.slice(1,4).map((y,k)=>Math.abs(y-(ys[0]+(ys[4]-ys[0])*(k+1)/4))));
+    if(err<=.65){out.push([ps[0],ps[4]]);return;}
+    if(ys.every(y=>y< -24)||ys.every(y=>y>height+24))return;
+    if(depth>=8||hi-lo<=.015625){if(err<=1.5)out.push([ps[0],ps[4]]);return;}
+   }else if(depth>=8||hi-lo<=.015625){
+    // Keep finite domain transitions for boundary markers; do not bridge gaps.
+    for(let k=0;k<4;k++){const u=ps[k],v=ps[k+1];if(u.valid!==v.valid||u.valid&&v.valid&&Math.abs(v.sy-u.sy)<=height*1.5)out.push([u,v]);}
+    return;
+   }
+   if(mid===lo||mid===hi)return;
+   inspect(lo,mid,depth+1);inspect(mid,hi,depth+1);
+  };
+  inspect(a,b,0);
+ }
+ return out;
+}
+function vgClipGraphSegment(a,b,height){
+ const lo=-24,hi=height+24,d=b[1]-a[1];
+ if(!a.every(Number.isFinite)||!b.every(Number.isFinite))return null;
+ if(!Number.isFinite(d))return null;
+ if(d===0)return a[1]>=lo&&a[1]<=hi?[a,b]:null;
+ const u=Math.max(0,Math.min((lo-a[1])/d,(hi-a[1])/d)),v=Math.min(1,Math.max((lo-a[1])/d,(hi-a[1])/d));
+ if(u>v)return null;
+ const at=t=>t===0?a:t===1?b:[a[0]+(b[0]-a[0])*t,Math.max(lo,Math.min(hi,a[1]+d*t))];
+ return [at(u),at(v)];
+}
+function draw2Func(e){
+ const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null),ends=[];
+ const sample=sx=>{const x=pan.x+(sx-CW/2)/screenX(),y=bounded(ast,{x,y:0,z:0,t:x},1e20),sy=project2(x,y)[1];
+  return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};};
+ let prev=null;
+ const emit=(a,b)=>{
+  const clipped=vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);if(!clipped){prev=null;return;}
+  const [A,B]=clipped;
+  if(!prev||Math.abs(prev[0]-A[0])>1e-8||Math.abs(prev[1]-A[1])>1e-8)moveGraphPath(...A);
+  lineGraphPath(...B);prev=B;
+ };
+ beginGraphPath();
+ for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH)){
+  if(a.valid&&b.valid){emit(a,b);continue;}
+  prev=null;
+  if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
+  let lo=a.sx,hi=b.sx;
+  for(let k=0;k<24;k++){const m=(lo+hi)/2;if(sample(m).valid===a.valid)lo=m;else hi=m;}
+  const mid=sample((lo+hi)/2);
+  if(!Number.isFinite(mid.y)||!Number.isFinite(mid.sy))continue;
+  const q=[mid.sx,mid.sy],strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
+  if(a.valid)emit(a,mid);else emit(mid,b);
+  if(mid.sy>=-10&&mid.sy<=CH+10&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+ }
+ strokeGraphPath(entryRGBA(e),vgLineWeight(e,2.5));
+ for(const {q,strict} of ends){if(gpuCapture){gpuGeometry.disk(q,entryRGBA(e),4.2);if(strict)gpuGeometry.disk([q[0],q[1],(q[2]??.5)-.001],e.boundaryColor||'#ffffff',2.7)}else{ctx.save();ctx.beginPath();ctx.arc(q[0],q[1],3.7,0,2*Math.PI);ctx.fillStyle=strict?e.boundaryColor||'#ffffff':entryRGBA(e);ctx.fill();ctx.strokeStyle=entryRGBA(e);ctx.lineWidth=1.7;ctx.stroke();ctx.restore()}}
+}
 // Integer powers and quotients have the numerator's zero candidates,
  // but the original expression must still be defined and zero there.
 function zeroSetAST(ast){
@@ -5020,6 +5123,19 @@ function validateProject(doc){
   }
  }
  if(!['2d','3d'].includes(w.mode))throw new Error('Invalid graph mode.');
+ const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ const numbers=(o,keys)=>{for(const k of keys)if(o[k]!=null&&!Number.isFinite(o[k]))throw Error('Invalid numeric project setting: '+k);};
+ const optionalObject=k=>{if(w[k]!=null&&!obj(w[k]))throw Error('Invalid project setting: '+k);return w[k]||{};};
+ numbers(w,['cubeSize','cameraDistance','sidebarWidth','span','quality','cloudDensity','cloudOpacity','cloudThreshold','frameTime','vectorLengthScale','fieldFixedFraction','fieldRelativeFraction','fieldDensity']);
+ const view=optionalObject('view');numbers(view,['scale','yaw','pitch']);
+ for(const k of ['pan','axisZoom'])if(view[k]!=null){if(!obj(view[k]))throw Error('Invalid camera '+k);numbers(view[k],['x','y','z']);}
+ numbers(optionalObject('numberSettings'),['decimals','scientific']);
+ const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
+ const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
+ for(const e of [...w.expressions,...w.constants]){
+  numbers(e,['opacity','lineWeight','pointSize','fieldDensity']);
+  if(e.origin!=null){if(!obj(e.origin))throw Error('Invalid vector origin.');numbers(e.origin,['x','y','z']);if(!['x','y','z'].every(k=>Number.isFinite(e.origin[k])))throw Error('Invalid vector origin.');}
+ }
  return w;
 }
 $('saveProject').onclick=()=>{
