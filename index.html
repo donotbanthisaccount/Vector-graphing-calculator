@@ -544,7 +544,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Undo / redo. Backspace after a closing delimiter makes a ghost closing bracket; type the delimiter again to confirm it.</dd>
 </dl>
 <h3>3. Vectors and constants</h3>
-<p>Type <code>&lt;&gt;</code> for vector angle brackets, <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
+<p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
@@ -570,7 +570,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <div><label class="fieldlabel" for="sciDigits">Scientific notation decimals</label><select id="sciDigits"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option selected="" value="3">3</option></select></div></div></div>
 <div class="setting"><div style="display:none"><input id="span" type="number" value="6"/></div><div><label class="fieldlabel" for="mesh">Surface quality</label><select id="mesh"><option value="28">Fast</option><option selected="" value="42">Balanced</option><option value="65">Detailed</option></select></div></div><div class="new-settings viewport-settings"><label class="check-setting"><input checked="" id="zeroSlice" type="checkbox"/><span><b>Show 3D graphs in 2D</b></span></label><div class="cloud-setting"><div class="setting-label"><label for="cloudDensity">3D ray samples / pixel</label><output id="cloudDensityLabel">18 ray samples / pixel</output></div><input id="cloudDensity" max="40" min="8" step="2" type="range" value="18"/></div>
 <div class="opacity-settings" hidden="" id="opacitySettings"><div class="setting-label"><label for="cloudOpacity">Optical density</label><output id="cloudOpacityValue">76%</output></div><input id="cloudOpacity" max="1" min="0.05" step="0.05" type="range" value="0.76"/><div class="setting-label"><label for="cloudThreshold">Ignore values weaker than</label><output id="cloudThresholdValue">0%</output></div><input id="cloudThreshold" max="0.95" min="0" step="0.05" type="range" value="0"/></div>
-<div class="cloud-setting"><div class="setting-label"><label for="vectorLengthScale">Vector scale</label><output id="vectorLengthLabel">1.00×</output></div><input id="vectorLengthScale" max="4" min="0.1" step="0.1" type="range" value="1"/></div>
+<div class="cloud-setting"><div class="setting-label"><label for="vectorLengthScale">Field arrow scale</label><output id="vectorLengthLabel">1.00×</output></div><input id="vectorLengthScale" max="4" min="0.1" step="0.1" type="range" value="1"/></div>
 <div class="cloud-setting" style="display:none!important" aria-hidden="true"><div class="setting-label"><label for="frameTime">T̂/N̂/B̂ evaluation: t</label><output id="frameTimeValue">0</output></div><input id="frameTime" max="6.28" min="-6.28" step="0.02" type="range" value="0"/><div class="density-bound"><span>−2π</span><span>+2π</span></div></div>
 </div><div class="viewport-settings" id="vectorFieldControls">
 <div class="vp-head"><strong>Vector fields</strong></div>
@@ -1033,7 +1033,10 @@ function sourceDefinition(raw){
  return null;
 }
 function pointComponentsFromText(rhs){
- const resolved=vgRewriteMagnitude(rhs),src=vectorNotationPlain(resolved).trim();if(isScalarVectorNotation(resolved)||topVectorOperator(src,'cross')||/^cross\s*\(/.test(src))return [];const parts=splitComponents(src);
+ const resolved=vgRewriteMagnitude(rhs),src=vectorNotationPlain(resolved).trim();
+ // Explicit angle brackets denote a vector, never a point.
+ if(src.includes('⟨')||src.includes('⟩')||isScalarVectorNotation(resolved)||topVectorOperator(src,'cross')||/^cross\s*\(/.test(src))return [];
+ const parts=splitComponents(src);
  return parts.length===2||parts.length===3?parts:[];
 }
 function isPointDefinition(text,def=sourceDefinition(text)){
@@ -1775,7 +1778,14 @@ function inferKind(text){
  if(raw==='O')return 'point';
  if(raw==='t'&&!scalarDefs.has('t'))throw Error('t is a curve parameter. Define a parametric curve or a function f(t); use x, y or z for a spatial equation.');
  if(/^\\(?:vec|hat|widehat)\s*\{[TNB]\}$/.test(raw))throw Error('Frenet vectors require an argument, for example T̂(1) or T̂(t).');
- if(def&&def.kind==='constant'&&!isAxis(def.name)&&!['pi','e','tau','phi'].includes(def.name))return isPointDefinition(raw,def)?'point':(def.accent||looksVector(def.rhs))?'vdef':'parameter';
+ if(def&&def.kind==='constant'&&!isAxis(def.name)&&!['pi','e','tau','phi'].includes(def.name)){
+  if(isPointDefinition(raw,def))return 'point';
+  if(def.accent||looksVector(def.rhs)){
+   // Named constant vectors are drawable as well as reusable.
+   return vectorVariableNames(def.rhs).size===0?'vector3':'vdef';
+  }
+  return 'parameter';
+ }
  if(!def&&pointComponentsFromText(raw).length)return 'point';
  if(def&&def.kind==='function'){
   if(def.args.some(a=>!isAxis(a)))return 'definition';
@@ -3479,7 +3489,10 @@ function vectorArrows(entry,is3,field,field2D=false){
    else if(fr){try{const at=frenetFrame(fr.name,evaluate(compiled(fr.arg),origin),fr.which).at;pos={x:at[0],y:at[1],z:at[2]}}catch{}}
   }
   let length;
-  if(!field||fieldLengthMode==='actual')length=mag*vectorLengthScale;
+  // Standalone arrows must end at origin + vector, in world units.
+   // The scale slider only adjusts the visualization of sampled fields.
+   if(!field)length=mag;
+   else if(fieldLengthMode==='actual')length=mag*vectorLengthScale;
   else if(fieldLengthMode==='constant')length=size*fieldFixedFraction*vectorLengthScale;
   else length=size*fieldRelativeFraction*vectorLengthScale*mag/maxMag;
   const dir=vec.map(v=>v*length/mag),from=[pos.x,pos.y,pos.z],to=from.map((v,i)=>v+dir[i]);
