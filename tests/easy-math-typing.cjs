@@ -46,6 +46,32 @@ for(const key of ['Tab','ArrowDown']){
 check('Down in ordinary integral upper bound still reaches lower bound',
  type(['ArrowDown','2'],'\\int_{0}^{1}',11)==='\\int_{02}^{1}');
 `;
+const unaryChecks=String.raw`
+for(const [keys,expected,want] of [
+ ['ln2+ln3','\\ln{2}+\\ln{3}',Math.log(2)+Math.log(3)],
+ ['ln2-ln3','\\ln{2}-\\ln{3}',Math.log(2)-Math.log(3)],
+ ['ln(2+3)','\\ln{(2+3)}',Math.log(5)],
+ ['ln(2+ln3)','\\ln{(2+\\ln{3})}',Math.log(2+Math.log(3))],
+ ['ln2.5+exp3','\\ln{2.5}+\\exp{3}',Math.log(2.5)+Math.exp(3)],
+ ['ln-1+2','\\ln{-1}+2',NaN],
+ ['exp2ln3','\\exp{2}\\ln{3}',Math.exp(2)*Math.log(3)],
+ ['ln2<=ln3','\\ln{2}\\le \\ln{3}',null]
+]){
+ const raw=type(keys);
+ check(keys+' source '+raw,raw===expected);
+ check(keys+' renders in KaTeX',!rawLatexSyntaxError(raw));
+ if(want===null)check(keys+' relation',inferKind(raw)==='inequality2');
+ else{const value=evaluate(compiled(raw),{});check(keys+' evaluates',Number.isNaN(want)?Number.isNaN(value):Math.abs(value-want)<1e-9);}
+}
+for(const [raw,want] of [['ln2+ln3',Math.log(6)],['\\ln2+\\ln3',Math.log(6)],
+ ['ln2.5+ln.5',Math.log(1.25)],['ln2e3',Math.log(2000)],['ln x+exp3',Math.log(2)+Math.exp(3)],
+ ['log2+ln3',Math.log(6)],['ln(2+3)',Math.log(5)]]){
+ check('direct shorthand '+raw,Math.abs(evaluate(compiled(raw),{x:2})-want)<1e-9);
+}
+expressions=[{id:1,text:'ln2=7'}];rebuildDefinitions();
+check('declared name with digits is preserved',evaluate(compiled('ln2+ln3'),{})===7+Math.log(3));
+expressions=[];rebuildDefinitions();
+`;
 const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
 const rowNavigationChecks=String.raw`
 const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
@@ -60,5 +86,5 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
