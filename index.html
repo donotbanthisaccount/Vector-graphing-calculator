@@ -1151,7 +1151,15 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
   }
   const parts=search(0);return parts&&parts.length>1?parts:[name];
  };
- const symbols=raw.flatMap(token=>token.t==='name'?splitIdentifier(token.v).map(ch=>({t:'name',v:ch})):[token]);
+ const symbols=raw.flatMap(token=>{
+  if(token.t!=='name')return [token];
+  // Preserve defined identifiers; otherwise accept bare numeric trig shorthand.
+  if(!knownIdentifiers.has(token.v)){
+   const m=/^(sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh)(\d+)$/.exec(token.v);
+   if(m)return [{t:'name',v:m[1]},{t:'n',v:Number(m[2]),literal:m[2]}];
+  }
+  return splitIdentifier(token.v).map(ch=>({t:'name',v:ch}));
+ });
  // Bare trig shorthand binds to one known scalar atom, so sinxcosx is a
  // product, not sin*x*cos*x. Explicit parentheses retain their own meaning.
  const bareTrig=new Set(['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh']);
@@ -2798,7 +2806,7 @@ function renderRows(focusId=null,constantMode=false){
    if(easyInProgress)err.style.display='none';
    result.textContent='';
    if(valid){try{const kind=resolvedKind(entry);
-    if(kind==='value'){const ast=checkVariables(compiled(entry.text)),n=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(result,ast,n,entry);}
+    if(kind==='value'){const ast=checkVariables(compiled(entry.text)),n=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(result,ast,n,entry);}
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
@@ -3193,7 +3201,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const tick=()=>{if(--budget<0)fail()};
   const N=n=>({...c(n),literal:String(n)}), E=v('e');
   const add=(a,b)=>op('+',a,b),sub=(a,b)=>op('-',a,b),mul=(a,b)=>op('*',a,b),div=(a,b)=>op('/',a,b),pow=(a,b)=>op('^',a,b),neg=a=>mul(N(-1),a);
-  const canon=a=>{tick();const r=vgExactCanonical(a);if(r?.undefined)bad();return r&&Number.isFinite(r.approx)?r:null};
+  const memo=new WeakMap();
+  const canon=a=>{tick();if(!a||typeof a!=='object')fail();let r;if(memo.has(a))r=memo.get(a);else{r=vgExactCanonical(a);memo.set(a,r);}if(r?.undefined)bad();return r&&Number.isFinite(r.approx)?r:null};
   const isInt=(a,n)=>{const r=canon(a);return !!r&&r.latex===String(n)};
   const ratParts=a=>{
    const q=canon(a);if(!q)fail();
@@ -3214,8 +3223,18 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(a.k==='integral'){
     const primitive=antiderivative(a);
-    const hi=replaceAxis(primitive,a.variable,a.high),lo=replaceAxis(primitive,a.variable,a.low);
-    const result=symbolic(sub(hi,lo));
+    const at=(q,point)=>replaceAxis(q,a.variable,point);
+    function delta(q){
+     tick();if(!variableSet(q).has(a.variable))return N(0);
+     if(q.k==='o'){
+      const A=variableSet(q.a).has(a.variable),B=variableSet(q.b).has(a.variable);
+      if(q.s==='+'||q.s==='-')return op(q.s,delta(q.a),delta(q.b));
+      if(q.s==='/'&&!B)return div(delta(q.a),q.b);
+      if(q.s==='*'&&A!==B){const factor=A?q.b:q.a,body=A?q.a:q.b;if(isInt(factor,-1))return sub(at(body,a.low),at(body,a.high));return mul(factor,delta(body));}
+     }
+     return sub(at(q,a.high),at(q,a.low));
+    }
+    const result=symbolic(delta(primitive));
     // Numerical quadrature is a cross-check, not a source of exact values.
     try{const q=evaluate(a,{});if(Number.isFinite(q)&&Math.abs(q-result.approx)>2e-7*Math.max(1,Math.abs(q),Math.abs(result.approx)))fail();}
     catch(e){if(e===unsupported||e===undefinedValue)throw e;/* verified analytic rule may succeed at an integrable endpoint */}
@@ -3352,6 +3371,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
  }
  function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal};}
+ function vgEvaluateScalarAnswer(ast){
+  try{return evaluate(ast,{x:0,y:0,z:0,t:frameTime});}
+  catch(error){const exact=vgCachedExact(ast);if(exact)return exact.undefined?NaN:exact.approx;throw error;}
+ }
  function vgRenderScalarResult(node,ast,value,entry){
   node.textContent='';
   for(const line of vgScalarResultLines(ast,value,vgRowAnswerSettings(entry))){
@@ -3365,7 +3388,7 @@ function refreshValueRows(){
  for(const e of expressions){if(e.updateSlider)e.updateSlider();}
  for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
-  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(r,ast,value,e);}
+  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
    else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
    else if(resolvedKind(e)==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
@@ -3383,7 +3406,7 @@ function validateRow(e,err){
   }else if(kind==='vdef'||kind.startsWith('vector')||kind.startsWith('field')||kind.startsWith('curve')){
    const vec=evalVector(e.text,{x:1,y:2,z:3,t:frameTime});if(vec.some(n=>!Number.isFinite(n)))throw Error('Vector is undefined');
   }else if(kind==='inequality2'||kind==='inequality3'){vgRegion(e.text);
-  }else if(kind!=='definition'&&kind!=='matrix'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')evaluate(ast,{x:0,y:0,z:0,t:0});}
+  }else if(kind!=='definition'&&kind!=='matrix'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')vgEvaluateScalarAnswer(ast);}
   err.style.display='none';return true;
  }catch(ex){err.textContent=ex.message;err.style.display='block';return false}
 }
