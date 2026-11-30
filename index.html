@@ -599,7 +599,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
 <h3>4. Calculus and domains</h3>
-<p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
+<p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
 <h3>5. Graph and workspace tips</h3><p>Vector length: Actual uses magnitude, Relative scales to the largest visible vector, and Constant makes lengths equal. Grid aligned uses rounded coordinate intervals; Box aligned samples the visible box. Change each field’s density and opacity via its colored circle. In 2D, 3D graphs are sliced at z = 0. GPU rendering automatically falls back to CPU when unavailable.</p>
 <p>Use <code>comp(v,u)</code> for the scalar component of <var>u</var> along <var>v</var>, and <code>proj(v,u)</code> for the projection vector. The math keyboard also offers subscript templates. Type <code>D_</code>, enter a vector, then press Tab and enter the function. This computes the vector dotted with the gradient.</p>
@@ -912,8 +912,18 @@ function vgRealRoot(x,n){
  return Math.pow(x,1/n);
 }
 function cardinalTrig(x,kind){const q=Math.round(x/(Math.PI/2));if(Number.isFinite(x)&&Math.abs(q)<=1000000&&x===q*(Math.PI/2)){const i=((q%4)+4)%4;return (kind==='sin'?[0,1,0,-1]:[1,0,-1,0])[i]}return Math[kind](x)}
-function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},sinc:x=>x===0?1:Math.sin(x)/x};}
+function vgDoubleFactorial(n){
+ if(!Number.isSafeInteger(n)||n<-1)return NaN;
+ let result=1;
+ for(let i=n;i>1;i-=2){
+  result*=i;
+  if(!Number.isFinite(result))return NaN;
+ }
+ return result;
+}
+function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
 const FUN=vgMathFunctions();
+const vgBuiltinArity=new Map(Object.entries(FUN).map(([name,fn])=>[name,fn.length]));
 const c=v=>({k:'n',v}), v=s=>({k:'v',s}), op=(s,a,b)=>({k:'o',s,a,b}), call=(s,...args)=>({k:'f',s,args});
 let scalarDefs=new Map(),scalarVals=Object.create(null),vectorDefs=new Map(),hatVectorDefs=new Map(),pointDefs=new Map(),userFunctions=new Map(),frameTime=0,cloudAppearance='density',cloudOpacity=.76,cloudThreshold=0,vectorLengthScale=1,fieldLengthMode='actual',fieldGridMode='box',fieldDensity=6,fieldFixedFraction=.14,fieldRelativeFraction=.22;
 let constants=[],cubeSize=.285,cameraDistance=9,sidebarWidth=410,sidebarCollapsed=false,settingBindings=Object.create(null),positiveColor='#e95747',negativeColor='#2874c1',drawnPointHits=[],selectedPointId=null,hoveredPointId=null;
@@ -958,9 +968,39 @@ function vgSeries(f,lo,hi,product){
  if(hi===Infinity)throw Error('Series did not converge within 200,000 terms');return z;
 }
 function vgLimit(f,target,side=0){
- function one(dir){let vals=[],last=NaN,stable=0;for(let k=1;k<=13;k++){const h=10**(-k),x=Number.isFinite(target)?target+dir*h*Math.max(1,Math.abs(target)):Math.sign(target)/h;if(x===target)break;const y=f(x);if(!Number.isFinite(y))continue;vals.push(y);if(vals.length>=3){const [a,b,c]=vals.slice(-3),d=c-2*b+a,est=Math.abs(d)>1e-30?c-(c-b)**2/d:c;if(Number.isFinite(est)&&Number.isFinite(last)&&Math.abs(est-last)<1e-7*Math.max(1,Math.abs(est))&&Math.abs(c-b)<1e-3*Math.max(1,Math.abs(est)))stable++;else stable=0;if(stable>=2)return est;last=est}}
- throw Error('Limit did not converge to a finite value numerically');}
- if(!Number.isFinite(target)||side)return one(side||1);const a=one(-1),b=one(1);if(Math.abs(a-b)>1e-6*Math.max(1,Math.abs(a),Math.abs(b)))throw Error('Left and right limits disagree');return (a+b)/2;
+ const failure='Limit did not converge to a finite value numerically';
+ const agrees=(a,b,tolerance)=>Math.abs(a-b)<=tolerance*Math.max(1,Math.abs(a),Math.abs(b));
+ function sample(dir,offset){
+  const values=[];
+  let last=NaN,stable=0;
+  for(let k=1;k<=13;k++){
+   const h=offset*10**(-k);
+   const x=Number.isFinite(target)?target+dir*h*Math.max(1,Math.abs(target)):Math.sign(target)/h;
+   if(x===target)break;
+   const y=f(x);
+   if(!Number.isFinite(y)){values.length=0;stable=0;last=NaN;continue;}
+   values.push(y);
+   if(values.length<3)continue;
+   const [a,b,c]=values.slice(-3),d=c-2*b+a;
+   const estimate=Math.abs(d)>1e-30?c-(c-b)**2/d:c;
+   const settled=Number.isFinite(estimate)&&agrees(estimate,last,1e-7)&&agrees(b,c,1e-3);
+   stable=settled?stable+1:0;
+   if(stable>=2)return estimate;
+   last=estimate;
+  }
+  throw Error(failure);
+ }
+ function one(dir){
+  // Independent geometric sequences reduce false convergence from sampling
+  // an oscillation at the same phase over and over.
+  const a=sample(dir,1),b=sample(dir,Math.SQRT2);
+  if(!agrees(a,b,1e-6))throw Error(failure);
+  return a/2+b/2;
+ }
+ if(!Number.isFinite(target)||side)return one(side||1);
+ const a=one(-1),b=one(1);
+ if(!agrees(a,b,1e-6))throw Error('Left and right limits disagree');
+ return a/2+b/2;
 }
 function evaluateScalarCalculus(a,p){
  if(a.k==='divergence'){
@@ -1188,7 +1228,7 @@ function tokenize(input){
  for(let i=0;i<input.length;){
   if(/\s/.test(input[i])){i++;continue;}
   const frag=input.slice(i);
-  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|([+*\/^(),!-]))/.exec(frag);
+  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
   if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);
   // Split numeric shorthand before the identifier lexer consumes the digits.
   const fn=/^(ln|log|exp)(?=\d|\.\d)/.exec(frag);
@@ -1302,8 +1342,25 @@ function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, t
   if(args.length!==7||args[1].k!=='v'||args[4].k!=='v')throw Error('Use doubleintegral(f,x,xMin,xMax,y,yMin,yMax)');
   return {k:'doubleintegral',expr:calcTargetAST(args[0]),variables:[args[1].s,args[4].s],bounds:[args[2],args[3],args[5],args[6]]};
  }
- return userFunctions.has(name)?expandFunction(name,args):call(name,...args)}return v(name)}if(peek()==='('){take('(');const a=expr();take(')');return a}throw Error('Expected number, variable or function')}
- function power(){let a=primary();while(peek()==='!'){take('!');a=call('factorial',a)}if(peek()==='^'){take('^');a=op('^',a,unary())}return a}function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
+ if(userFunctions.has(name))return expandFunction(name,args);
+ if(vgBuiltinArity.has(name)){
+  const variadic=['min','max','hypot'].includes(name);
+  const expected=vgBuiltinArity.get(name);
+  if(variadic?args.length===0:args.length!==expected){
+   throw Error(variadic?name+' expects at least one argument':name+' expects '+expected+(expected===1?' argument':' arguments'));
+  }
+ }
+ return call(name,...args)}return v(name)}if(peek()==='('){take('(');const a=expr();take(')');return a}throw Error('Expected number, variable or function')}
+ function power(){
+  let a=primary();
+  while(peek().startsWith('!')){
+   const symbol=peek();
+   if(symbol.length>2)throw Error('Use ! for factorial or !! for double factorial');
+   take(symbol);a=call(symbol==='!'?'factorial':'doublefactorial',a);
+  }
+  if(peek()==='^'){take('^');a=op('^',a,unary());}
+  return a;
+ }function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
 function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:Math.pow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
 // Only erase operands when their real-domain validity is known.
 function vgTotalReal(a){
@@ -1346,54 +1403,106 @@ function readGroup(s,i,open='{',close='}'){
 function vgBigOperators(source){
  let s=String(source),externalDomain='';const outer=vgFindForall(s);if(outer&&/\\int(?![A-Za-z])/.test(s.slice(0,outer.at))){externalDomain=s.slice(outer.end).trim();s=s.slice(0,outer.at).trim();}let out='';
  for(let i=0;i<s.length;){
-  const m=/^\\(int|sum|prod|lim)(?![A-Za-z])/.exec(s.slice(i));
-  if(!m){if(s[i]==='{'){const g=readGroup(s,i);out+='{'+vgBigOperators(g.value)+'}';i=g.end}else out+=s[i++];continue}
-  const kind=m[1];let j=i+m[0].length,low=null,high=null;if(s.slice(j).startsWith('\\limits'))j+=7;while(/\s/.test(s[j]||''))j++;
-  for(let k=0;k<2&&['_','^'].includes(s[j]);k++){
-   const sign=s[j++];while(/\s/.test(s[j]||''))j++;let g;if(s[j]==='{')g=readGroup(s,j);else{const t=/^(?:\\[A-Za-z]+|[^\s])/.exec(s.slice(j));if(!t)throw Error('Enter calculus bound');g={value:t[0],end:j+t[0].length}};
-   if(sign==='_')low=g.value;else high=g.value;j=g.end;while(/\s/.test(s[j]||''))j++;
-  }
-  let end=j,depth=0,fractionDifferential=null;for(;end<s.length;end++){
-   if(kind==='int'&&depth===0&&s[end]==='\\'){
-    const fraction=/^\\(?:frac|dfrac|tfrac)\s*(?=\{)/.exec(s.slice(end));
-    if(fraction){
-     const numerator=readGroup(s,end+fraction[0].length),denominatorStart=numerator.end+(s.slice(numerator.end).match(/^\s*/)[0].length);
-     const denominator=readGroup(s,denominatorStart);
-     const top=numerator.value.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
-     const differential=/d\s*([A-Za-z])\s*$/.exec(top);
-     if(differential&&denominator.value.trim()&&/^\s*(?:[+\-),\]}]|$)/.test(s.slice(denominator.end))){
-      const factor=top.slice(0,differential.index).trim()||'1';
-      fractionDifferential={axis:differential[1],body:s.slice(j,end)+'\\frac{'+factor+'}{'+denominator.value+'}'};
-      end=denominator.end;break;
-     }
-     end=denominator.end-1;continue;
-    }
-   }
-   const angled=/^\\(?:left\s*)?\\?langle(?![A-Za-z])/.exec(s.slice(end)),closed=/^\\(?:right\s*)?\\?rangle(?![A-Za-z])/.exec(s.slice(end));
-   if(angled){depth++;end+=angled[0].length-1;continue}if(closed){depth--;end+=closed[0].length-1;continue}
-   const c=s[end];if('({[⟨'.includes(c))depth++;else if(')}]⟩'.includes(c)){if(depth===0)break;depth--}else if(c===','&&depth===0)break;
-   // A differential closes an integral before subsequent addition/subtraction.
-   if(kind==='int'&&depth===0&&c==='d'&&end>j){const d=/^d\s*(?:\\vec\s*\{[^{}]+\}|[A-Za-z])(?=\s*(?:[+\-),]|$))/.exec(s.slice(end));if(d){end+=d[0].length;break}}
-  }
-  let body=s.slice(j,end).trim();if(!body)throw Error('Enter the calculus expression');
-  if(kind==='int'){
-   const clean=body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
-   const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean),axis=fractionDifferential?.axis??d?.[1];if(!axis)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
-   body=fractionDifferential?.body??clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
-   if(low===null)throw Error('Enter the integral bounds');
-   const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
-   const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
-   if(vectorBound){out+=vgLineIntegralSource(low,high,body,axis,externalDomain);i=end;continue}
-   if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
-   out+='integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')';
-  }else if(kind==='lim'){
-   const lim=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\\to|\\rightarrow|→|->)\s*(.+)$/.exec(low||'');if(!lim)throw Error('Use a limit subscript like x\\to0');const side=/\^\s*\{?([+-])\}?\s*$/.exec(lim[2]);const target=side?lim[2].slice(0,side.index):lim[2];out+=(side?(side[1]==='+'?'limitright':'limitleft'):'limit')+'('+vgBigOperators(body)+','+lim[1]+','+vgBigOperators(target)+')';
-  }else{
-   const bound=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(low||'');if(!bound||!high||!high.trim())throw Error('Use a lower bound like n=1 and an upper bound');out+=kind+'('+vgBigOperators(body)+','+bound[1]+','+vgBigOperators(bound[2])+','+vgBigOperators(high)+')';
-  }
-  i=end;
+  const operator=s[i]==='\\'?vgReadBigOperator(s,i,externalDomain):null;
+  if(operator){out+=operator.text;i=operator.end;continue;}
+  if(s[i]==='{'){const g=readGroup(s,i);out+='{'+vgBigOperators(g.value)+'}';i=g.end;}
+  else out+=s[i++];
  }
  return out;
+}
+function vgReadBigOperator(s,start,externalDomain){
+ const m=/^\\(int|sum|prod|lim)(?![A-Za-z])/.exec(s.slice(start));
+ if(!m)return null;
+ const kind=m[1];let j=start+m[0].length,low=null,high=null;if(s.slice(j).startsWith('\\limits'))j+=7;while(/\s/.test(s[j]||''))j++;
+ for(let k=0;k<2&&['_','^'].includes(s[j]);k++){
+  const sign=s[j++];while(/\s/.test(s[j]||''))j++;let g;if(s[j]==='{')g=readGroup(s,j);else{const t=/^(?:\\[A-Za-z]+|[^\s])/.exec(s.slice(j));if(!t)throw Error('Enter calculus bound');g={value:t[0],end:j+t[0].length}};
+  if(sign==='_')low=g.value;else high=g.value;j=g.end;while(/\s/.test(s[j]||''))j++;
+ }
+ if(kind!=='int'){
+  const {body,end}=vgOperatorBody(s,j,externalDomain);
+  if(!body.trim())throw Error('Enter the calculus expression');
+  if(kind==='lim'){
+   const lim=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\\to|\\rightarrow|→|->)\s*(.+)$/.exec(low||'');
+   if(!lim)throw Error('Use a limit subscript like x\\to0');
+   const side=/\^\s*\{?([+-])\}?\s*$/.exec(lim[2]);
+   const target=side?lim[2].slice(0,side.index):lim[2];
+   const name=side?(side[1]==='+'?'limitright':'limitleft'):'limit';
+   return {text:name+'('+body+','+lim[1]+','+vgBigOperators(target)+')',end};
+  }
+  const bound=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(low||'');
+  if(!bound||!high||!high.trim())throw Error('Use a lower bound like n=1 and an upper bound');
+  return {text:kind+'('+body+','+bound[1]+','+vgBigOperators(bound[2])+','+vgBigOperators(high)+')',end};
+ }
+ let end=j,depth=0,fractionDifferential=null;for(;end<s.length;end++){
+  if(depth===0&&s[end]==='\\'){
+   const fraction=/^\\(?:frac|dfrac|tfrac)\s*(?=\{)/.exec(s.slice(end));
+   if(fraction){
+    const numerator=readGroup(s,end+fraction[0].length),denominatorStart=numerator.end+(s.slice(numerator.end).match(/^\s*/)[0].length);
+    const denominator=readGroup(s,denominatorStart);
+    const top=numerator.value.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
+    const differential=/d\s*([A-Za-z])\s*$/.exec(top);
+    if(differential&&denominator.value.trim()&&/^\s*(?:[+\-),\]}]|$)/.test(s.slice(denominator.end))){
+     const factor=top.slice(0,differential.index).trim()||'1';
+     fractionDifferential={axis:differential[1],body:s.slice(j,end)+'\\frac{'+factor+'}{'+denominator.value+'}'};
+     end=denominator.end;break;
+    }
+    end=denominator.end-1;continue;
+   }
+  }
+  const angled=/^\\(?:left\s*)?\\?langle(?![A-Za-z])/.exec(s.slice(end)),closed=/^\\(?:right\s*)?\\?rangle(?![A-Za-z])/.exec(s.slice(end));
+  if(angled){depth++;end+=angled[0].length-1;continue}if(closed){depth--;end+=closed[0].length-1;continue}
+  const c=s[end];if('({[⟨'.includes(c))depth++;else if(')}]⟩'.includes(c)){if(depth===0)break;depth--}else if(c===','&&depth===0)break;
+  // A differential closes an integral before subsequent addition/subtraction.
+  if(depth===0&&c==='d'&&end>j){const d=/^d\s*(?:\\vec\s*\{[^{}]+\}|[A-Za-z])(?=\s*(?:[+\-),]|$))/.exec(s.slice(end));if(d){end+=d[0].length;break}}
+ }
+ let body=s.slice(j,end).trim();if(!body)throw Error('Enter the calculus expression');
+ const clean=body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
+ const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean),axis=fractionDifferential?.axis??d?.[1];if(!axis)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
+ body=fractionDifferential?.body??clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
+ if(low===null)throw Error('Enter the integral bounds');
+ const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
+ const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
+ if(vectorBound)return {text:vgLineIntegralSource(low,high,body,axis,externalDomain),end};
+ if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
+ return {text:'integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')',end};
+}
+// A bare summand, factor, or limit body ends at the first binary + or −
+// on its own level. Explicit groups and nested calculus operators own their contents.
+function vgOperatorBody(s,start,externalDomain){
+ let end=start,chunk=start,body='',depth=0,needsOperand=true,plainBar=false;
+ while(end<s.length){
+  const ch=s[end];
+  if(/\s/.test(ch)){end++;continue;}
+  const sized=ch==='\\'?/^\\(left|right)(?![A-Za-z])\s*(?:\\(?:[A-Za-z]+|.)|.)/.exec(s.slice(end)):null;
+  const delimiter=sized||(ch==='\\'?/^\\(langle|rangle|lvert|rvert|lfloor|rfloor|lceil|rceil|\{|\})(?![A-Za-z])/.exec(s.slice(end)):null);
+  if(delimiter){
+   const opening=/^(?:left|langle|lvert|lfloor|lceil|\{)$/.test(delimiter[1]);
+   if(!opening&&!depth)break;
+   depth+=opening?1:-1;end+=delimiter[0].length;needsOperand=false;continue;
+  }
+  if('({[⟨'.includes(ch)){depth++;end++;continue;}
+  if(')}]⟩'.includes(ch)){if(!depth)break;depth--;end++;needsOperand=false;continue;}
+  if(depth){end++;continue;}
+  if(ch==='|'){plainBar=!plainBar;end++;needsOperand=plainBar;continue;}
+  if(plainBar){end++;continue;}
+  if(ch===','||('+-−'.includes(ch)&&!needsOperand))break;
+  const nested=ch==='\\'?vgReadBigOperator(s,end,externalDomain):null;
+  if(nested){
+   body+=vgBigOperators(s.slice(chunk,end))+nested.text;
+   chunk=end=nested.end;needsOperand=false;continue;
+  }
+  const command=ch==='\\'?/^\\(?:[A-Za-z]+|.)/.exec(s.slice(end))?.[0]:null;
+  if(command){
+   if(/^\\(?:cdot|times|div)$/.test(command))needsOperand=true;
+   else if(!/^\\(?:[,;! ]|quad|qquad|displaystyle|textstyle)$/.test(command))needsOperand=false;
+   end+=command.length;continue;
+  }
+  const number=/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(end));
+  if(number){end+=number[0].length;needsOperand=false;continue;}
+  needsOperand='+-−*/^×÷·'.includes(ch);
+  end++;
+ }
+ return {body:body+vgBigOperators(s.slice(chunk,end)),end};
 }
 function vgCurveRanges(raw,parameter){
  const src=vgRelationSource(raw).trim();if(!src)throw Error('Integral bounds: define the curve domain, or enter ∀ '+parameter+' ∈ [a,b]');
@@ -1442,6 +1551,7 @@ function latexPlain(source){
  s=s.replace(/\|([^|]+)\|/g,'abs($1)');
  let out='';
  for(let i=0;i<s.length;){
+  if(s[i]==='\\'&&['{','}'].includes(s[i+1])){out+=s[i+1]==='{'?'(':')';i+=2;continue;}
   if(s[i]==='\\'){
    let m=/^\\([a-zA-Z]+)/.exec(s.slice(i));
    if(!m)throw Error('Invalid LaTeX command at character '+(i+1));
@@ -1477,7 +1587,7 @@ function latexPlain(source){
   }
   if(s[i]==='{'){let g=readGroup(s,i);out+='('+latexPlain(g.value)+')';i=g.end;continue}
   if(s[i]==='}')throw Error('Unexpected } in LaTeX');
-  out+=s[i++];
+  const ch=s[i++];out+=ch==='['?'(':ch===']'?')':ch;
  }
  out=out.trim();
  // Desmos-style trig shorthand such as \sin x and \sin^{2}(x).
@@ -1489,7 +1599,7 @@ function latexPlain(source){
 // signed margin denotes inclusion; union=max, intersection=min. No JS eval.
 const vgDomainCache=new Map();
 function vgFindForall(s){let depth=0;for(let i=0;i<s.length;i++){if(s[i]==='\\'&&['{','}'].includes(s[i+1])){i++;continue}if(s[i]==='{')depth++;else if(s[i]==='}')depth--;if(depth===0){const m=/^(?:\\forall(?![A-Za-z])|∀|forall(?=[A-Za-z\s]))/.exec(s.slice(i));if(m)return {at:i,end:i+m[0].length}}}return null;}
-function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
+function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace&&/[<>≤≥∈]|\\(?:leq?|leqslant|geq?|geqslant|in)(?![A-Za-z])/.test(brace[2])?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
 function vgRelationSource(s){return String(s).replace(/\\(?:left|right)(?![A-Za-z])/g,'').replace(/\\(?:forall|quad|qquad)(?![A-Za-z])/g,' ').replace(/\\in(?![A-Za-z])|∈/g,' ∈ ').replace(/\\cup(?![A-Za-z])|∪|\bunion\b/g,' ∪ ').replace(/\\cap(?![A-Za-z])|∩|\bintersection\b/g,' ∩ ').replace(/\\(?:leq?|leqslant)(?![A-Za-z])|≤/g,'<=').replace(/\\(?:geq?|geqslant)(?![A-Za-z])|≥/g,'>=').replace(/\\\{|\\\}/g,'').trim();}
 function vgPredicate(raw){
  const key=String(raw);if(vgDomainCache.has(key))return vgDomainCache.get(key);
@@ -2240,12 +2350,19 @@ function easyHatSuggestion(source,at){
  const symbol=accent==='hat'&&base==='i'?'\\imath':accent==='hat'&&base==='j'?'\\jmath':base;
  return {start,end:pos,base,accent,symbol,latex:'\\'+accent+'{'+symbol+'}'};
 }
-function mathCursorMarkup(source,at,showHint=true){
+function mathCursorMarkup(source,at,showHint=true,grouping=null){
  const safe=easyCursorSnap(source,at);
  const caret='\\textcolor{#3299ff}{\\rule{0em}{.85em}}';
  const hint=showHint?easyHatSuggestion(source,safe):null;
  let latex;
- if(hint){
+ if(grouping?.end===safe){
+  const {start,end,open,close}=grouping;
+  // KaTeX needs a full pair for sized delimiters; use their plain glyphs in
+  // the preview so only the proposed opening delimiter carries the pulse.
+  const opening=open.replace(/^\\left/,'');
+  const closing=close.replace(/^\\right/,'');
+  latex=source.slice(0,start)+'\\textcolor{#a855f7}{'+opening+'}'+source.slice(start,end)+closing+caret+source.slice(end);
+ }else if(hint){
   if(hint.kind==='derivative'){
    latex=source.slice(0,hint.start)+'\\frac{'+hint.differential+' '+caret+'\\textcolor{#a855f8}{\\square}}{\\textcolor{#a855f8}{'+hint.differential+' \\square}}'+source.slice(hint.end);
   }else{
@@ -2313,13 +2430,13 @@ const vgEditorHistory=new Map();
 function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null}}
 function vgHistory(input){const id=input.closest('.expr')?.dataset.id||input; if(!vgEditorHistory.has(id))vgEditorHistory.set(id,{undo:[],redo:[]});return vgEditorHistory.get(id)}
 function vgEditTransaction(input,fn){if(input._vgTransaction)return fn();const before=vgEditState(input);input._vgTransaction=true;try{return fn()}finally{input._vgTransaction=false;const after=vgEditState(input);if(before.value!==after.value||JSON.stringify(before.ghost)!==JSON.stringify(after.ghost)){const h=vgHistory(input);h.undo.push(before);if(h.undo.length>300)h.undo.shift();h.redo.length=0}}}
-function vgUndo(input,redo){const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
+function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
- input._easyAuto=null;input._easyAccent=null;
+ input._easyAuto=null;input._easyAccent=null;input._vgGrouping=null;
  const head=input.value.slice(0,start),tail=input.value.slice(end);
  input.value=head+latex+tail;
  input.setSelectionRange(start+cursorOffset,start+cursorOffset);
@@ -2496,11 +2613,10 @@ function easyFractionRanges(text){
  }
  return out.sort((a,b)=>(a.end-a.start)-(b.end-b.start));
 }
-function easyLeftTerm(source,cursor){
- const pairs=easyMathPairs(source),sized=easyMathSizedPairs(source);
- // Bounds belong to the operator. Start the numerator at its integrand.
- const boundEnds=new Set();
- for(const m of source.slice(0,cursor).matchAll(/\\(?:int|sum|prod|lim)(?![A-Za-z])\s*(?:\\limits\s*)?/g)){
+// Find whole calculus headers so edits cannot split their commands or bounds.
+function vgCalculusHeaders(source,pairs){
+ const headers=[];
+ for(const m of source.matchAll(/\\(int|sum|prod|lim)(?![A-Za-z])\s*(?:\\limits\s*)?/g)){
   let end=m.index+m[0].length;
   for(let k=0;k<2&&['_','^'].includes(source[end]);k++){
    const bound=end+1+(source.slice(end+1).match(/^\s*/)[0].length);
@@ -2512,8 +2628,13 @@ function easyLeftTerm(source,cursor){
    }
    while(/\s/.test(source[end]||''))end++;
   }
-  boundEnds.add(end);
+  headers.push({kind:m[1],start:m.index,end});
  }
+ return headers;
+}
+function easyLeftTerm(source,cursor){
+ const pairs=easyMathPairs(source),sized=easyMathSizedPairs(source);
+ const boundEnds=new Set(vgCalculusHeaders(source,pairs).map(q=>q.end));
  let start=cursor;
  while(start>0&&!boundEnds.has(start)){
   const i=start-1,ch=source[i];
@@ -2534,9 +2655,30 @@ function easyLeftTerm(source,cursor){
  while(start<cursor&&/\s/.test(source[start]))start++;
  return {start,end:cursor,text:source.slice(start,cursor)};
 }
+function vgRadicalExit(text,at,pairs){
+ if(text[at]!=='}')return at;
+ const open=pairs.get(at);
+ if(open===undefined||!text.slice(open+1,at).trim())return at;
+ const indexEnd=text.slice(0,open).trimEnd().length-1;
+ const indexOpen=text[indexEnd]===']'?pairs.get(indexEnd):undefined;
+ const before=text.slice(0,indexOpen??open);
+ return /\\sqrt\s*$/.test(before)?at+1:at;
+}
 function easyMathStructuralKey(input,key){
+ if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
+ if(key==='Tab'){
+  const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
+  const pairs=easyMathPairs(text);
+  const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
+  if(sized||closer){
+   const after=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   const end=vgRadicalExit(text,after,pairs);
+   input._easyAuto=null;input._easyAccent=null;input._vgGhost=null;
+   input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
+  }
+ }
  // Trig powers and logarithm bases have separate script and argument slots.
  // Vertical navigation follows the displayed geometry: Down exits a
  // superscript, Up exits a subscript. Tab/Right also enter the argument.
@@ -2578,7 +2720,8 @@ function easyMathStructuralKey(input,key){
     return move(f.denStart+Math.min(at-f.numStart,f.denEnd-f.denStart));
    if(key==='Tab'&&at>=f.denStart&&at<=f.denEnd)return move(f.end);
   }
-  return false;
+  const exit=key==='Tab'?vgRadicalExit(text,at,pairs):at;
+  return exit!==at?move(exit):false;
  }
  if(key==='ArrowLeft'||key==='ArrowRight'){
   for(const f of limits){if(key==='ArrowRight'){if(at===f.start)return move(f.lo);if(at===f.L||at===f.H)return move(f.end)}else{if(at===f.end)return move(f.lo===f.L?f.L:f.L);if(at===f.lo||at===f.hi)return move(f.start)}}
@@ -2669,9 +2812,65 @@ function vgOperatorExitPosition(text,at){
  }
  return pos;
 }
+const vgGroupingPairs={
+ '(':['(',')'],')':['(',')'],'[':['[',']'],']':['[',']'],
+ '{':['\\{','\\}'],'}':['\\{','\\}'],
+ '|':['\\left|','\\right|'],'⟨':['\\left\\langle ','\\right\\rangle'],
+ '⟩':['\\left\\langle ','\\right\\rangle'],'>':['\\left\\langle ','\\right\\rangle']
+};
+// A bare closer groups the additive expression to its left, stopping
+// at the containing slot, equation sign, relation, or argument separator.
+function vgBackwardGrouping(text,end,key){
+ const pairs=easyMathPairs(text),sized=easyMathSizedPairs(text);
+ const headers=new Map(vgCalculusHeaders(text,pairs).map(q=>[q.end,q]));
+ const commands=new Map([...text.matchAll(/\\[A-Za-z]+/g)].map(m=>[m.index+m[0].length,m]));
+ let start=end;
+ while(start>0){
+  const header=headers.get(start);
+  if(header){
+   if(header.kind==='int'){
+    // A differential already outside the integrand makes the integral a
+    // complete term, so keep its operator and bounds with it when wrapping.
+    try{vgBigOperators(text.slice(header.start,end));start=header.start;continue;}catch{}
+   }
+   break;
+  }
+  const sizedEnd=sized.find(group=>group.end===start);
+  if(sizedEnd){start=sizedEnd.start;continue;}
+  if(sized.some(group=>group.openEnd===start))break;
+  const i=start-1,ch=text[i];
+  if(')]}'.includes(ch)&&pairs.has(i)){start=pairs.get(i);continue;}
+  if('([{'.includes(ch)){if(!pairs.has(i))return null;break;}
+  if('=,;<>≤≥∈'.includes(ch))break;
+  const command=commands.get(start);
+  if(command){
+   if(/^\\(?:leq?(?:slant)?|geq?(?:slant)?|neq?|forall|in|notin)$/.test(command[0]))break;
+   start=command.index;continue;
+  }
+  start--;
+ }
+ while(start<end&&/\s/.test(text[start]))start++;
+ const body=text.slice(start,end).trim();
+ if(!body||/[+\-*/^=,]$/.test(body))return null;
+ const [open,close]=vgGroupingPairs[key];
+ return {start,end,open,close};
+}
+function vgAcceptGrouping(input,key){
+ const g=input._vgGrouping;
+ if(!g)return false;
+ input._vgGrouping=null;
+ if(key!=='Tab'||input.selectionStart!==g.end||input.selectionEnd!==g.end)return false;
+ const latex=g.open+input.value.slice(g.start,g.end)+g.close;
+ mathEditorReplace(input,g.start,g.end,latex,latex.length);return true;
+}
 function mathEditorShortcut(input,event){
  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return false;
  const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
+ const group=Object.hasOwn(vgGroupingPairs,event.key)?vgGroupingPairs[event.key]:null;
+ if(a!==b&&group){
+  const [lo,hi]=easySelectionRange(input.value,a,b),latex=group[0]+input.value.slice(lo,hi)+group[1];
+  event.preventDefault();mathEditorReplace(input,lo,hi,latex,latex.length);return true;
+ }
  if(a===b&&event.key==='_'){
   const auto=input._easyAuto;
   if(auto?.vectorOperator&&a===auto.cursor&&input.value.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
@@ -2733,11 +2932,15 @@ function mathEditorShortcut(input,event){
  if(event.key==='{'){event.preventDefault();const tex='\\{'+input.value.slice(a,b)+'\\}';mathEditorReplace(input,a,b,tex,a===b?2:tex.length);return true;}
  if(event.key==='}'&&a===b&&input.value.slice(a).startsWith('\\}')){event.preventDefault();input.setSelectionRange(a+2,a+2);input.dispatchEvent(new Event('mathcursor'));return true;}
  if(event.key==='('||event.key==='['){
-  event.preventDefault();const close=event.key==='('?')':']';mathEditorReplace(input,a,b,event.key+input.value.slice(a,b)+close,1);return true;
+  event.preventDefault();const close=event.key==='('?')':']';mathEditorReplace(input,a,b,event.key+close,1);return true;
  }
  if((event.key===')'||event.key===']')&&a===b&&[')',']'].includes(input.value[a])&&input.value[a]!==event.key&&/\\forall|\\in\b|∀|∈/.test(input.value.slice(0,a))){event.preventDefault();mathEditorReplace(input,a,a+1,event.key,1);return true;}
  if((event.key===')'||event.key===']'||event.key==='}')&&a===b&&input.value[a]===event.key){
   event.preventDefault();const end=event.key===')'?vgUnaryClosePosition(input.value,a):a+1;input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
+ }
+ if(a===b&&[')',']','}','⟩'].includes(event.key)){
+  const suggestion=vgBackwardGrouping(input.value,a,event.key);
+  if(suggestion){event.preventDefault();input._easyAuto=null;input._vgGrouping=suggestion;input.dispatchEvent(new Event('mathcursor'));return true;}
  }
  if(event.key==='/'){
   event.preventDefault();
@@ -3060,7 +3263,7 @@ function renderRows(focusId=null,constantMode=false){
    easyTab.disabled=!!entry.rawSyntaxError;
    rawError.hidden=!entry.rawSyntaxError;
    rawError.textContent=entry.rawSyntaxError?'Raw LaTeX cannot be read by the easy editor: '+entry.rawSyntaxError:'';
-   editorStatus.textContent=raw?'':entry.rawSyntaxError?'Correct LaTeX to return to Auto':'\\ command';
+   editorStatus.textContent=raw?'':input._vgGrouping?'Tab to group':entry.rawSyntaxError?'Correct LaTeX to return to Auto':'\\ command';
   }
   function setEditorMode(mode){
    if(mode==='easy'&&entry.rawSyntaxError)return;
@@ -3194,7 +3397,8 @@ function renderRows(focusId=null,constantMode=false){
     const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
     if(a!==b){typeset(live,preview);paintSelection();}
     else{const safe=easyCursorSnap(input.value,a);if(safe!==a)input.setSelectionRange(safe,safe);
-     const current=mathCursorMarkup(input.value,safe);typeset(live,current);
+     const current=mathCursorMarkup(input.value,safe,true,input._vgGrouping);
+     typeset(live,current);
      if(live.classList.contains('math-error'))typeset(live,preview);else animateEasyCaret(live);}
    }else typeset(live,preview);
    if(input._vgGhost&&document.activeElement===live){const g=input._vgGhost,marker=live.querySelector('.math-easy-caret');if(marker){const r=marker.getBoundingClientRect(),math=live.querySelector('.katex')?.getBoundingClientRect();const gpos=input.selectionStart===g.start?null:geometry().find(q=>q.pos===g.start);const target=gpos&&math?{left:math.left+gpos.x,top:math.top+gpos.y,bottom:math.top+gpos.y+gpos.h}:r;let best=null,dist=Infinity;for(const el of live.querySelectorAll('.katex-html .mclose')){const q=el.getBoundingClientRect(),d=Math.abs(q.left-target.left)+Math.abs((q.top+q.bottom-target.top-target.bottom)/2);if(d<dist){dist=d;best=el}}if(best&&dist<40)best.style.opacity='.33';}}
@@ -3232,7 +3436,7 @@ function renderRows(focusId=null,constantMode=false){
    const points=geometry().filter(q=>q.pos>=lo&&q.pos<=hi);
    for(let i=0;i<points.length-1;i++){const p=points[i],q=points[i+1];if(Math.abs(p.y-q.y)<Math.max(p.h,q.h)*.65&&Math.abs(q.x-p.x)>1)add(r.left-base.left+Math.min(p.x,q.x),r.top-base.top+Math.min(p.y,q.y),Math.abs(q.x-p.x),Math.max(p.h,q.h));else add(r.left-base.left+p.x,r.top-base.top+p.y,4,p.h)}
   }
-  function selectTo(a,b){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(Math.min(a,b),Math.max(a,b),a>b?'backward':'forward');refresh()}
+  function selectTo(a,b){input._vgGrouping=null;input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(Math.min(a,b),Math.max(a,b),a>b?'backward':'forward');refresh()}
   view.onclick=event=>{const oldMath=view.querySelector('.katex'),old=oldMath?.getBoundingClientRect(),oldSize=oldMath?parseFloat(getComputedStyle(oldMath).fontSize):18;const hit=old?{mathX:(event.clientX-old.left)*parseFloat(getComputedStyle(live).fontSize)/oldSize,mathY:(event.clientY-old.top)*parseFloat(getComputedStyle(live).fontSize)/oldSize}:event;if(constantMode||!entry.rawSyntaxError)box.dataset.editorMode='easy';input.setSelectionRange(input.value.length,input.value.length);enterExpressionEdit(box,input);if(constantMode||!entry.rawSyntaxError){const pos=positionAt(hit);selectTo(pos,pos)}};
   live.onpointerdown=event=>{if(event.button!==0)return;event.preventDefault();live.focus();const pos=positionAt(event);dragAnchor=event.shiftKey?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):pos;selectTo(dragAnchor,pos);live.setPointerCapture(event.pointerId)};
   live.onpointermove=event=>{if(dragAnchor!==null&&live.hasPointerCapture(event.pointerId)){event.preventDefault();selectTo(dragAnchor,positionAt(event))}};
@@ -3242,12 +3446,13 @@ function renderRows(focusId=null,constantMode=false){
   live.addEventListener('cut',event=>{const a=input.selectionStart,b=input.selectionEnd;if(a===b)return;event.preventDefault();const [lo,hi]=easySelectionRange(input.value,a,b);event.clipboardData.setData('text/plain',input.value.slice(lo,hi));mathEditorReplace(input,lo,hi,'',0)});
   live.addEventListener('paste',event=>{const text=event.clipboardData?.getData('text/plain');if(!text)return;event.preventDefault();const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);const latex=text.replace(/\r?\n/g,' ');input._easyPaste=true;try{mathEditorReplace(input,a,b,latex,latex.length)}finally{input._easyPaste=false}});
   live.onfocus=()=>{live.classList.add('math-direct-active');refresh()};
-  live.onblur=()=>{input._vgGhost=null;live.classList.remove('math-direct-active');setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null;easyCommandOpen=false;commandMenu.hidden=true;refresh()}},110)};
+  live.onblur=()=>{input._vgGrouping=null;input._vgGhost=null;live.classList.remove('math-direct-active');setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null;easyCommandOpen=false;commandMenu.hidden=true;refresh()}},110)};
   input.addEventListener('mathcursor',()=>refresh());
   live.onkeydown=ev=>{
    if((ev.ctrlKey||ev.metaKey)&&['z','y'].includes(ev.key.toLowerCase())){ev.preventDefault();easyCommandOpen=false;updateCommandMenu();vgUndo(input,ev.key.toLowerCase()==='y'||ev.shiftKey);refresh();return;}
    return vgEditTransaction(input,()=>{
    if(ev.isComposing)return;
+   if(input._vgGrouping&&ev.key!=='Tab'&&ev.key!=='Escape')input._vgGrouping=null;
    if(input._vgGhost){const g=input._vgGhost,a=input.selectionStart;if(a===g.start&&[')',']','}','>','|','ArrowRight','Tab'].includes(ev.key)){const close=input.value.slice(g.start,g.end).trim();if(ev.key==='ArrowRight'||ev.key==='Tab'||close===ev.key||ev.key==='>'&&close==='\\right\\rangle'||ev.key==='|'&&close==='\\right|'||ev.key==='}'&&(close==='\\}'||close==='\\right\\}')){ev.preventDefault();input._vgGhost=null;const end=ev.key===')'&&close===')'?vgUnaryClosePosition(input.value,g.start):g.end;input.setSelectionRange(end,end);refresh();return;}}if(a>g.end)input._vgGhost=null;}
 
    if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectTo(0,input.value.length);return;}
@@ -3275,6 +3480,7 @@ function renderRows(focusId=null,constantMode=false){
     ev.preventDefault();if(constantMode){live.blur();box.classList.remove('editing');return;}addExpr('',undefined,true);const last=expressions.at(-1),newBox=host.querySelector('[data-id="'+last.id+'"]');
     if(newBox)enterExpressionEdit(newBox,newBox.querySelector('.latex-input'));return;
    }
+   if(ev.key==='Escape'&&input._vgGrouping){ev.preventDefault();input._vgGrouping=null;refresh();return;}
    if(ev.key==='Escape'){ev.preventDefault();live.blur();box.classList.remove('editing');return;}
    if((ev.key.length===1)||['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab'].includes(ev.key)){
     ev.preventDefault();const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;

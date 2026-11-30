@@ -107,6 +107,39 @@ expressions=[{id:1,text:'ti=7'}];rebuildDefinitions();
 check('declared multi-letter identifier gets no hint',easyHatSuggestion('ti',2)===null);
 expressions=[];rebuildDefinitions();
 `;
+const groupingChecks=String.raw`
+check('Tab advances past auto parenthesis',type([... '(x+2','Tab',...'3'])==='(x+2)3');
+check('Tab closes the function group as well',type([... 'sin(x','Tab',...' +2'])==='\\sin{(x)} +2');
+check('nested auto closers accept Tab one at a time',type([... '([x','Tab','Tab','+','1'])==='([x])+1');
+check('unmatched closer only previews grouping',type('f(x)=x+2)')==='f(x)=x+2');
+check('Tab accepts RHS sum as a group',type([... 'f(x)=x+2)','Tab'])==='f(x)=(x+2)');
+check('another character dismisses pending grouping',type('f(x)=x+2)+3')==='f(x)=x+2+3');
+for(const header of ['\\int_{0}^{1}','\\int_0^1','\\int\\limits_{0}^{1} ','\\sum_{n=1}^{3}','\\prod_{n=1}^{3}','\\lim_{x\\to0}']){
+ const raw=header+'x+2',suggestion=vgBackwardGrouping(raw,raw.length,')');
+ check('group starts after the complete operator header '+header,suggestion?.start===header.length);
+ check('Tab preserves calculus command and bounds '+header,type([')','Tab'],raw)===header+'(x+2)');
+ const preview=mathCursorMarkup(raw,raw.length,true,suggestion);
+ check('only the new opening parenthesis is purple '+header,preview.includes('\\textcolor{#a855f7}{(}x+2)'));
+ check('calculus grouping preview renders '+header,!rawLatexSyntaxError(preview));
+}
+const integrated=type([... 'x+2)','Tab',...'dx'],'\\int_{0}^{1}');
+check('grouped integrand accepts its differential outside',integrated==='\\int_{0}^{1}(x+2)dx'&&Math.abs(evaluate(compiled(integrated),{})-2.5)<1e-9);
+const wholeIntegral='3+\\int_{0}^{1}xdx';
+check('a completed integral stays intact as part of a group',type([')','Tab'],wholeIntegral)==='('+wholeIntegral+')');
+const trueRelation='x\\in 2+3';
+check('a complete membership command still delimits the group',vgBackwardGrouping(trueRelation,trueRelation.length,')').start===5);
+const angleRaw='x+2';
+check('a sized grouping preview renders without a mismatched delimiter',
+ !rawLatexSyntaxError(mathCursorMarkup(angleRaw,angleRaw.length,true,vgBackwardGrouping(angleRaw,angleRaw.length,'⟩'))));
+check('square closer groups subtraction too',type([... 'y=x-2]','Tab'])==='y=[x-2]');
+check('plain brackets evaluate as scalar grouping',evaluate(compiled('[2+3]*2'),{})===10);
+check('visible braces evaluate as scalar grouping',evaluate(compiled('\\{2+3\\}*2'),{})===10);
+check('curly domain restriction preserved',vgSplitDomain('y=x\\{x\\leq 1\\}').domain==='x\\leq 1');
+for(const [key,expected] of [[')','(x+2)'],[']','[x+2]'],['}','\\{x+2\\}'],['>','\\left\\langle x+2\\right\\rangle']]){
+ const input={value:'f(x)=x+2',selectionStart:5,selectionEnd:8,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){},closest(){return null}};
+ check('closing selection '+key,mathEditorShortcut(input,{key,preventDefault(){}})&&input.value==='f(x)='+expected);
+}
+`;
 const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
 const rowNavigationChecks=String.raw`
 const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
@@ -121,5 +154,92 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+
+const calculusScope=String.raw`
+const sumHeader='\\sum_{n=2}^{2}',productHeader='\\prod_{n=1}^{3}',limitHeader='\\lim_{x\\to 2}';
+for(const [keys,raw,want] of [
+ [[...'sumn=2','Tab','2','Tab','n','^','2','+','2'],sumHeader+'n^{2}+2',6],
+ [[...'prodn=1','Tab','3','Tab',...'n+2'],productHeader+'n+2',8],
+ [[...'limx->2','Tab',...'x+3'],limitHeader+'x+3',5],
+ [[...'sumn=2','Tab','2','Tab',...'n^2+2)','Tab'],sumHeader+'(n^{2}+2)',6]
+]){
+ const actual=type(keys);
+ check('typed calculus source '+actual,actual===raw);
+ check('typed calculus renders '+actual,!rawLatexSyntaxError(actual));
+ check('typed calculus value '+actual,Math.abs(evaluate(compiled(actual),{})-want)<1e-7);
+}
+for(const [raw,want] of [
+ ['\\sum_{n=1}^{2}n^2+2',7],
+ ['\\sum_{n=1}^{2}(n^2+2)',9],
+ ['\\sum_{n=1}^{2}[n^2+2]',9],
+ ['\\sum_{n=1}^{2}n^2−2',3],
+ ['\\sum_{n=1}^{2}-n^2+2',-3],
+ ['\\sum_{n=1}^{2}n^{-2}+3',4.25],
+ ['\\sum_{n=1}^{2}n\\cdot -2+3',-3],
+ ['\\sum_{n=1}^{2}1e-3+5',5.002],
+ ['\\sum_{n=1}^{2}\\left|n-3\\right|+2',5],
+ ['\\sum_{n=1}^{2}\\frac{n+2}{n}+1',6],
+ ['\\sum_{n=1}^{2}\\sum_{k=1}^{n}-k+2',-2],
+ ['\\sum_{n=1}^{2}(\\sum_{k=1}^{n}k+1)+2',8],
+ ['\\sum_{n=1}^{2}\\int_{0}^{1}x+n dx+3',7],
+ ['\\prod_{n=1}^{3}n-2',4],
+ ['\\prod_{n=1}^{3}\\left(n+2\\right)',60],
+ ['\\left(\\prod_{n=1}^{3}n+2\\right)-1',7],
+ ['max(\\prod_{n=1}^{3}n+2,7)',8],
+ ['\\lim_{x\\to2}x+3',5],
+ ['\\lim_{x\\to2^{+}}-x+3',1],
+ ['\\lim_{x\\to2}(x+x)',4],
+ ['\\lim_{x\\to2}x+x',9],
+ ['\\int_0^1 x+2dx',2.5],
+ ['\\int_0^1 x dx+2',2.5],
+ ['sum(n+2,n,1,2)',7],
+ ['prod(n+2,n,1,3)',60],
+ ['limit(x+x,x,2)',4]
+]){
+ check('calculus scope '+raw,Math.abs(evaluate(compiled(raw),{x:7})-want)<1e-7);
+}
+`;
+
+const typingCorrections=String.raw`
+for(const [keys,raw,value] of [
+ [[...'sqrt(9)','Tab',...'+1'],'\\sqrt{(9)}+1',4],
+ [[...'sqrt9','Tab',...'+1'],'\\sqrt{9}+1',4],
+ [[...'cbrt(-8)','Tab',...'+1'],'\\sqrt[3]{(-8)}+1',-1],
+ [[...'sqrt(9','Tab',...'+1'],'\\sqrt{(9)}+1',4],
+ ['5!!','5!!',15],
+ ['6!!','6!!',48],
+ ['0!!','0!!',1],
+ ['(5!)!','(5!)!',evaluate(compiled('factorial(120)'),{})],
+ ['min(2,5,1)','min(2,5,1)',1],
+ ['hypot(3,4)','hypot(3,4)',5]
+]){
+ const actual=type(keys);
+ check('corrected source '+actual,actual===raw);
+ check('corrected result '+actual,Math.abs(evaluate(compiled(actual),{})-value)<1e-9);
+}
+for(const [raw,message] of [
+ ['sin(1,2)','sin expects 1 argument'],
+ ['sin()','sin expects 1 argument'],
+ ['pow(2)','pow expects 2 arguments'],
+ ['clamp(1,2,3,4)','clamp expects 3 arguments'],
+ ['max()','max expects at least one argument'],
+ ['\\lim_{x\\to0}\\sin(2\\pi/x)','Limit did not converge'],
+ ['\\lim_{x\\to0^{+}}\\sin(2\\pi/x)','Limit did not converge'],
+ ['\\lim_{x\\to\\infty}\\sin(2\\pi x)','Limit did not converge'],
+ ['\\lim_{x\\to0}\\frac{|x|}{x}','Left and right limits disagree']
+]){
+ let error='';
+ try{evaluate(compiled(raw),{});}catch(e){error=e.message;}
+ check('reject '+raw+' with '+error,error.startsWith(message));
+}
+for(const [raw,value] of [
+ ['\\lim_{x\\to0}\\frac{\\sin(x)}{x}',1],
+ ['\\lim_{x\\to0^{+}}\\sqrt{x}',0],
+ ['\\lim_{x\\to\\infty}\\frac{x+1}{x}',1],
+ ['\\lim_{x\\to0}x\\sin(2\\pi/x)',0]
+]){
+ check('convergent limit '+raw,Math.abs(evaluate(compiled(raw),{})-value)<1e-6);
+}
+`;
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+calculusScope+typingCorrections+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
