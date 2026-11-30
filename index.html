@@ -2597,13 +2597,27 @@ function mathEditorAutocommands(input){
  for(const [word,latex] of [['cross','\\times '],['dot','\\cdot '],...Object.keys(greekSymbols).filter(n=>n!=='xi').sort((a,b)=>b.length-a.length).map(n=>[n,n==='omicron'?'ο':'\\'+n+' '])]){
   if(left.endsWith(word)&&(!/[\\A-Za-z]/.test(left.charAt(left.length-word.length-1))||(['dot','cross'].includes(word)&&(vectorDefs.has(left.slice(0,-word.length))||left.slice(0,-word.length).endsWith('\\rangle'))))){const at=cursor-word.length;mathEditorReplace(input,at,cursor,latex,latex.length);input._easyAuto={start:at,cursor:at+latex.length,latex,undo:word.slice(0,-1)};return true;}
  }
- // Longest names first. A leading letter is part of the name, not multiplication.
+ // Allow a function after an implicit product of known scalar symbols,
+ // while protecting explicit LaTeX commands and declared identifiers.
+ function implicitScalarPrefix(at,name){
+  if(!['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh','arcsin','arccos','arctan','arcsinh','arccosh','arctanh','ln','log','exp'].includes(name))return false;
+  const m=/[A-Za-z_][A-Za-z0-9_]*$/.exec(left.slice(0,at));
+  if(!m||left[m.index-1]==='\\')return false;
+  const whole=m[0]+name;
+  if(scalarDefs.has(whole)||userFunctions.has(whole)||vectorDefs.has(whole)||hatVectorDefs.has(whole)||pointDefs.has(whole))return false;
+  const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
+  try{
+   const tokens=tokenize(m[0]);
+   return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
+  }catch{return false;}
+ }
+ // Longest names first; known scalar prefixes can be implicit multiplication.
  for(const name of Object.keys(easyFunctionWords).sort((a,b)=>b.length-a.length)){
   if(!left.endsWith(name))continue;
   const at=cursor-name.length,templ=easyFunctionTemplate(name);
   const trig=/^(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh|arcsin|arccos|arctan|arcsinh|arccosh|arctanh|log)$/.test(name);
   const end=trig?vgAdjacentTrigExit(input.value,at,cursor):at;
-  if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))){
+  if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))||implicitScalarPrefix(at,name)){
    const closers=input.value.slice(cursor,cursor+end-at);
    mathEditorReplace(input,at,cursor+end-at,closers+templ.latex,closers.length+templ.offset);
    input._easyAuto={start:end,cursor:end+templ.offset,latex:templ.latex,undo:name.slice(0,-1),name};
