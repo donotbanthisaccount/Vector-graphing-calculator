@@ -2835,6 +2835,10 @@ function renderRows(focusId=null,constantMode=false){
  visibleLine.className='visibility-line';visibleLine.prepend(visible);
  const visibilityRow=document.createElement('div');visibilityRow.className='vg-visibility-row';visibilityRow.append(visibleLine);
  const labelLine=document.createElement('label');labelLine.className='visibility-line';const labelCheck=document.createElement('input');labelCheck.type='checkbox';labelCheck.checked=entry.labelVisible===true;labelLine.append(labelCheck,document.createTextNode('Label'));labelCheck.onchange=()=>{entry.labelVisible=labelCheck.checked;schedule();save()};entry.styleLabel=labelCheck;visibilityRow.append(labelLine);stylePanel.append(visibilityRow);
+ const extremaLine=document.createElement('label');extremaLine.className='visibility-line';
+ const extrema=document.createElement('input');extrema.type='checkbox';extremaLine.append(extrema,document.createTextNode('Extrema'));
+ extremaLine.title='Show local maxima, minima and saddle points';
+ extrema.onchange=()=>{entry.extrema=extrema.checked;schedule();save()};visibilityRow.append(extremaLine);
  const sizeLine=document.createElement('label');sizeLine.className='vg-size';sizeLine.textContent='Line weight';const sizeInput=document.createElement('input');sizeInput.type='number';sizeInput.min='.5';sizeInput.max='24';sizeInput.step='.5';sizeInput.onchange=()=>{const kind=resolvedKind(entry);if(kind==='point')entry.pointSize=vgClampSize(sizeInput.value,13,2,48);else entry.lineWeight=vgClampSize(sizeInput.value,vgDefaultWeight(kind),.5,24);syncStyle();schedule();save()};sizeLine.append(sizeInput);stylePanel.append(sizeLine);
  const anchorLine=document.createElement('label');anchorLine.className='visibility-line';const anchor=document.createElement('input');anchor.type='checkbox';anchor.checked=entry.anchorOnCurve!==false;anchorLine.append(anchor,document.createTextNode('Show on curve'));anchor.title='Uncheck to place the vector tail at O';anchor.onchange=()=>{entry.anchorOnCurve=anchor.checked;schedule();save()};stylePanel.append(anchorLine);
  const colorLine=document.createElement('label');colorLine.textContent='Color';
@@ -2851,7 +2855,7 @@ function renderRows(focusId=null,constantMode=false){
  pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);stylePanel.append(posLine);
  const boundaryColorLine=document.createElement('label');boundaryColorLine.textContent='Exclusive boundary color';const boundaryColor=document.createElement('input');boundaryColor.type='color';boundaryColor.value=entry.boundaryColor||'#ffffff';boundaryColor.oninput=()=>{entry.boundaryColor=boundaryColor.value;schedule();save()};boundaryColorLine.append(boundaryColor);stylePanel.append(boundaryColorLine);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';labelLine.hidden=kind!=='point';labelCheck.checked=entry.labelVisible===true;sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';extremaLine.hidden=!vgExtremaKinds.has(kind);extrema.checked=vgExtremaEnabled(entry,kind);labelLine.hidden=kind!=='point';labelCheck.checked=entry.labelVisible===true;sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -5627,6 +5631,170 @@ function moveGraphPath(x,y,z){if(gpuCapture){pathCursor=[x,y,z];return}ctx.moveT
 function lineGraphPath(x,y,z){if(gpuCapture){const q=[x,y,z];if(pathCursor)recordedPath.push([pathCursor,q]);pathCursor=q;return}ctx.lineTo(x,y)}
 function strokeGraphPath(color,width=2){if(gpuCapture){for(const [a,b] of recordedPath)gpuGeometry.line(a,b,color,width);recordedPath=[];pathCursor=null;return}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
 
+const vgExtremaKinds=new Set(['func2','surface','scalar2','cloud3']);
+function vgExtremaEnabled(entry,kind){
+ return vgExtremaKinds.has(kind)&&(entry.extrema??kind!=='cloud3');
+}
+function vgCurveExtrema(sample,n){
+ const values=Array.from({length:n+1},(_,i)=>sample([i/n])),found=[];
+ for(let i=1;i<n&&found.length<64;i++){
+  const a=values[i-1],b=values[i],c=values[i+1];
+  if(![a,b,c].every(Number.isFinite))continue;
+  const sign=b<=a&&b<=c&&(b<a||b<c)?1:b>=a&&b>=c&&(b>a||b>c)?-1:0;
+  if(!sign)continue;
+  let lo=(i-1)/n,hi=(i+1)/n;
+  for(let j=0;j<30;j++){
+   const l=(2*lo+hi)/3,r=(lo+2*hi)/3,fl=sample([l]),fr=sample([r]);
+   if(!Number.isFinite(fl)||!Number.isFinite(fr))break;
+   if(sign*(fl-fr)<=0)hi=r;else lo=l;
+  }
+  let x=(lo+hi)/2,value=sample([x]);
+  const h=Math.min(.25/n,x,1-x);
+  const left=sample([x-h]),right=sample([x+h]);
+  const correction=.5*h*(left-right)/(left-2*value+right);
+  if(Math.abs(correction)<h){
+   const vertex=sample([x+correction]);
+   if(sign*vertex<=sign*value){x+=correction;value=vertex;}
+  }
+  if(!h||!Number.isFinite(value))continue;
+  const valid=[-1,1].every(dir=>{
+   const outer=sign*(sample([x+dir*h])-value),inner=sign*(sample([x+dir*h/4])-value);
+   return Number.isFinite(outer)&&inner>0&&inner<.8*outer;
+  });
+  if(valid&&!found.some(p=>Math.abs(x-p.u[0])<1e-5))found.push({u:[x],value,type:sign>0?'Minimum':'Maximum'});
+ }
+ return found;
+}
+// Solve Newton's step using a pivot at each column. A singular Hessian
+// describes a candidate we cannot isolate reliably from nearby points.
+function vgExtremaStep(matrix,gradient){
+ const n=gradient.length,rows=matrix.map((row,i)=>[...row,gradient[i]]);
+ const scale=Math.max(...matrix.map(row=>Math.max(...row.map(Math.abs))));
+ if(!Number.isFinite(scale)||scale===0)return null;
+ for(let i=0;i<n;i++){
+  let pivot=i;
+  for(let j=i+1;j<n;j++)if(Math.abs(rows[j][i])>Math.abs(rows[pivot][i]))pivot=j;
+  if(Math.abs(rows[pivot][i])<scale*1e-10)return null;
+  [rows[i],rows[pivot]]=[rows[pivot],rows[i]];
+  for(let j=i+1;j<n;j++){
+   const f=rows[j][i]/rows[i][i];
+   for(let k=i;k<=n;k++)rows[j][k]-=f*rows[i][k];
+  }
+ }
+ const step=Array(n);
+ for(let i=n-1;i>=0;i--){
+  let v=rows[i][n];for(let j=i+1;j<n;j++)v-=rows[i][j]*step[j];
+  step[i]=v/rows[i][i];
+ }
+ return step;
+}
+function vgSpatialExtrema(sample,dimension,n){
+ const h=.0005,count=(n+1)**dimension,found=[];
+ const shift=(u,i,amount)=>u.map((x,j)=>i===j?x+amount:x);
+ const gradient=u=>u.map((_,i)=>(sample(shift(u,i,h))-sample(shift(u,i,-h)))/(2*h));
+ const gradientGrid=Array.from({length:count},(_,id)=>gradient(Array.from({length:dimension},(_,i)=>Math.floor(id/(n+1)**i)%(n+1)/n)));
+ const indices=Array.from({length:dimension},(_,i)=>i),cellCount=n**dimension;
+ const corners=Array.from({length:2**dimension},(_,mask)=>indices.reduce((id,i)=>id+((mask>>i)&1)*(n+1)**i,0));
+ for(let cell=0;cell<cellCount&&found.length<64;cell++){
+  const coord=indices.map(i=>Math.floor(cell/n**i)%n),id=coord.reduce((sum,x,i)=>sum+x*(n+1)**i,0);
+  if(!indices.every(i=>{
+   const d=corners.map(off=>gradientGrid[id+off][i]);
+   const low=Math.min(...d),high=Math.max(...d);
+   return d.every(Number.isFinite)&&low<high&&low<=0&&high>=0;
+  }))continue;
+  let u=coord.map(x=>(x+.5)/n),matrix=null;
+  for(let iter=0;iter<26;iter++){
+   const g=gradient(u);
+   if(!g.every(Number.isFinite))break;
+   const columns=indices.map(j=>{
+    const lo=gradient(shift(u,j,-h)),hi=gradient(shift(u,j,h));
+    return hi.map((v,i)=>(v-lo[i])/(2*h));
+   });
+   const H=indices.map(i=>indices.map(j=>(columns[i][j]+columns[j][i])/2));
+   const step=vgExtremaStep(H,g);
+   if(!step||!step.every(Number.isFinite))break;
+   if(Math.hypot(...step)<1e-7){matrix=H;break;}
+   u=u.map((x,i)=>x-step[i]);
+   if(u.some((x,i)=>x<Math.max(0,(coord[i]-.5)/n)||x>Math.min(1,(coord[i]+1.5)/n)))break;
+  }
+  if(!matrix||u.some(x=>x<=2*h||x>=1-2*h)||found.some(p=>Math.hypot(...u.map((x,i)=>x-p.u[i]))<2*h))continue;
+  const value=sample(u);
+  if(!Number.isFinite(value))continue;
+  const [[a,b,c],[,d,e],third]=matrix;
+  const d2=a*d-b*b,d3=third?d2*third[2]-a*e*e+2*b*c*e-d*c*c:0;
+  // Sylvester’s criterion distinguishes both definite Hessians and saddles.
+  const type=d2>0&&(dimension===2||d3>0)&&a>0?'Minimum':d2>0&&(dimension===2||d3<0)&&a<0?'Maximum':'Saddle';
+  // Check that the point has a finite neighborhood in the plotted domain.
+  if(!indices.every(i=>[-1,1].every(dir=>Number.isFinite(sample(shift(u,i,dir*2*h))))))continue;
+  found.push({u,value,type});
+ }
+ return found;
+}
+const vgExtremaCache=new Map();
+function vgFunctionExtrema(entry,kind){
+ if(!vgExtremaEnabled(entry,kind)||entryAlpha(entry)<=0)return [];
+ const is3=mode==='3d';
+ if(!is3&&(kind==='surface'||kind==='cloud3'&&!showZeroSlice)||is3&&kind==='func2'&&!extends3D(entry))return [];
+ const dimension=kind==='func2'?1:kind==='cloud3'&&is3?3:2;
+ const box=['x','y','z'].slice(0,dimension).map(axis=>plotBounds(axis,is3));
+ if(box.some(([lo,hi])=>!(hi>lo)))return [];
+ const resolution=dimension===1?Math.max(128,Math.min(512,Math.ceil(CW/3))):dimension===2?18:10;
+ const key=JSON.stringify([entry.text,entry._vgDomain?.source,kind,mode,box,resolution,vgDefinitionSignature,frameTime]);
+ if(vgExtremaCache.has(key))return vgExtremaCache.get(key);
+ const ast=checkVariables(compiled(entry.text)),domain=entry._vgDomain;
+ const world=u=>u.map((v,i)=>{
+  const [lo,hi]=box[i],x=lo+v*(hi-lo);
+  return lo<=0&&hi>=0&&Math.abs(x)<(hi-lo)*1e-12?0:x;
+ });
+ const sample=u=>{
+  const [x,y=0,z=0]=world(u),scope=vgCoords(x,y,z,dimension===1?x:frameTime);
+  const value=bounded(ast,scope,1e20);
+  if(!Number.isFinite(value))return NaN;
+  if(domain){
+   const p=dimension===1?vgCoords(x,value,0,x):is3&&dimension===2?vgCoords(x,y,value):scope;
+   if(!domain.test(p).included)return NaN;
+  }
+  return value;
+ };
+ const points=(dimension===1?vgCurveExtrema(sample,resolution):vgSpatialExtrema(sample,dimension,resolution))
+  .map(({u,value,type})=>({coord:world(u),value,type}));
+ if(vgExtremaCache.size>=Math.max(16,expressions.length+constants.length))vgExtremaCache.delete(vgExtremaCache.keys().next().value);
+ vgExtremaCache.set(key,points);
+ return points;
+}
+let vgExtremaHits=[],vgHoveredExtremum=null,vgSelectedExtremum=null;
+function vgExtremumAt(x,y){
+ return vgExtremaHits.findLast(({p})=>Math.hypot(x-p[0],y-p[1])<=8)?.key??null;
+}
+function drawExtrema(plottable){
+ vgExtremaHits=[];
+ const is3=mode==='3d',depth=bounds('z'),slice=Math.max(depth[0],Math.min(0,depth[1]));
+ for(const {entry,kind} of plottable){
+  let points;
+  try{points=vgFunctionExtrema(entry,kind);}catch{continue;}
+  for(const {coord,value,type} of points){
+   const pos=kind==='func2'?[coord[0],value,slice]:[coord[0],coord[1],coord[2]??value];
+   if(is3&&pos.some((v,i)=>{const [lo,hi]=bounds('xyz'[i]);return v<lo||v>hi;}))continue;
+   const p=is3?project3(...pos):project2(...pos);
+   if(p[0]<0||p[0]>CW||p[1]<0||p[1]>CH)continue;
+   const key=JSON.stringify([entry.id,type,coord]);
+   const fill=type==='Saddle'?'#c07719':entry.color;
+   dot(p,'#ffffff',5.5);dot(p,fill,4);
+   const parts=kind==='func2'?pos.slice(0,2):coord;
+   const fieldValue=kind==='cloud3'||kind==='scalar2'&&!is3?' · value '+formatNumber(value):'';
+   const coords=kind!=='func2'&&is3&&coord.length===2?pos:parts;
+   vgExtremaHits.push({p,key,label:type+' ('+coords.map(formatNumber).join(', ')+')'+fieldValue});
+  }
+ }
+ for(const {p,key,label} of vgExtremaHits)if(key===vgHoveredExtremum||key===vgSelectedExtremum){
+  ctx.save();ctx.font='12px ui-monospace,monospace';
+  const width=ctx.measureText(label).width;
+  const x=Math.max(4,Math.min(p[0]+9,CW-width-12)),y=Math.max(19,p[1]-8);
+  if(!gpuCapture){ctx.fillStyle='#192332';ctx.fillRect(x-4,y-14,width+8,19);}
+  ctx.fillStyle=gpuCapture?'#192332':'#ffffff';ctx.fillText(label,x,y);ctx.restore();
+ }
+}
+
 function draw(){
  drawPending=false;
  implicitJobs.wanted.clear();
@@ -5666,6 +5834,7 @@ function draw(){
    else if(kind==='point')withGPU('points',()=>drawPointMarker(e,false));
   }catch(ex){report(e,ex)}}
   gpuGeometry.present();
+  drawExtrema(plottable);
   draw2AxisNumbers(numbers);
  }else{
   gpuStatus='';
@@ -5705,6 +5874,7 @@ function draw(){
    legendRange=drawVolumeScene(plottable,surfaceFrames);
    legend=legendRange>1e-12;
   }
+  drawExtrema(plottable);
  }
  runImplicitJob();
  vgPaintPointLabels();
@@ -5917,16 +6087,17 @@ function movePoint(hit,dx,dy){
 }
 
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect();const hit=pointAtPixel(e.clientX-rect.left,e.clientY-rect.top);
+ if(e.button===0){const extremum=vgExtremumAt(e.clientX-rect.left,e.clientY-rect.top);if(extremum||vgSelectedExtremum){vgSelectedExtremum=extremum===vgSelectedExtremum?null:extremum;schedule();if(extremum)return;}}
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button};});
 canvas.addEventListener('pointerup',()=>{if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;if(e.styleLabel)e.styleLabel.checked=e.labelVisible;save();schedule()}drag=null});
 canvas.addEventListener('pointercancel',()=>drag=null);
-canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null){hoveredPointId=null;schedule()}});
+canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointermove',e=>{
  const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
  if(mode==='2d'&&!drag)$('hud').textContent=`x ${fmt(pan.x+(sx-CW/2)/screenX())} · y ${fmt(pan.y+(CH/2-sy)/screenY())}`;
- if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.id??null;canvas.style.cursor=hit?'pointer':'grab';if(id!==hoveredPointId){hoveredPointId=id;schedule()}return;}
+ if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.id??null;const extremum=vgExtremumAt(sx,sy);canvas.style.cursor=hit||extremum?'pointer':'grab';if(id!==hoveredPointId||extremum!==vgHoveredExtremum){hoveredPointId=id;vgHoveredExtremum=extremum;schedule()}return;}
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
  if(drag.point){if(!drag.moved){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;dx=e.clientX-drag.startX;dy=e.clientY-drag.startY}movePoint(drag.point,dx,dy);return;}
  if(mode==='3d'&&drag.button!==2&&(activeAxisNames().length===0||activeAxisNames().length>2)){yaw+=dx*.008;pitch=Math.min(1.55,Math.max(-1.55,pitch+dy*.008))}
@@ -5983,6 +6154,7 @@ function validateProject(doc){
   if(!Array.isArray(rows)||rows.length>2000)throw new Error('Invalid expression or constant list.');
   for(const e of rows){
    if(!e||!Number.isSafeInteger(e.id)||e.id<0||e.id>=Number.MAX_SAFE_INTEGER-2001||seen.has(e.id)||typeof e.text!=='string'||e.text.length>20000||typeof e.color!=='string'||typeof e.show!=='boolean')throw new Error('Invalid or duplicate expression entry.');
+   if(e.extrema!=null&&typeof e.extrema!=='boolean')throw new Error('Invalid Extrema setting.');
    seen.add(e.id);
   }
  }
