@@ -522,7 +522,9 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 .expression-style .vg-field-colors{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
 .expression-style .vg-field-colors label{gap:5px;margin:0}
 .expression-style .vg-field-colors input[type=color]{width:40px}
-#expressions .vg-row-handle{cursor:grab;user-select:none}
+#expressions .vg-row-handle{appearance:none;background:transparent;cursor:grab;user-select:none}
+#expressions .vg-row-handle:not(.vg-key-number){border:0;font-family:inherit}
+.expr .math-view,.expr .math-live{white-space:nowrap}
 #expressions .vg-row-handle[aria-pressed="true"]{background:#2674b7;color:#fff;border-color:#2674b7}
 #expressions .expr.vg-drop-before{box-shadow:inset 0 2px #4f96d3}
 #expressions .expr.vg-drop-after{box-shadow:inset 0 -2px #4f96d3}
@@ -2816,6 +2818,12 @@ function vgConnectRowHandle(box,handle,entry,index){
   $('expressions').querySelector('[data-id="'+focused+'"] .vg-row-handle')?.focus();
  };
 }
+function vgCanStepExpression(input){
+ const text=input.value,at=input.selectionStart??text.length;
+ if(at!==(input.selectionEnd??at))return false;
+ for(const [open,close] of easyMathPairs(text))if(open<at&&at<=close)return false;
+ return !easyMathSizedPairs(text).some(group=>group.openEnd<=at&&at<=group.closeStart);
+}
 function vgStepExpression(id,step){
  const index=expressions.findIndex(e=>e.id===id);
  if(index<0)return;
@@ -3027,6 +3035,12 @@ function renderRows(focusId=null,constantMode=false){
    }else typeset(live,preview);
    if(input._vgGhost&&document.activeElement===live){const g=input._vgGhost,marker=live.querySelector('.math-easy-caret');if(marker){const r=marker.getBoundingClientRect(),math=live.querySelector('.katex')?.getBoundingClientRect();const gpos=input.selectionStart===g.start?null:geometry().find(q=>q.pos===g.start);const target=gpos&&math?{left:math.left+gpos.x,top:math.top+gpos.y,bottom:math.top+gpos.y+gpos.h}:r;let best=null,dist=Infinity;for(const el of live.querySelectorAll('.katex-html .mclose')){const q=el.getBoundingClientRect(),d=Math.abs(q.left-target.left)+Math.abs((q.top+q.bottom-target.top-target.bottom)/2);if(d<dist){dist=d;best=el}}if(best&&dist<40)best.style.opacity='.33';}}
    live.scrollLeft=savedScroll;
+   const caret=document.activeElement===live&&live.querySelector('.math-easy-caret');
+   if(caret&&live.scrollWidth>live.clientWidth){
+    const marker=caret.getBoundingClientRect(),viewport=live.getBoundingClientRect();
+    if(marker.right>viewport.right-7)live.scrollLeft+=marker.right-viewport.right+7;
+    else if(marker.left<viewport.left+7)live.scrollLeft+=marker.left-viewport.left-7;
+   }
    updateExtend();syncStyle();rowAnchor.hidden=anchorLine.hidden;rowAnchorCheck.checked=entry.anchorOnCurve!==false;updateModes();
    const easyInProgress=box.dataset.editorMode==='easy'&&box.classList.contains('editing');
    const valid=easyInProgress?true:validateRow(entry,err);
@@ -3108,7 +3122,7 @@ function renderRows(focusId=null,constantMode=false){
     if(mathEditorShortcut(input,ev)){refresh();return;}
     if(ev.key==='ArrowLeft'){const p=easyCursorStep(input.value,a,'left');input._easyAuto=null;input.setSelectionRange(p,p);}
     else if(ev.key==='ArrowRight'){const p=easyCursorStep(input.value,a,'right');input._easyAuto=null;input.setSelectionRange(p,p);}
-    else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){if(!constantMode)vgStepExpression(entry.id,ev.key==='ArrowDown'?1:-1);return;}
+    else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){if(!constantMode&&vgCanStepExpression(input))vgStepExpression(entry.id,ev.key==='ArrowDown'?1:-1);return;}
     else if(ev.key==='Home'){input._easyAuto=null;input.setSelectionRange(0,0);}
     else if(ev.key==='End'){input._easyAuto=null;input.setSelectionRange(input.value.length,input.value.length);}
     else if(ev.key==='Backspace'||ev.key==='Delete'){if(a!==b){const [lo,hi]=easySelectionRange(input.value,a,b);mathEditorReplace(input,lo,hi,'',0)}else applyEasyMathDeletion(input,ev.key);}
@@ -3125,7 +3139,7 @@ function renderRows(focusId=null,constantMode=false){
    rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
   input.onkeydown=e=>{
     if(!constantMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
-     e.preventDefault();if(!easyMathStructuralKey(input,e.key))vgStepExpression(entry.id,e.key==='ArrowDown'?1:-1);return;
+     e.preventDefault();if(!easyMathStructuralKey(input,e.key)&&vgCanStepExpression(input))vgStepExpression(entry.id,e.key==='ArrowDown'?1:-1);return;
     }
     if(box.dataset.editorMode==='easy'&&mathEditorShortcut(input,e))return;
     if(e.key==='Enter'){e.preventDefault();box.classList.remove('editing');addExpr('',undefined,true);let last=expressions.at(-1);let newBox=host.querySelector('[data-id="'+last.id+'"]');if(newBox)enterExpressionEdit(newBox,newBox.querySelector('.latex-input'))}
