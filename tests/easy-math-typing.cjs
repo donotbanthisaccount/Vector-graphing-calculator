@@ -36,5 +36,15 @@ for(const [raw,want] of [
  try{compiled('\\int_2^3\\frac{1}{dx}');}catch{invalid=true;}
  check('differential in denominator is rejected',invalid);
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+test.replace("\nreturn count;",fractionChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const exponentChecks=String.raw`
+for(const key of ['Tab','ArrowDown']){
+ check(key+' exits a typed exponent',type([... 'x^2',key,'y'])==='x^{2}y');
+ check(key+' exits from the middle of a pasted exponent',type([key,'y'],'x^{234}',4)==='x^{234}y');
+ check(key+' exits one nested exponent',type([key,'y'],'x^{z^{2}}',7)==='x^{z^{2}y}');
+ check(key+' exits exponent within fraction numerator',type([key,'y'],'\\frac{x^{2}}{3}',10)==='\\frac{x^{2}y}{3}');
+}
+check('Down in ordinary integral upper bound still reaches lower bound',
+ type(['ArrowDown','2'],'\\int_{0}^{1}',11)==='\\int_{02}^{1}');
+`;
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
