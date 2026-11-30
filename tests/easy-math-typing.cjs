@@ -72,6 +72,11 @@ expressions=[{id:1,text:'ln2=7'}];rebuildDefinitions();
 check('declared name with digits is preserved',evaluate(compiled('ln2+ln3'),{})===7+Math.log(3));
 expressions=[];rebuildDefinitions();
 `;
+const operatorTyping=String.raw`
+check('D_ creates direction and function slots',type(['D','_','v','Tab','x'])==='D_{v}{x}');
+check('comp_ creates reference and target slots',type([... 'comp_v','Tab','u'])==='\\operatorname{comp}_{v}{u}');
+check('proj_ creates reference and target slots',type([... 'proj_v','Tab','u'])==='\\operatorname{proj}_{v}{u}');
+`;
 const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
 const rowNavigationChecks=String.raw`
 const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
@@ -86,5 +91,5 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");

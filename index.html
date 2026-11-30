@@ -602,6 +602,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
 <h3>5. Graph and workspace tips</h3><p>Vector length: Actual uses magnitude, Relative scales to the largest visible vector, and Constant makes lengths equal. Grid aligned uses rounded coordinate intervals; Box aligned samples the visible box. Change each field’s density and opacity via its colored circle. In 2D, 3D graphs are sliced at z = 0. GPU rendering automatically falls back to CPU when unavailable.</p>
+<p>Use <code>comp(v,u)</code> for the scalar component of <var>u</var> along <var>v</var>, and <code>proj(v,u)</code> for the projection vector. The math keyboard also offers subscript templates. Type <code>D_</code>, enter a vector, then press Tab and enter the function. This computes the vector dotted with the gradient.</p>
 <p>Click a colored circle for appearance and visibility options. Outside the editor, press <kbd>D</kbd> to switch dimensions, <kbd>M</kbd> to toggle the sidebar or <kbd>1</kbd>–<kbd>9</kbd> to focus an expression. Use Save project to save editable work, or PNG/SVG to export an image. Numerical calculus is approximate.</p>
 <h3>6. Copyable LaTeX examples</h3>
 <div class="syntax-grid"><div><strong>Variables &amp; functions</strong><code>a=2</code><code>f(x)=a\sin(x)</code><code>g(x,y)=x^2+y^2</code></div><div><strong>Basis &amp; named vectors</strong><code>2\hat{\imath}+3\hat{\jmath}-\hat{k}</code><code>\vec{v}=3i+4j</code><code>\hat{v}</code></div><div><strong>Unit Frenet frame</strong><code>\vec{v}(t)=\langle\cos(t),\sin(t),t\rangle</code><code>\hat{T}_{\vec{v}}(1)</code><code>\hat{N}_{\vec{v}}(1)</code><code>\hat{B}_{\vec{v}}(1)</code></div><div><strong>Calculus in expressions</strong><code>diff(f,x), laplacian(f)</code><code>\nabla f, \nabla\cdot\vec{F}</code><code>integral(f,x,0,1)</code></div><div><strong>Curve domains &amp; line integrals</strong><code>\vec{r}(t)=\langle\cos(t),\sin(t),0\rangle\forall t\in[0,2\pi]</code><code>\int_{\vec{r}}1ds</code><code>\int_{\vec{r}}^{\forall t\in[0,\pi]}1ds</code><code>\int_{\vec{r}}1ds\forall t\in[0,\pi]</code></div></div><p class="key-hint">Frenet vectors take an explicit argument, e.g. \hat{T}_{\vec{v}}(1). Omit the subscript when exactly one vector function is defined. Use curvature κ(t) and torsion τ(t). A hat normalizes a nonzero vector. Scalar parameters are independent of x, y, z, and t.</p></div></details>
@@ -1532,6 +1533,73 @@ function registerScalarOp(key,axes,fn,exactVectorOp=null){
  if(exactVectorOp)vgExactVectorOps.set(name,exactVectorOp);
  return name+'('+axes.join(',')+')';
 }
+// Subscript notation puts the reference vector first, as do comp(v,u) and proj(v,u).
+function vgRewriteVectorSubscripts(source){
+ const re=/(?:\\(?:operatorname|mathrm)\s*\{\s*(comp|proj|D)\s*\}|\\(comp|proj)(?![A-Za-z])|\b(comp|proj|D))\s*_\s*/g;
+ let out='',start=0,m;
+ while((m=re.exec(source))){
+  const op=m[1]||m[2]||m[3],i=re.lastIndex;
+  const simple=/^[A-Za-z][A-Za-z0-9]*/.exec(source.slice(i));
+  let sub,arg;
+  try{
+   sub=source[i]==='{'?readGroup(source,i):simple?{value:simple[0],end:i+simple[0].length}:null;
+   if(!sub?.value.trim())continue;
+   const at=sub.end+source.slice(sub.end).match(/^\s*/)[0].length;
+   if(source[at]==='{'||source[at]==='(')arg=readGroup(source,at,source[at],source[at]==='{'?'}':')');
+   else{
+    const name=/^(?:\\(?:vec|hat|widehat)\s*(?:\{[^{}]+\}|[A-Za-z])|[A-Za-z][A-Za-z0-9_]*)/.exec(source.slice(at));
+    if(!name)continue;
+    const end=at+name[0].length,next=end+source.slice(end).match(/^\s*/)[0].length;
+    if(source[next]==='('){
+     const {end}=readGroup(source,next,'(',')');arg={value:source.slice(at,end),end};
+    }else arg={value:name[0],end};
+   }
+   if(!arg.value.trim())continue;
+  }catch{continue;} // The editor also calls this while a template is incomplete.
+  out+=source.slice(start,m.index)+(op==='D'?'VGDirectional':op)+'('+vgRewriteVectorSubscripts(sub.value)+','+vgRewriteVectorSubscripts(arg.value)+')';
+  start=arg.end;re.lastIndex=start;
+ }
+ return out+source.slice(start);
+}
+function vgDot(a,b){return a.reduce((sum,v,i)=>sum+v*b[i],0);}
+function vgProjectionDirection(base){
+ const length=Math.hypot(...base);
+ if(!length||!Number.isFinite(length))throw Error('Component and projection require a nonzero reference vector');
+ return base.map(v=>v/length);
+}
+function vgRewriteScalarVectorCalls(source,mask=false){
+ const s=vgRewriteVectorSubscripts(source),calls=/\\(?:operatorname|mathrm)\s*\{\s*(comp)\s*\}\s*\(|(?:\\)?\b(comp|VGDirectional)\s*\(/g;
+ let out='',start=0,m;
+ while((m=calls.exec(s))){
+  const name=m[1]||m[2];let group;
+  try{group=readGroup(s,calls.lastIndex-1,'(',')');}catch(error){if(mask)continue;throw error;}
+  if(mask){out+=s.slice(start,m.index)+'0';start=group.end;calls.lastIndex=start;continue;}
+  const operands=splitComponents(vectorNotationPlain(group.value));
+  if(operands.length!==2||operands.some(x=>!x))throw Error('Enter two arguments for '+(name==='comp'?'comp':'D'));
+  const [base,target]=operands,axes=new Set(vectorVariableNames(base));
+  let replacement;
+  if(name==='comp'){
+   for(const axis of vectorVariableNames(target))axes.add(axis);
+   const vars=[...axes].sort();
+   replacement=registerScalarOp(JSON.stringify([name,operands,vars]),vars,(...values)=>{
+    const p=Object.fromEntries(vars.map((axis,i)=>[axis,values[i]])),b=evalVector(base,p),v=evalVector(target,p);
+    return Math.hypot(...b)>0?vgDot(vgProjectionDirection(b),v):NaN;
+   },{kind:'component',operands,axes:vars});
+  }else{
+   const scalar=checkVariables(scalarReferenceAST(target));
+   for(const axis of variableSet(scalar))if(isAxis(axis))axes.add(axis);
+   const vars=[...axes].sort(),gradient=['x','y','z'].map(axis=>simplify(derive(scalar,axis)));
+   replacement=registerScalarOp(JSON.stringify([name,operands,vars,gradient]),vars,(...values)=>{
+    const p=Object.fromEntries(vars.map((axis,i)=>[axis,values[i]]));
+    return vgDot(evalVector(base,p),gradient.map(ast=>evaluate(ast,p)));
+   });
+  }
+  out+=s.slice(start,m.index)+' '+replacement+' ';
+  start=group.end;calls.lastIndex=start;
+ }
+ return out+s.slice(start);
+}
+
 function topVectorOperator(s,kind){
  const pattern=kind==='dot'?/^(?:\\cdot(?![A-Za-z])|[·⋅]|\bDOT\b|\bdot\b)/:/^(?:\\times(?![A-Za-z])|×|\bCROSS\b|\bcross\b)/;
  let depth=0;for(let i=0;i<s.length;i++){
@@ -1541,7 +1609,7 @@ function topVectorOperator(s,kind){
 }
 function vectorOperand(raw){
  if(String(raw).trim()==='O')return true;
- const a=vectorNotationPlain(raw).trim();return /^⟨|^UNIT\(|^VGDERIV\(|^FRAME[TNB]\(|^cross\s*\(|^VGBASIS_[IJK]$/.test(a)||/^\\(?:vec|hat|widehat)\b/.test(raw.trim())||vectorDefs.has((a.match(/^([A-Za-z][A-Za-z0-9_]*)\s*(?:\(|$)/)||[])[1]);
+ const a=vectorNotationPlain(raw).trim();return /^⟨|^UNIT\(|^VGDERIV\(|^FRAME[TNB]\(|^(?:cross|proj)\s*\(|^VGBASIS_[IJK]$/.test(a)||/^\\(?:vec|hat|widehat)\b/.test(raw.trim())||vectorDefs.has((a.match(/^([A-Za-z][A-Za-z0-9_]*)\s*(?:\(|$)/)||[])[1]);
 }
 function dotOperands(raw){
  const a=vectorNotationPlain(raw),m=/^dot\s*\((.*)\)$/.exec(a);
@@ -1577,7 +1645,7 @@ function vgRewriteMagnitude(raw){
  return s;
 }
 function rewriteScalarNotation(raw){
- let s=vgRewriteMagnitude(raw);
+ let s=vgRewriteScalarVectorCalls(vgRewriteMagnitude(raw));
  // Replace the operator and optional subscript, keeping the user's argument.
  s=s.replace(/(?:\\(kappa|tau)|([κτ])|\b(kappa|tau))\s*(?:_\s*(?:\{\s*(?:\\vec\s*\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}|([A-Za-z][A-Za-z0-9_]*))\s*\}|([A-Za-z][A-Za-z0-9_]*)))?\s*(?=\()/g,(_,a,b,c,d,e,f)=>{
   const which=a||c||(b==='κ'?'kappa':'tau'),curve=(d||e||f||'__auto');
@@ -1617,7 +1685,8 @@ function vgRepairUnaryVectorGroups(source){
  return out+source.slice(start);
 }
 function vectorNotationPlain(source){
- let s=canonicalGreek(rewriteFrameNotation(vgRepairUnaryVectorGroups(String(source||'')))).trim().replace(/[−\u2212]/g,'-');
+ let s=canonicalGreek(rewriteFrameNotation(vgRepairUnaryVectorGroups(vgRewriteVectorSubscripts(String(source||''))))).trim().replace(/[−\u2212]/g,'-');
+ s=s.replace(/\\(?:operatorname|mathrm)\s*\{\s*proj\s*\}|\\proj(?![A-Za-z])/g,'proj');
  s=s.replace(/\\(?:left|right)(?![a-zA-Z])/g,'').replace(/\\times(?![A-Za-z])|×/g,' CROSS ').replace(/\\cdot(?![A-Za-z])|[·⋅]/g,' DOT ');
  // Aliases \\i, \\j, \\k, as well as canonical \\imath and \\jmath.
  s=s.replace(/\\(?:imath|jmath)(?![A-Za-z])/g,m=>m==='\\imath'?'i':'j');
@@ -1664,9 +1733,9 @@ function vectorNotationPlain(source){
 function looksVector(text){
  text=vgRewriteMagnitude(text);
  const rhs=sourceDefinition(text)?.rhs||String(text);if(/^\s*\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(rhs))return false;
- const s=vectorNotationPlain(text);
+ const s=vectorNotationPlain(vgRewriteScalarVectorCalls(text,true));
  if(isScalarVectorNotation(text))return false;
- const crossed=topVectorOperator(s,'cross');if((crossed&&crossed.every(vectorOperand))||/^cross\s*\(/.test(s))return true;
+ const crossed=topVectorOperator(s,'cross');if((crossed&&crossed.every(vectorOperand))||/\bproj\s*\(|^cross\s*\(/.test(s))return true;
  if(/^([A-Za-z][A-Za-z0-9_]*)\s*\(/.test(s)&&vectorDefs.has(s.match(/^([A-Za-z][A-Za-z0-9_]*)/)[1]))return true;
  if(s.includes('⟨')||s.includes('⟩')||/\b(?:UNIT|VGDERIV|FRAMET|FRAMEN|FRAMEB)\(/.test(s))return true;
  if(/VGBASIS_[IJK](?![A-Za-z0-9_])/.test(s))return true;
@@ -1715,6 +1784,13 @@ function evalVector(text,coords,seen=new Set()){
  }
  const terms=splitTopVector(s);if(terms.length>1){
   return vecScale(terms.reduce((sum,part)=>vecAdd(sum,evalVector(part,coords,seen)),[0,0,0]),sign);
+ }
+ const projected=/^proj\s*\((.*)\)$/.exec(s);
+ if(projected){
+  const args=splitComponents(projected[1]);
+  if(args.length!==2||args.some(x=>!x))throw Error('Use proj(reference vector, projected vector)');
+  const direction=vgProjectionDirection(evalVector(args[0],coords,seen));
+  return vecScale(direction,sign*vgDot(direction,evalVector(args[1],coords,seen)));
  }
  const derivative=/^VGDERIV\((.*)\)$/.exec(s);
  if(derivative){
@@ -1825,10 +1901,25 @@ function frenetFrame(name,t,which,seen=new Set(),coords={}){
  const B=vecScale(cross,1/area),N=vecCross(B,T),torsion=cross.reduce((sum,v,i)=>sum+v*d3[i],0)/(area*area);
  return {vector:which==='N'?N:B,at:P,curvature,torsion};
 }
-function vectorVariableNames(text){
+function vectorVariableNames(text,seen=new Set()){
  const clean=vectorNotationPlain(text);
+ const projected=/^proj\s*\((.*)\)$/.exec(clean);
+ if(projected)return new Set(splitComponents(projected[1]).flatMap(part=>[...vectorVariableNames(part,seen)]));
+
  const frame=frameReference(clean);if(frame){try{return variableSet(compiled(frame.arg))}catch{return new Set()}}
- const names=new Set(),parts=splitComponents(clean);const named=clean.match(/^([A-Za-z][A-Za-z0-9_]*)$/);if(named&&vectorDefs.has(named[1])){const d=vectorDefs.get(named[1]);for(const a of d.args||[])if(isAxis(a))names.add(a);return names;}
+ const vectorCall=/^([A-Za-z][A-Za-z0-9_]*)\s*\((.*)\)$/.exec(clean);
+ if(vectorCall&&vgVectorDefinition(vectorCall[1])){
+  const axes=new Set();
+  for(const part of splitComponents(vectorCall[2]))for(const axis of variableSet(compiled(part)))if(isAxis(axis))axes.add(axis);
+  return axes;
+ }
+ const names=new Set(),parts=splitComponents(clean);const named=clean.match(/^([A-Za-z][A-Za-z0-9_]*)$/);if(named&&vgVectorDefinition(named[1])){
+  const name=named[1],def=vgVectorDefinition(name);
+  if(seen.has(name))return names;
+  if(!def.args?.length)return vectorVariableNames(def.rhs,new Set([...seen,name]));
+  for(const axis of def.args)if(isAxis(axis))names.add(axis);
+  return names;
+ }
  if(parts.length===2||parts.length===3){
   for(const term of parts)try{for(const name of variableSet(compiled(term)))if(isAxis(name))names.add(name)}catch{}
   return names;
@@ -2040,6 +2131,10 @@ const easyMathCommands=[
 for(const [name,glyph] of Object.entries(greekSymbols))if(!easyMathCommands.some(q=>q[0]===name))easyMathCommands.push([name,glyph+' letter',name==='omicron'?'ο':'\\'+name+' ',name==='omicron'?1:name.length+2]);
 easyMathCommands.push(['infinity','Infinity','\\infty ',7],['prod','Product','\\prod_{}^{}',7],['lim','Limit','\\lim_{}',6],['to','Approaches','\\to ',4]);
 easyMathCommands.unshift(['angle','Vector brackets','\\left\\langle \\right\\rangle ',13],['cbrt','Cube root','\\sqrt[3]{}',9],['forall','For all','\\forall ',8],['in','Membership','\\in ',4],['union','Union','\\cup ',5],['intersection','Intersection','\\cap ',5]);
+const vgVectorOperatorTemplates=[['comp','Scalar component','\\operatorname{comp}'],['proj','Vector projection','\\operatorname{proj}'],['Dᵥ','Directional derivative','D']]
+ .map(([symbol,label,command])=>({symbol,label,snippet:command+'_{}{}',offset:command.length+2}));
+for(const {symbol,label,snippet,offset} of vgVectorOperatorTemplates)
+ easyMathCommands.push([symbol==='Dᵥ'?'directional':symbol,label,snippet,offset]);
 easyMathCommands.push(['del','Gradient operator','\\nabla ',7]);
 easyMathCommands.push(['dot','Dot product','\\cdot ',6],['cross','Cross product','\\times ',7],['langle','Vector brackets','\\left\\langle \\right\\rangle',13]);
 function rawLatexSyntaxError(source){
@@ -2500,7 +2595,7 @@ function vgTrigCommandBefore(text,at){
  return /\\(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|operatorname\s*\{(?:asinh|acosh|atanh)\})\s*$/.test(text.slice(0,at));
 }
 function vgFunctionScriptBefore(text,at,script){
- return script==='^'?vgTrigCommandBefore(text,at):script==='_'&&/\\log\s*$/.test(text.slice(0,at));
+ return script==='^'?vgTrigCommandBefore(text,at):script==='_'&&/(?:\\log|\bD|\\operatorname\{(?:comp|proj)\})\s*$/.test(text.slice(0,at));
 }
 function vgLinearUnaryArgumentBefore(text,open,pairs){
  if(vgTrigCommandBefore(text,open)||/\\(?:ln|log|exp)\s*$/.test(text.slice(0,open)))return true;
@@ -2565,6 +2660,13 @@ function vgOperatorExitPosition(text,at){
 function mathEditorShortcut(input,event){
  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return false;
  const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
+ if(a===b&&event.key==='_'){
+  const operator=/\b(D|comp|proj)\s*$/.exec(input.value.slice(0,a));
+  if(operator){
+   const snippet=vgVectorOperatorTemplates.find(template=>template.symbol===(operator[1]==='D'?'Dᵥ':operator[1]));
+   event.preventDefault();mathEditorReplace(input,operator.index,a,snippet.snippet,snippet.offset);return true;
+  }
+ }
  if(a===b&&input.value.slice(a-1,a+1)==='{}'&&vgFunctionScriptBefore(input.value,a-1,event.key)){
   event.preventDefault();mathEditorReplace(input,a-1,a+1,event.key+'{}{}',2);return true;
  }
@@ -3370,6 +3472,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const parts=splitComponents(s);
    if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
    const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>exactVector(p,env))));
+   const projected=/^proj\s*\((.*)\)$/.exec(s);
+   if(projected){
+    const args=splitComponents(projected[1]);if(args.length!==2)fail();
+    const base=exactVector(args[0],env),value=exactVector(args[1],env);
+    return signed(exactScale(base,div(exactDot(value,base),exactDot(base,base))));
+   }
    const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
    if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
    const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
@@ -3410,7 +3518,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(a.k==='magnitude')return exactNorm(exactVector(a.target,env));
    if(a.k==='f'){
     const meta=vgExactVectorOps.get(a.s);
-    if(meta){const local=new Map(env);meta.axes.forEach((axis,i)=>local.set(axis,evaluateExact(a.args[i],env)));const v=meta.operands.map(p=>exactVector(p,local));return meta.kind==='dot'?exactDot(v[0],v[1]):exactNorm(v[0]);}
+    if(meta){const local=new Map(env);meta.axes.forEach((axis,i)=>local.set(axis,evaluateExact(a.args[i],env)));const v=meta.operands.map(p=>exactVector(p,local));return meta.kind==='dot'?exactDot(v[0],v[1]):meta.kind==='component'?div(exactDot(v[0],v[1]),exactNorm(v[0])):exactNorm(v[0]);}
     const args=a.args.map(x=>evaluateExact(x,env)),x=args[0];
     if(['sin','cos','tan','sec','csc','cot'].includes(a.s)&&args.length===1)return trig(a.s,x);
     if(['asin','acos','atan'].includes(a.s)&&args.length===1)return inverse(a.s,x);
@@ -3944,6 +4052,7 @@ function validateRow(e,err){
 }
 function installMathKeys(){
  let keys=[['∫','\\int_{}^{}',6],['Σ','\\sum_{}^{}',6],['Π','\\prod_{}^{}',7],['lim','\\lim_{}',6],['∞','\\infty ',7],['½','\\frac{}{}',6],['√','\\sqrt{}',6],['x²','^{2}',2],['π','\\pi ',4],['sin','\\sin()',5],['cos','\\cos()',5],['θ','\\theta ',7],['⟨ ⟩','\\left\\langle , \\right\\rangle',13],['∂x','\\frac{\\partial f}{\\partial x}',14],['∇f','\\nabla f',8],['∇·F','\\nabla\\cdot\\vec{F}',19],['∇×F','\\nabla\\times\\vec{F}',20],['ρ','\\rho',4],['σ','\\sigma',6],['î','\\hat{\\imath}',12],['ĵ','\\hat{\\jmath}',12],['k̂','\\hat{k}',6],['â','\\hat{v}',5],['T̂ᵥ','\\hat{T}_{\\vec{v}}(1)',10],['N̂ᵥ','\\hat{N}_{\\vec{v}}(1)',10],['B̂ᵥ','\\hat{B}_{\\vec{v}}(1)',10],['|x|','\\left|\\right|',6],['ln','\\ln()',4],['logₐ','\\log_{2}()',9],['!','!',1],['a=','a=1',2]];
+ keys.push(...vgVectorOperatorTemplates.map(({symbol,snippet,offset})=>[symbol,snippet,offset]));
  let host=$('mathkeys');
  for(let [label,snippet,offset] of keys){let btn=document.createElement('button');btn.className='mathkey';btn.type='button';btn.textContent=label;btn.title='Insert '+snippet;btn.onmousedown=e=>e.preventDefault();btn.onclick=()=>{
   let input=activeEditor;if(!input||!input.isConnected){let last=expressions.at(-1);if(!last){addExpr('');last=expressions.at(-1)}let box=$('expressions').querySelector('[data-id="'+last.id+'"]');if(!box)return;input=box.querySelector('.latex-input');enterExpressionEdit(box,input)}
