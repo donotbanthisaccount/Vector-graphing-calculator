@@ -1,0 +1,99 @@
+// Run with node tests/surface-rendering.cjs.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const core=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function surfaceMesh('));
+const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
+const math=core.slice(0,core.indexOf('function addExpr('));
+const projection=take('let lastUnitKey=','function line(');
+const surfaces=take('function entryAlpha(','function extruded2DPolygons(');
+const roots=take('function zeroSetAST(','function vgImplicitGrid(');
+const implicit=take('const implicitMeshCache=','function drawCloudPoint(');
+// Exercise the expressions used by the world-space shader with the same
+// camera inputs as project3(). Both paths must agree for depth occlusion.
+const vertex=take('if(uWorld){','  vColor=vec4(uMaterial.rgb*aEdge');
+const expressions=[...vertex.matchAll(/float (\w+)=([^;]+);/g)].map(([,name,expr])=>
+ `const ${name}=${expr.replace('max(', 'Math.max(')};`);
+const focal=core.match(/gl\.uniform2f\(U\.uCamera,([^,]+),cameraDistance\)/)[1];
+const clipScale=vertex.match(/gl_Position=vec4\(([^*]+\*uCamera.x)\*vec2\(side,up\)/)[1];
+const shaderProjection=`
+function shaderProjection(p){
+ const [x,y,zWorld]=p.map((v,i)=>(v-pan['xyz'[i]])/viewHalf('xyz'[i]));
+ const aPosition={x,y},aDepth=zWorld;
+ const [cy,sy,cp,sp]=[Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch)];
+ const uRotation={x:cy,y:sy,z:cp,w:sp},uCamera={x:${focal},y:cameraDistance};
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ ${expressions.join('\n ')}
+ const screenScale=(${clipScale})/(2*ray);
+ return [CW/2+side*screenScale,CH/2-up*screenScale,z];
+}
+`;
+const tests=String.raw`
+const entry=text=>({text});
+const near=(a,b,tolerance=1e-8)=>Math.abs(a-b)<tolerance;
+const inside=p=>p.every((v,i)=>v>=bounds('xyz'[i])[0]-1e-8&&v<=bounds('xyz'[i])[1]+1e-8);
+const points=mesh=>mesh.polygons.flatMap(({p})=>p);
+for(const [text,kind,check] of [
+ ['z=x+y','surface',([x,y,z])=>near(z,x+y)],
+ ['2x+y+z=1','implicit3',([x,y,z])=>near(2*x+y+z,1)],
+ ['z=0','surface',([x,y,z])=>near(z,0)],
+ ['y=x','func2',([x,y])=>near(x,y)],
+ ['x=1','implicit2',([x])=>near(x,1)]
+]){
+ const e=entry(text),mesh=surfaceMesh(e,kind,true);
+ assert(mesh.plane && mesh.polygons.length===1,text+' has one planar face');
+ assert(points(mesh).every(p=>inside(p)&&check(p)),text+' is clipped to the box');
+ yaw=.15;pitch=.85;
+ assert.equal(surfaceMesh(e,kind,true),mesh,text+' orbit reuses the mesh');
+}
+assert.equal(surfaceMesh(entry('z=100'),'surface',true).polygons.length,0);
+assert.equal(surfaceMesh(entry('x+y+z=18'),'implicit3',true).polygons.length,0);
+const curved=surfaceMesh(entry('z=x^2-y^2'),'surface',true);
+assert(!curved.plane&&curved.polygons.length>1);
+assert.equal(surfaceMesh(entry('y=sin(x)'),'func2',true),null);
+const canvasPlane=surfaceMesh(entry('z=x+y'),'surface',false);
+assert(!canvasPlane.plane&&canvasPlane.polygons.length>1,'Canvas preserves painter ordering between individual cells');
+
+const e=entry('xyz=1'),mesh=surfaceMesh(e,'implicit3',true);
+assert(!mesh.plane&&mesh.polygons.length>100);
+assert(points(mesh).every(([x,y,z])=>near(x*y*z,1,1e-6)),'Implicit vertices are roots');
+const vertices=points(mesh);
+assert(new Set(vertices).size<vertices.length/2,'Neighboring tetrahedra reuse root vertices');
+const positive=surfaceMesh({...e,_vgDomain:vgPredicate('x>0')},'implicit3',true);
+const negative=surfaceMesh({...e,_vgDomain:vgPredicate('x<0')},'implicit3',true);
+assert(points(positive).length&&points(positive).every(p=>p[0]>0));
+assert(points(negative).length&&points(negative).every(p=>p[0]<0));
+assert(positive!==negative,'Restrictions have separate cache entries');
+const pole=surfaceMesh(entry('1/(x+y+z)=0'),'implicit3',true);
+assert.equal(pole.polygons.length,0,'A pole is not accepted as an isosurface');
+const excluded=surfaceMesh(entry('x/z=0'),'implicit3',true);
+assert(points(excluded).length&&points(excluded).every(p=>p[0]===0&&p[2]!==0),'Reduced zero sets preserve undefined points');
+
+for(const distance of [3.2,9,60]){
+ cameraDistance=distance;
+ for(const angle of [.2,1.7,3.4]){
+  CW=890;CH=580;yaw=angle;pitch=.63;
+  for(const p of [[-2,3,4],[5,-3,-2],[0,0,0]]){
+   const [x,y,ray]=project3(...p),[sx,sy,depth]=shaderProjection(p);
+   assert(near(x,sx)&&near(y,sy)&&near(depth,.5-.5/ray),'GPU surfaces align with Canvas and volume-projected geometry');
+  }
+ }
+}
+
+const param=entry('z=a+x+t');
+expressions=[{id:1,text:'a=1'},param];rebuildDefinitions();
+const before=surfaceMesh(param,'surface',true);
+assert(points(before).every(([x,y,z])=>near(z,1+x)));
+frameTime=2;
+const timed=surfaceMesh(param,'surface',true);
+assert(timed!==before&&points(timed).every(([x,y,z])=>near(z,3+x)));
+expressions[0].text='a=2';rebuildDefinitions();
+const changed=surfaceMesh(param,'surface',true);
+assert(changed!==timed&&points(changed).every(([x,y,z])=>near(z,4+x)));
+pan.x=5;
+const moved=surfaceMesh(param,'surface',true);
+assert(moved!==changed&&points(moved).every(inside));
+quality=65;
+assert.notEqual(surfaceMesh(param,'surface',true),moved);
+`;
+new Function('document','assert',[math,projection,surfaces,roots,implicit,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+console.log('Surface clipping, cache invalidation, restrictions and shared implicit roots passed.');
