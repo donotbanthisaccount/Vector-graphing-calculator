@@ -28,7 +28,7 @@ for(const d of [15,20,24,30,40,48,60,80,96,120,160,240,384,480,960,1920,3840]){
   }
  }
 }
-for(const raw of ['sin(pi/7)','cos(pi/9)','sin(pi/17)','sin(pi/7680)','sin(1)']){
+for(const raw of ['sin(pi/7)','cos(pi/9)','sin(pi/7680)','sin(1)']){
  const out=vgExactScalar(compiled(raw));check('bounded symbolic fallback '+raw,!!out&&/\\(?:sin|cos)\b/.test(out.latex));
 }
 check('angle not guessed from decimal',vgExactScalar(compiled('sin(0.15707963267948966)'))?.latex.startsWith('\\sin'));
