@@ -114,6 +114,23 @@ check('nested auto closers accept Tab one at a time',type([... '([x','Tab','Tab'
 check('unmatched closer only previews grouping',type('f(x)=x+2)')==='f(x)=x+2');
 check('Tab accepts RHS sum as a group',type([... 'f(x)=x+2)','Tab'])==='f(x)=(x+2)');
 check('another character dismisses pending grouping',type('f(x)=x+2)+3')==='f(x)=x+2+3');
+for(const header of ['\\int_{0}^{1}','\\int_0^1','\\int\\limits_{0}^{1} ','\\sum_{n=1}^{3}','\\prod_{n=1}^{3}','\\lim_{x\\to0}']){
+ const raw=header+'x+2',suggestion=vgBackwardGrouping(raw,raw.length,')');
+ check('group starts after the complete operator header '+header,suggestion?.start===header.length);
+ check('Tab preserves calculus command and bounds '+header,type([')','Tab'],raw)===header+'(x+2)');
+ const preview=mathCursorMarkup(raw,raw.length,true,suggestion);
+ check('only the new opening parenthesis is purple '+header,preview.includes('\\textcolor{#a855f7}{(}x+2)'));
+ check('calculus grouping preview renders '+header,!rawLatexSyntaxError(preview));
+}
+const integrated=type([... 'x+2)','Tab',...'dx'],'\\int_{0}^{1}');
+check('grouped integrand accepts its differential outside',integrated==='\\int_{0}^{1}(x+2)dx'&&Math.abs(evaluate(compiled(integrated),{})-2.5)<1e-9);
+const wholeIntegral='3+\\int_{0}^{1}xdx';
+check('a completed integral stays intact as part of a group',type([')','Tab'],wholeIntegral)==='('+wholeIntegral+')');
+const trueRelation='x\\in 2+3';
+check('a complete membership command still delimits the group',vgBackwardGrouping(trueRelation,trueRelation.length,')').start===5);
+const angleRaw='x+2';
+check('a sized grouping preview renders without a mismatched delimiter',
+ !rawLatexSyntaxError(mathCursorMarkup(angleRaw,angleRaw.length,true,vgBackwardGrouping(angleRaw,angleRaw.length,'⟩'))));
 check('square closer groups subtraction too',type([... 'y=x-2]','Tab'])==='y=[x-2]');
 check('plain brackets evaluate as scalar grouping',evaluate(compiled('[2+3]*2'),{})===10);
 check('visible braces evaluate as scalar grouping',evaluate(compiled('\\{2+3\\}*2'),{})===10);

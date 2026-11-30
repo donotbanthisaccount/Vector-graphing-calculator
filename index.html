@@ -2241,12 +2241,19 @@ function easyHatSuggestion(source,at){
  const symbol=accent==='hat'&&base==='i'?'\\imath':accent==='hat'&&base==='j'?'\\jmath':base;
  return {start,end:pos,base,accent,symbol,latex:'\\'+accent+'{'+symbol+'}'};
 }
-function mathCursorMarkup(source,at,showHint=true){
+function mathCursorMarkup(source,at,showHint=true,grouping=null){
  const safe=easyCursorSnap(source,at);
  const caret='\\textcolor{#3299ff}{\\rule{0em}{.85em}}';
  const hint=showHint?easyHatSuggestion(source,safe):null;
  let latex;
- if(hint){
+ if(grouping?.end===safe){
+  const {start,end,open,close}=grouping;
+  // KaTeX needs a full pair for sized delimiters; use their plain glyphs in
+  // the preview so only the proposed opening delimiter carries the pulse.
+  const opening=open.replace(/^\\left/,'');
+  const closing=close.replace(/^\\right/,'');
+  latex=source.slice(0,start)+'\\textcolor{#a855f7}{'+opening+'}'+source.slice(start,end)+closing+caret+source.slice(end);
+ }else if(hint){
   if(hint.kind==='derivative'){
    latex=source.slice(0,hint.start)+'\\frac{'+hint.differential+' '+caret+'\\textcolor{#a855f8}{\\square}}{\\textcolor{#a855f8}{'+hint.differential+' \\square}}'+source.slice(hint.end);
   }else{
@@ -2497,11 +2504,10 @@ function easyFractionRanges(text){
  }
  return out.sort((a,b)=>(a.end-a.start)-(b.end-b.start));
 }
-function easyLeftTerm(source,cursor){
- const pairs=easyMathPairs(source),sized=easyMathSizedPairs(source);
- // Bounds belong to the operator. Start the numerator at its integrand.
- const boundEnds=new Set();
- for(const m of source.slice(0,cursor).matchAll(/\\(?:int|sum|prod|lim)(?![A-Za-z])\s*(?:\\limits\s*)?/g)){
+// Find whole calculus headers so edits cannot split their commands or bounds.
+function vgCalculusHeaders(source,pairs){
+ const headers=[];
+ for(const m of source.matchAll(/\\(int|sum|prod|lim)(?![A-Za-z])\s*(?:\\limits\s*)?/g)){
   let end=m.index+m[0].length;
   for(let k=0;k<2&&['_','^'].includes(source[end]);k++){
    const bound=end+1+(source.slice(end+1).match(/^\s*/)[0].length);
@@ -2513,8 +2519,13 @@ function easyLeftTerm(source,cursor){
    }
    while(/\s/.test(source[end]||''))end++;
   }
-  boundEnds.add(end);
+  headers.push({kind:m[1],start:m.index,end});
  }
+ return headers;
+}
+function easyLeftTerm(source,cursor){
+ const pairs=easyMathPairs(source),sized=easyMathSizedPairs(source);
+ const boundEnds=new Set(vgCalculusHeaders(source,pairs).map(q=>q.end));
  let start=cursor;
  while(start>0&&!boundEnds.has(start)){
   const i=start-1,ch=source[i];
@@ -2690,15 +2701,31 @@ const vgGroupingPairs={
 // at the containing slot, equation sign, relation, or argument separator.
 function vgBackwardGrouping(text,end,key){
  const pairs=easyMathPairs(text),sized=easyMathSizedPairs(text);
+ const headers=new Map(vgCalculusHeaders(text,pairs).map(q=>[q.end,q]));
+ const commands=new Map([...text.matchAll(/\\[A-Za-z]+/g)].map(m=>[m.index+m[0].length,m]));
  let start=end;
  while(start>0){
+  const header=headers.get(start);
+  if(header){
+   if(header.kind==='int'){
+    // A differential already outside the integrand makes the integral a
+    // complete term, so keep its operator and bounds with it when wrapping.
+    try{vgBigOperators(text.slice(header.start,end));start=header.start;continue;}catch{}
+   }
+   break;
+  }
   const sizedEnd=sized.find(group=>group.end===start);
   if(sizedEnd){start=sizedEnd.start;continue;}
   if(sized.some(group=>group.openEnd===start))break;
   const i=start-1,ch=text[i];
   if(')]}'.includes(ch)&&pairs.has(i)){start=pairs.get(i);continue;}
   if('([{'.includes(ch)){if(!pairs.has(i))return null;break;}
-  if('=,;<>≤≥'.includes(ch)||/\\(?:leq?|geq?|neq?|forall|in)\s*$/.test(text.slice(0,start)))break;
+  if('=,;<>≤≥∈'.includes(ch))break;
+  const command=commands.get(start);
+  if(command){
+   if(/^\\(?:leq?(?:slant)?|geq?(?:slant)?|neq?|forall|in|notin)$/.test(command[0]))break;
+   start=command.index;continue;
+  }
   start--;
  }
  while(start<end&&/\s/.test(text[start]))start++;
@@ -3249,10 +3276,7 @@ function renderRows(focusId=null,constantMode=false){
     const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
     if(a!==b){typeset(live,preview);paintSelection();}
     else{const safe=easyCursorSnap(input.value,a);if(safe!==a)input.setSelectionRange(safe,safe);
-     const g=input._vgGrouping;
-     const current=g&&g.end===safe
-      ? input.value.slice(0,g.start)+'\\textcolor{#a855f7}{'+g.open+input.value.slice(g.start,g.end)+g.close+'}'+mathCursorMarkup(input.value.slice(g.end),0,false)
-      : mathCursorMarkup(input.value,safe);
+     const current=mathCursorMarkup(input.value,safe,true,input._vgGrouping);
      typeset(live,current);
      if(live.classList.contains('math-error'))typeset(live,preview);else animateEasyCaret(live);}
    }else typeset(live,preview);
