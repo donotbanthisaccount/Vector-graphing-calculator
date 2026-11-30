@@ -1728,7 +1728,8 @@ function vectorNotationPlain(source){
  s=s.replace(/UNIT\(([TNB])\)\s*_\s*([A-Za-z][A-Za-z0-9_]*)/g,'FRAME$1($2)');
  s=s.replace(/\\(?:langle|rangle)/g,m=>m==='\\langle'?'⟨':'⟩');
  s=s.replace(/<([^<>]*,[^<>]*)>/g,'⟨$1⟩').replace(/\\times(?![A-Za-z])|×/g,' CROSS ').replace(/\\cdot(?![A-Za-z])|[·⋅]/g,' DOT ');
- return s;
+ // An accented basis letter can multiply a scalar on either side.
+ return s.replace(/(VGBASIS_[IJK])(?=\s*(?!(?:DOT|CROSS|dot|cross)\b)[A-Za-z0-9.\\(])/g,'$1*');
 }
 function looksVector(text){
  text=vgRewriteMagnitude(text);
@@ -2195,6 +2196,13 @@ function easyCursorStep(source,at,direction){
  const stops=easyCursorPositions(source);
  return direction==='left'?(stops.filter(x=>x<at).at(-1)??0):(stops.find(x=>x>at)??source.length);
 }
+function vgIsScalarNameProduct(source){
+ const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
+ try{
+  const tokens=tokenize(source);
+  return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
+ }catch{return false;}
+}
 function easyHatSuggestion(source,at){
  const pos=easyCursorSnap(source,at);
  // A bare differential symbol offers a derivative fraction without forcing it.
@@ -2216,10 +2224,14 @@ function easyHatSuggestion(source,at){
  if(pos<=0||pos>source.length)return null;
  if(pos<source.length&&/[A-Za-z0-9_]/.test(source[pos]))return null;
  const m=/[A-Za-z][A-Za-z0-9_]*$/.exec(source.slice(0,pos));if(!m)return null;
- const base=m[0],start=m.index;
- if(start>0&&/[A-Za-z0-9\\]/.test(source[start-1]))return null;
+ let base=m[0],start=m.index;
+ if(start>0&&/[A-Za-z_\\]/.test(source[start-1]))return null;
  // The accent is already present when the name is inside \vec{...} or \hat{...}.
  if(/\\(?:vec|hat|widehat|overrightarrow|mathbf|boldsymbol)\s*\{\s*$/.test(source.slice(0,start)))return null;
+ if(base.length>1&&/[ijk]$/.test(base)&&!vectorDefs.has(base)&&!hatVectorDefs.has(base)&&
+    !pointDefs.has(base)&&!scalarDefs.has(base)&&!userFunctions.has(base)&&vgIsScalarNameProduct(base.slice(0,-1))){
+  start=pos-1;base=base.at(-1);
+ }
  const name=base,def=vectorDefs.get(name);
  let accent;
  if(base.length===1&&'ijkTNB'.includes(base))accent='hat';
@@ -2867,11 +2879,7 @@ function mathEditorAutocommands(input){
   if(!m||left[m.index-1]==='\\')return false;
   const whole=m[0]+name;
   if(scalarDefs.has(whole)||userFunctions.has(whole)||vectorDefs.has(whole)||hatVectorDefs.has(whole)||pointDefs.has(whole))return false;
-  const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
-  try{
-   const tokens=tokenize(m[0]);
-   return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
-  }catch{return false;}
+  return vgIsScalarNameProduct(m[0]);
  }
  // Longest names first; known scalar prefixes can be implicit multiplication.
  for(const name of Object.keys(easyFunctionWords).sort((a,b)=>b.length-a.length)){
@@ -4606,6 +4614,13 @@ function compiledCurveEvaluator(entry){
   if(components.length===2||components.length===3){try{const asts=components.map(q=>compiled(q));return tagged(p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]},asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0)}catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
+  const leadingBasis=/^(VGBASIS_[IJK])\*\s*(.+)$/.exec(s);
+  if(leadingBasis){
+   try{
+    const scalar=checkVariables(compiled(leadingBasis[2])),axis=basis[leadingBasis[1]];
+    return tagged(p=>vecScale(axis,sign*evaluate(scalar,p)),degree(scalar)<=1,leadingBasis[1]!=='VGBASIS_K');
+   }catch{}
+  }
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
   if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
   return null;

@@ -77,6 +77,29 @@ check('D_ creates direction and function slots',type(['D','_','v','Tab','x'])===
 check('comp_ creates reference and target slots',type([... 'comp_v','Tab','u'])==='\\operatorname{comp}_{v}{u}');
 check('proj_ creates reference and target slots',type([... 'proj_v','Tab','u'])==='\\operatorname{proj}_{v}{u}');
 `;
+const basisTyping=String.raw`
+const vectorDefinition='\\vec{v}(t)=';
+for(const [keys,tex,want] of [
+ [['t','i','Tab'],'t\\hat{\\imath}',2],
+ [['2','j','Tab'],'2\\hat{\\jmath}',2],
+ [['i','Tab',...'sint'],'\\hat{\\imath}\\sin{t}',Math.sin(2)],
+ [[...'sin(t)j','Tab'],'\\sin{(t)}\\hat{\\jmath}',Math.sin(2)],
+ [['k','Tab',...'cost'],'\\hat{k}\\cos{t}',Math.cos(2)]
+]){
+ const result=type(keys,vectorDefinition),index=tex.includes('imath')?0:tex.includes('jmath')?1:2;
+ check(keys.join(' ')+' inserts the basis hat',result===vectorDefinition+tex);
+ check(keys.join(' ')+' evaluates',Math.abs(evalVector(result,{t:2})[index]-want)<1e-9);
+}
+const basisCircle=type(['i','Tab',...'sint+j','Tab',...'cost'],vectorDefinition);
+check('two right-hand coefficients survive sequential typing',basisCircle===vectorDefinition+'\\hat{\\imath}\\sin{t}+\\hat{\\jmath}\\cos{t}');
+check('two-term basis circle evaluates at quarter turn',JSON.stringify(evalVector(basisCircle,{t:Math.PI/2}))==='[1,0,0]');
+check('coefficient stays outside the suggestion',easyHatSuggestion(vectorDefinition+'ti',vectorDefinition.length+2)?.start===vectorDefinition.length+1);
+check('unknown multi-letter identifier gets no hint',easyHatSuggestion('velocityi',9)===null);
+check('no nested hat suggestion inside an existing accent',easyHatSuggestion('\\hat{ti}',7)===null);
+expressions=[{id:1,text:'ti=7'}];rebuildDefinitions();
+check('declared multi-letter identifier gets no hint',easyHatSuggestion('ti',2)===null);
+expressions=[];rebuildDefinitions();
+`;
 const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
 const rowNavigationChecks=String.raw`
 const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
@@ -91,5 +114,5 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
