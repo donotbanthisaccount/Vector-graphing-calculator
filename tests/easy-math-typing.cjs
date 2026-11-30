@@ -90,6 +90,9 @@ for(const [keys,tex,want] of [
  check(keys.join(' ')+' inserts the basis hat',result===vectorDefinition+tex);
  check(keys.join(' ')+' evaluates',Math.abs(evalVector(result,{t:2})[index]-want)<1e-9);
 }
+const basisCircle=type(['i','Tab',...'sint+j','Tab',...'cost'],vectorDefinition);
+check('two right-hand coefficients survive sequential typing',basisCircle===vectorDefinition+'\\hat{\\imath}\\sin{t}+\\hat{\\jmath}\\cos{t}');
+check('two-term basis circle evaluates at quarter turn',JSON.stringify(evalVector(basisCircle,{t:Math.PI/2}))==='[1,0,0]');
 check('coefficient stays outside the suggestion',easyHatSuggestion(vectorDefinition+'ti',vectorDefinition.length+2)?.start===vectorDefinition.length+1);
 check('unknown multi-letter identifier gets no hint',easyHatSuggestion('velocityi',9)===null);
 check('no nested hat suggestion inside an existing accent',easyHatSuggestion('\\hat{ti}',7)===null);
