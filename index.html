@@ -3970,6 +3970,7 @@ function visibleAxisTicks2D(axis,targetPx){
 }
 function draw2Axes(){
  const ox=project2(0,0)[0],oy=project2(0,0)[1];
+ const numbers=[];
  const axisX=Math.max(0,Math.min(CW,ox)),axisY=Math.max(0,Math.min(CH,oy));
  ctx.save();ctx.font='12px ui-monospace,monospace';
  const xt=visibleAxisTicks2D('x',65),yt=visibleAxisTicks2D('y',55);
@@ -3980,7 +3981,7 @@ function draw2Axes(){
   if(!axisNumbersOn)continue;
   const val=formatNumber(x),textW=ctx.measureText(val).width,tx=Math.max(4,Math.min(CW-textW-3,px-textW/2));
   if(tx<lastRight+5)continue;lastRight=tx+textW;
-  ctx.fillStyle='#71839b';ctx.fillText(val,tx,Math.max(18,Math.min(CH-8,axisY+17)));
+  numbers.push([val,tx,Math.max(18,Math.min(CH-8,axisY+17))]);
  }
  let lastY=Infinity;
  for(const y of yt){
@@ -3989,13 +3990,20 @@ function draw2Axes(){
   if(!axisNumbersOn||Math.abs(y)<1e-12)continue;
   const text=formatNumber(y),px=Math.max(4,Math.min(CW-ctx.measureText(text).width-3,axisX+8)),ty=Math.max(13,Math.min(CH-4,py-5));
   if(lastY-ty<15)continue;lastY=ty;
-  ctx.fillStyle='#71839b';ctx.fillText(text,px,ty);
+  numbers.push([text,px,ty]);
  }
  if(axesOn){
   if(ox>=0&&ox<CW)line(ox,0,ox,CH,'#7c8ea7',1.5);
   if(oy>=0&&oy<CH)line(0,oy,CW,oy,'#7c8ea7',1.5);
  }
  ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))]);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18]);}
+ return numbers;
+}
+function draw2AxisNumbers(numbers){
+ if(!numbers.length)return;
+ ctx.save();ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#71839b';
+ for(const [text,x,y] of numbers)ctx.fillText(text,x,y);
+ ctx.restore();
 }
 let vgAxisLabels=[],vgAxisLabelMasks=[];
 // Return the actual coordinate axes, clamping only perpendicular coordinates outside the plotted box.
@@ -5643,7 +5651,9 @@ function draw(){
    legend=legendRange>1e-12;
   }}
   for(const {entry:e,kind} of plottable)if(kind==='inequality2')try{drawInequality2(e)}catch(ex){report(e,ex)}
-  if(axesOn||axisNumbersOn||gridLinesOn)withGPU('axes',draw2Axes);
+  const numbers=axesOn||axisNumbersOn||gridLinesOn?withGPU('axes',draw2Axes):[];
+  // Composite the grid before plots, including when their renderers differ.
+  gpuGeometry.present();
   for(const {entry:e,kind} of plottable){try{
    if(kind==='func2')withGPU('lines',()=>draw2Func(e));
    else if(kind==='implicit2')withGPU('lines',()=>drawImplicit2(e));
@@ -5656,6 +5666,7 @@ function draw(){
    else if(kind==='point')withGPU('points',()=>drawPointMarker(e,false));
   }catch(ex){report(e,ex)}}
   gpuGeometry.present();
+  draw2AxisNumbers(numbers);
  }else{
   gpuStatus='';
   withGPU('axes',draw3Axes);
