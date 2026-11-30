@@ -2985,9 +2985,19 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const conjugate=sum(map(x.c,x.rad,x.p,0,x.h),map(y.c,y.rad,y.p,0,y.h),-1),den=mult(b,conjugate);
     if(den.size<=1)return div(mult(a,conjugate),den);
    }}
+   if(b.size>1&&[...b.values()].every(t=>!t.g&&t.p===[...b.values()][0].p&&t.h===[...b.values()][0].h&&t.rad.every(q=>q[2]===2n))){
+    const prime=[...b.values()].flatMap(t=>t.rad).find(([p])=>[...b.values()].some(t=>!t.rad.some(q=>q[0]===p)))?.[0];
+    if(prime!==undefined){
+     const conjugate=new Map();
+     for(const t of b.values())put(conjugate,{...t,c:t.rad.some(q=>q[0]===prime)?negR(t.c):t.c});
+     const den=mult(b,conjugate);
+     if([...den.values()].every(t=>!t.rad.some(q=>q[0]===prime)))return div(mult(a,conjugate),den);
+    }
+   }
    fail();
   };
   const intpow=(a,n)=>{if(abs(n)>128n)fail();if(!a.size&&n<=0n)undef();if(n<0n)return div(one(),intpow(a,-n));let out=one();while(n){tick();if(n%2n)out=mult(out,a);n/=2n;if(n)a=mult(a,a)}return out};
+  const exactSqrtInt=n=>{if(n<0n)return null;let lo=0n,hi=1n;while(hi*hi<n){tick();hi*=2n;}while(lo<=hi){tick();const m=(lo+hi)/2n,z=m*m;if(z===n)return m;if(z<n)lo=m+1n;else hi=m-1n;}return null;};
   const root=(a,n)=>{
    if(n===0n)undef();if(abs(n)>12n)fail();if(n<0n)return div(one(),root(a,-n));if(n===1n)return a;
    if(!a.size)return zero();
@@ -3004,6 +3014,24 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(n===2n&&a.size===2){
     if(equal(a,uSquared()))return u();
     if(equal(a,sum(Q(10),map(rat(2n),[[5n,1n,2n]]))))return mult(div(sum(one(),sqrt5()),Q(2)),u());
+   }
+   if(n===2n&&a.size===2){
+    const terms=[...a.values()];
+    const A=terms.find(t=>!t.rad.length&&!t.p&&!t.h&&!t.g);
+    const B=terms.find(t=>t.rad.length&&t.rad.every(r=>r[2]===2n)&&!t.p&&!t.h&&!t.g);
+    if(A&&B&&A.c[0]>=0n){
+     const D=B.rad.reduce((v,[p])=>limit(v*p),1n);
+     const disc=addR(mulR(A.c,A.c),negR(mulR(mulR(B.c,B.c),rat(D))));
+     if(disc[0]<0n&&B.c[0]<0n)undef();
+     const x=exactSqrtInt(disc[0]),y=exactSqrtInt(disc[1]);
+     if(x!==null&&y!==null){
+      const U=divR(addR(A.c,rat(x,y)),rat(2n)),V=divR(addR(A.c,rat(-x,y)),rat(2n));
+      if(U[0]>=0n&&V[0]>=0n){
+       const candidate=sum(root(map(U),2n),root(map(V),2n),B.c[0]<0n?-1:1);
+       if(equal(mult(candidate,candidate),a))return candidate;
+      }
+     }
+    }
    }
    const [x,y]=rational(a);if(x<0n&&n%2n===0n)undef();if(!x)return zero();
    const exactRoot=(v)=>{let lo=0n,hi=1n;while(hi**n<v){tick();hi*=2n}while(lo<=hi){tick();const m=(lo+hi)/2n,w=m**n;if(w===v)return m;if(w<v)lo=m+1n;else hi=m-1n;}return null};
@@ -3188,6 +3216,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     return {latex:'\\left\\langle '+v.map(latex).join(',\\;')+'\\right\\rangle',approx,undefined:false};
    }
    const a=evaluateExact(ast);
+   if(angleRatio==='rational')return rational(a);
+   if(angleRatio==='monomial')return a.size===1?a.values().next().value:null;
    if(angleRatio)return piMultiple(a);
    return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
@@ -3226,7 +3256,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const reduce=(n,d)=>{const g=gcd(n,d);return [n/g,d/g];};
    const angle=(n,d)=>div(mul(N(Number(n)),v('pi')),N(Number(d)));
    const [numerator,denominator]=reduce(...ratio);if(denominator>3840n)return null;
-   let odd=denominator;while(odd%2n===0n)odd/=2n;if(15n%odd!==0n)return null;
+   let odd=denominator;while(odd%2n===0n)odd/=2n;if(15n%odd!==0n&&odd!==17n)return null;
    function topSum(text){
     let depth=0;for(let i=0;i<text.length;i++){
      const ch=text[i];if(ch==='{'||ch==='(')depth++;else if(ch==='}'||ch===')')depth--;
@@ -3250,6 +3280,18 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     else body='\\frac{1-'+wrap(cosine,2)+'}{2}';
     return '\\sqrt{'+body+'}';
    }
+   // Gauss's constructible 17-gon: c=cos(2*pi/17).
+   // T_k(c)=cos(2*k*pi/17), generated with integer coefficients.
+   const c17='\\frac{-1+\\sqrt{17}+\\sqrt{34-2\\sqrt{17}}+2\\sqrt{17+3\\sqrt{17}-\\sqrt{34-2\\sqrt{17}}-2\\sqrt{34+2\\sqrt{17}}}}{16}';
+   function cos17(k){
+    k=((k%17)+17)%17;k=Math.min(k,17-k);
+    if(k===0)return format('1',1);if(k===1)return format(c17,Math.cos(2*Math.PI/17));
+    let A=[1],B=[0,1];
+    for(let j=2;j<=k;j++){const C=Array(B.length+1).fill(0);B.forEach((v,i)=>C[i+1]+=2*v);A.forEach((v,i)=>C[i]-=v);A=B;B=C;}
+    const base='\\left('+c17+'\\right)';
+    const latex=B.map((v,i)=>({v,i})).filter(q=>q.v).reverse().map(({v,i},j)=>(v<0?'-':j?'+':'')+(Math.abs(v)===1&&i?'':Math.abs(v))+(i?base+(i===1?'':'^{'+i+'}'):'')).join('');
+    return format(latex,Math.cos(2*k*Math.PI/17),1);
+   }
    function sine(n,d,depth=0){
     tick();if(depth>9)fail();[n,d]=reduce(n,d);n=((n%(2n*d))+2n*d)%(2n*d);
     const sign=n>d?-1:1;if(n>d)n-=d;if(2n*n>d)n=d-n;[n,d]=reduce(n,d);
@@ -3260,6 +3302,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     else if(d%4n===0n){
      // The denominator strictly decreases, so complementary angles cannot cycle.
      const C=sine(d-4n*n,2n*d,depth+1);r=format(half(C),Math.sin(Math.PI*Number(n)/Number(d)));
+    }else if(d===17n){
+     const C=cos17(Number(n));r=format(half(C),Math.sin(Math.PI*Number(n)/17));
+    }else if(d===34n){
+     const k=Number((17n-n)/2n);
+     r=k%2?signed(cos17((17-k)/2),-1):cos17(k/2);
     }else if(60n%d===0n){
      // a*pi/12+b*pi/10=n*pi/d, using the existing canonical tables.
      let best=null;const target=Number(60n*n/d);
@@ -3278,9 +3325,138 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(B.latex==='0')bad();if(A.latex==='0')return format('0',0);if(B.latex==='1')return A;if(B.latex==='-1')return signed(A,-1);
    return format('\\frac{'+A.latex+'}{'+B.latex+'}',A.approx/B.approx);
   }
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const isCall=(a,n)=>a?.k==='f'&&a.s===n&&a.args.length===1;
+  const isLog=a=>isCall(a,'ln')||isCall(a,'log');
+  const isPower=a=>a?.k==='o'&&a.s==='^';
+  const rationalValue=a=>{const r=vgExactCanonical(a,'rational');return Array.isArray(r)?r:null;};
+  const biAbs=x=>x<0n?-x:x;
+  const gcdR=(a,b)=>{a=biAbs(a);b=biAbs(b);while(b)[a,b]=[b,a%b];return a||1n;};
+  const rr=(n,d=1n)=>{if(!d)bad();if(d<0n){n=-n;d=-d;}const g=gcdR(n,d);n/=g;d/=g;if(biAbs(n).toString().length>100||d.toString().length>100)fail();return [n,d];};
+  const radd=(a,b)=>rr(a[0]*b[1]+b[0]*a[1],a[1]*b[1]);
+  const rmul=(a,b)=>rr(a[0]*b[0],a[1]*b[1]);
+  const logScale=(m,k)=>new Map([...m].map(([p,v])=>[p,rmul(v,k)]).filter(([,v])=>v[0]));
+  const logSum=(a,b,sign=1n)=>{const out=new Map(a);for(const [p,v] of b){const z=radd(out.get(p)||[0n,1n],rmul(v,[sign,1n]));if(z[0])out.set(p,z);else out.delete(p);}return out;};
+  function logFactors(n,d){
+   if(n<=0n||d<=0n)bad();
+   if(n>1000000000000n||d>1000000000000n)return null;
+   const out=new Map();let work=0;
+   function factor(v,sign){
+    for(let p=2n;p*p<=v;p=p===2n?3n:p+2n){
+     if(++work>20000)fail();if(v%p)continue;let k=0n;while(v%p===0n){v/=p;k++;}
+     out.set(String(p),radd(out.get(String(p))||[0n,1n],[sign*k,1n]));
+    }
+    if(v>1n)out.set(String(v),radd(out.get(String(v))||[0n,1n],[sign,1n]));
+   }
+   factor(n,1n);factor(d,-1n);return new Map([...out].filter(([,v])=>v[0]));
+  }
+  // Logarithms of positive rational products and powers are represented
+  // by exact rational coefficients on prime logarithms, plus ln(e)=1.
+  function logArgument(a){
+   tick();const r=rationalValue(a);if(r)return logFactors(...r);
+   const mono=vgExactCanonical(a,'monomial');
+   if(mono&&mono.c&&mono.c[0]>0n&&!mono.p&&!mono.g){
+    let out=logFactors(...mono.c);if(!out)return null;
+    for(const [p,n,d] of mono.rad)out=logSum(out,new Map([[String(p),rr(n,d)]]));
+    if(mono.h)out=logSum(out,new Map([['e',rr(BigInt(mono.h))]]));return out;
+   }
+   if(isPower(a)){
+    const exp=rationalValue(a.b),base=logArgument(a.a);
+    if(exp&&base)return logScale(base,exp);
+   }
+   if(isCall(a,'sqrt')){const b=logArgument(a.args[0]);if(b)return logScale(b,[1n,2n]);}
+   if(a?.k==='o'&&['*','/'].includes(a.s)){
+    const A=logArgument(a.a),B=logArgument(a.b);if(A&&B)return logSum(A,B,a.s==='*'?1n:-1n);
+   }
+   return null;
+  }
+  function logExpression(a){
+   tick();
+   if(isLog(a))return logArgument(a.args[0]);
+   if(a?.k==='o'){
+    if(a.s==='+'||a.s==='-'){const A=logExpression(a.a),B=logExpression(a.b);if(A&&B)return logSum(A,B,a.s==='+'?1n:-1n);}
+    if(a.s==='*'){const A=rationalValue(a.a),B=rationalValue(a.b);if(A){const L=logExpression(a.b);if(L)return logScale(L,A);}if(B){const L=logExpression(a.a);if(L)return logScale(L,B);}}
+    if(a.s==='/'){const B=rationalValue(a.b);if(B){const A=logExpression(a.a);if(A)return logScale(A,rr(B[1],B[0]));}}
+   }
+   return null;
+  }
+  const rationalLatex=(n,d)=>d===1n?String(n):(n<0n?'-':'')+'\\frac{'+biAbs(n)+'}{'+d+'}';
+  function renderLog(m){
+   if(!m.size)return format('0',0);
+   const terms=[...m].sort(([a],[b])=>a==='e'?-1:b==='e'?1:BigInt(a)<BigInt(b)?-1:1);
+   let approx=0;
+   const body=terms.map(([p,[n,d]],i)=>{
+    approx+=Number(n)/Number(d)*(p==='e'?1:Math.log(Number(p)));
+    const k=biAbs(n),f=p==='e'?'':'\\ln\\left('+p+'\\right)';
+    const top=(k===1n&&f?'':String(k))+f;
+    return (n<0n?'-':i?'+':'')+(d===1n?top:'\\frac{'+top+'}{'+d+'}');
+   }).join('');
+   return format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
+  }
+  function ratioLogs(A,B){
+   if(!A||!B||!B.size)return null;
+   const [p,b]=B.entries().next().value,a=A.get(p)||[0n,1n],k=rr(a[0]*b[1],a[1]*b[0]);
+   const diff=logSum(A,logScale(B,k),-1n);return diff.size?null:k;
+  }
+  function identities(a){
+   // The expressions must have the same exact argument, not merely
+   // approximately equal floating point values.
+   const square=q=>isPower(q)&&isInt(q.b,2)&&q.a.k==='f'&&q.a.args.length===1?q.a:null;
+   if(a.k==='o'){
+    if(a.s==='+'||a.s==='-'){
+     const A=square(a.a),B=square(a.b);
+     if(A&&B&&same(A.args[0],B.args[0])){
+      const circular=a.s==='+'&&[A.s,B.s].sort().join(',')==='cos,sin';
+      const hyperbolic=a.s==='-'&&A.s==='cosh'&&B.s==='sinh';
+      if(circular||hyperbolic){symbolic(A.args[0]);return format('1',1);}
+     }
+    }
+    if(a.s==='*'){
+     const factors=[];function flatten(q){if(q.k==='o'&&q.s==='*'){flatten(q.a);flatten(q.b);}else factors.push(q);}
+     flatten(a);
+     if(factors.length===3){
+      const S=factors.find(q=>isCall(q,'sin')),C=factors.find(q=>isCall(q,'cos')),K=factors.find(q=>q!==S&&q!==C);
+      if(S&&C&&K&&same(S.args[0],C.args[0])&&isInt(K,2))return symbolic(call('sin',mul(N(2),S.args[0])));
+     }
+    }
+    if(isPower(a)&&a.a.k==='v'&&a.a.s==='e'&&isLog(a.b)){
+     const x=symbolic(a.b.args[0]);if(x.approx>0)return x;
+    }
+    if(isPower(a)&&isCall(a.a,'sqrt')&&isInt(a.b,2)){
+     const x=symbolic(a.a.args[0]);if(x.approx>=0)return x;
+    }
+   }
+   if(a.k==='f'){
+    if(isCall(a,'exp')&&isLog(a.args[0])){const x=symbolic(a.args[0].args[0]);if(x.approx>0)return x;}
+    if(isLog(a)&&isCall(a.args[0],'exp'))return symbolic(a.args[0].args[0]);
+    if(isLog(a)&&isPower(a.args[0])&&a.args[0].a.k==='v'&&a.args[0].a.s==='e')return symbolic(a.args[0].b);
+    const inner=a.args[0],kind=({asin:'sin',acos:'cos',atan:'tan'})[a.s];
+    if(kind&&isCall(inner,kind)){
+     const q=vgExactCanonical(inner.args[0],true);
+     if(Array.isArray(q)){
+      let [n,d]=q;const mod=(a,b)=>((a%b)+b)%b;
+      if(kind==='sin'){n=mod(2n*n+d,4n*d)-d;if(n>d)n=2n*d-n;d*=2n;
+      }else if(kind==='cos'){n=mod(n,2n*d);if(n>d)n=2n*d-n;}
+      else {n=mod(2n*n+d,2n*d)-d;if(n===-d)bad();d*=2n;}
+      const g=gcdR(n,d);n/=g;d/=g;
+      if(biAbs(n)<=1000000n&&d<=1000000n)return symbolic(div(mul(N(Number(n)),v('pi')),N(Number(d))));
+     }
+    }
+    if(a.s==='logb'&&a.args.length===2||a.s==='log10'&&a.args.length===1){
+     const A=logArgument(a.args[0]),B=logArgument(a.s==='log10'?N(10):a.args[1]),k=ratioLogs(A,B);
+     if(k)return format(rationalLatex(...k),Number(k[0])/Number(k[1]));
+    }
+   }
+   // Only try log collection on expressions containing logarithms.
+   if(isLog(a)||a.k==='o'&&JSON.stringify(a).includes('"s":"ln"')||a.k==='o'&&JSON.stringify(a).includes('"s":"log"')){
+    const m=logExpression(a);if(m)return renderLog(m);
+   }
+   return null;
+  }
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
+   const simplified=identities(a);if(simplified)return simplified;
    if(a.k==='v'){
     const d=scalarDefs.get(a.s);if(!d||defining.has(a.s))fail();defining.add(a.s);
     try{return symbolic(compiled(d.rhs));}finally{defining.delete(a.s);}
@@ -3316,8 +3492,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     fail();
    }
    if(a.k==='f'){
-    const name=a.s;if(!['sin','cos','tan','sec','csc','cot','asin','acos','atan','sinh','cosh','tanh','asinh','acosh','atanh','sqrt','root','exp','ln','log','log10','abs'].includes(name))fail();
-    if(a.args.length!==(name==='root'?2:1))fail();
+    const name=a.s;if(!['sin','cos','tan','sec','csc','cot','asin','acos','atan','sinh','cosh','tanh','asinh','acosh','atanh','sqrt','root','exp','ln','log','log10','logb','abs'].includes(name))fail();
+    if(a.args.length!==(name==='root'||name==='logb'?2:1))fail();
     if(['sin','cos','tan','sec','csc','cot'].includes(name)){const r=exactTrig(name,a.args[0]);if(r)return r;}
     const args=a.args.map(symbolic),x=args[0],n=FUN[name](...args.map(q=>q.approx));
     if(!Number.isFinite(n))fail();
@@ -3326,6 +3502,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      return symbolic(name==='tanh'?div(numerator,denominator):div(name==='cosh'?denominator:numerator,N(2)));
     }
     if(name==='exp')return symbolic(pow(E,a.args[0]));
+    if(name==='logb')return format('\\log_{'+args[1].latex+'}\\left('+x.latex+'\\right)',n);
     if(name==='sqrt')return format('\\sqrt{'+x.latex+'}',n);
     if(name==='root')return format('\\sqrt['+args[1].latex+']{'+x.latex+'}',n);
     if(name==='abs')return format('\\left|'+x.latex+'\\right|',n);
