@@ -1442,6 +1442,7 @@ function latexPlain(source){
  s=s.replace(/\|([^|]+)\|/g,'abs($1)');
  let out='';
  for(let i=0;i<s.length;){
+  if(s[i]==='\\'&&['{','}'].includes(s[i+1])){out+=s[i+1]==='{'?'(':')';i+=2;continue;}
   if(s[i]==='\\'){
    let m=/^\\([a-zA-Z]+)/.exec(s.slice(i));
    if(!m)throw Error('Invalid LaTeX command at character '+(i+1));
@@ -1477,7 +1478,7 @@ function latexPlain(source){
   }
   if(s[i]==='{'){let g=readGroup(s,i);out+='('+latexPlain(g.value)+')';i=g.end;continue}
   if(s[i]==='}')throw Error('Unexpected } in LaTeX');
-  out+=s[i++];
+  const ch=s[i++];out+=ch==='['?'(':ch===']'?')':ch;
  }
  out=out.trim();
  // Desmos-style trig shorthand such as \sin x and \sin^{2}(x).
@@ -1489,7 +1490,7 @@ function latexPlain(source){
 // signed margin denotes inclusion; union=max, intersection=min. No JS eval.
 const vgDomainCache=new Map();
 function vgFindForall(s){let depth=0;for(let i=0;i<s.length;i++){if(s[i]==='\\'&&['{','}'].includes(s[i+1])){i++;continue}if(s[i]==='{')depth++;else if(s[i]==='}')depth--;if(depth===0){const m=/^(?:\\forall(?![A-Za-z])|∀|forall(?=[A-Za-z\s]))/.exec(s.slice(i));if(m)return {at:i,end:i+m[0].length}}}return null;}
-function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
+function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace&&/[<>≤≥∈]|\\(?:leq?|leqslant|geq?|geqslant|in)(?![A-Za-z])/.test(brace[2])?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
 function vgRelationSource(s){return String(s).replace(/\\(?:left|right)(?![A-Za-z])/g,'').replace(/\\(?:forall|quad|qquad)(?![A-Za-z])/g,' ').replace(/\\in(?![A-Za-z])|∈/g,' ∈ ').replace(/\\cup(?![A-Za-z])|∪|\bunion\b/g,' ∪ ').replace(/\\cap(?![A-Za-z])|∩|\bintersection\b/g,' ∩ ').replace(/\\(?:leq?|leqslant)(?![A-Za-z])|≤/g,'<=').replace(/\\(?:geq?|geqslant)(?![A-Za-z])|≥/g,'>=').replace(/\\\{|\\\}/g,'').trim();}
 function vgPredicate(raw){
  const key=String(raw);if(vgDomainCache.has(key))return vgDomainCache.get(key);
@@ -2313,13 +2314,13 @@ const vgEditorHistory=new Map();
 function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null}}
 function vgHistory(input){const id=input.closest('.expr')?.dataset.id||input; if(!vgEditorHistory.has(id))vgEditorHistory.set(id,{undo:[],redo:[]});return vgEditorHistory.get(id)}
 function vgEditTransaction(input,fn){if(input._vgTransaction)return fn();const before=vgEditState(input);input._vgTransaction=true;try{return fn()}finally{input._vgTransaction=false;const after=vgEditState(input);if(before.value!==after.value||JSON.stringify(before.ghost)!==JSON.stringify(after.ghost)){const h=vgHistory(input);h.undo.push(before);if(h.undo.length>300)h.undo.shift();h.redo.length=0}}}
-function vgUndo(input,redo){const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
+function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
- input._easyAuto=null;input._easyAccent=null;
+ input._easyAuto=null;input._easyAccent=null;input._vgGrouping=null;
  const head=input.value.slice(0,start),tail=input.value.slice(end);
  input.value=head+latex+tail;
  input.setSelectionRange(start+cursorOffset,start+cursorOffset);
@@ -2535,8 +2536,18 @@ function easyLeftTerm(source,cursor){
  return {start,end:cursor,text:source.slice(start,cursor)};
 }
 function easyMathStructuralKey(input,key){
+ if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
+ if(key==='Tab'){
+  const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
+  const closer=(text[at]===')'||text[at]===']')&&easyMathPairs(text).has(at);
+  if(sized||closer){
+   const end=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   input._easyAuto=null;input._easyAccent=null;input._vgGhost=null;
+   input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
+  }
+ }
  // Trig powers and logarithm bases have separate script and argument slots.
  // Vertical navigation follows the displayed geometry: Down exits a
  // superscript, Up exits a subscript. Tab/Right also enter the argument.
@@ -2669,9 +2680,49 @@ function vgOperatorExitPosition(text,at){
  }
  return pos;
 }
+const vgGroupingPairs={
+ '(':['(',')'],')':['(',')'],'[':['[',']'],']':['[',']'],
+ '{':['\\{','\\}'],'}':['\\{','\\}'],
+ '|':['\\left|','\\right|'],'⟨':['\\left\\langle ','\\right\\rangle'],
+ '⟩':['\\left\\langle ','\\right\\rangle'],'>':['\\left\\langle ','\\right\\rangle']
+};
+// A bare closer groups the additive expression to its left, stopping
+// at the containing slot, equation sign, relation, or argument separator.
+function vgBackwardGrouping(text,end,key){
+ const pairs=easyMathPairs(text),sized=easyMathSizedPairs(text);
+ let start=end;
+ while(start>0){
+  const sizedEnd=sized.find(group=>group.end===start);
+  if(sizedEnd){start=sizedEnd.start;continue;}
+  if(sized.some(group=>group.openEnd===start))break;
+  const i=start-1,ch=text[i];
+  if(')]}'.includes(ch)&&pairs.has(i)){start=pairs.get(i);continue;}
+  if('([{'.includes(ch)){if(!pairs.has(i))return null;break;}
+  if('=,;<>≤≥'.includes(ch)||/\\(?:leq?|geq?|neq?|forall|in)\s*$/.test(text.slice(0,start)))break;
+  start--;
+ }
+ while(start<end&&/\s/.test(text[start]))start++;
+ const body=text.slice(start,end).trim();
+ if(!body||/[+\-*/^=,]$/.test(body))return null;
+ const [open,close]=vgGroupingPairs[key];
+ return {start,end,open,close};
+}
+function vgAcceptGrouping(input,key){
+ const g=input._vgGrouping;
+ if(!g)return false;
+ input._vgGrouping=null;
+ if(key!=='Tab'||input.selectionStart!==g.end||input.selectionEnd!==g.end)return false;
+ const latex=g.open+input.value.slice(g.start,g.end)+g.close;
+ mathEditorReplace(input,g.start,g.end,latex,latex.length);return true;
+}
 function mathEditorShortcut(input,event){
  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return false;
  const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
+ const group=Object.hasOwn(vgGroupingPairs,event.key)?vgGroupingPairs[event.key]:null;
+ if(a!==b&&group){
+  const [lo,hi]=easySelectionRange(input.value,a,b),latex=group[0]+input.value.slice(lo,hi)+group[1];
+  event.preventDefault();mathEditorReplace(input,lo,hi,latex,latex.length);return true;
+ }
  if(a===b&&event.key==='_'){
   const auto=input._easyAuto;
   if(auto?.vectorOperator&&a===auto.cursor&&input.value.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
@@ -2733,11 +2784,15 @@ function mathEditorShortcut(input,event){
  if(event.key==='{'){event.preventDefault();const tex='\\{'+input.value.slice(a,b)+'\\}';mathEditorReplace(input,a,b,tex,a===b?2:tex.length);return true;}
  if(event.key==='}'&&a===b&&input.value.slice(a).startsWith('\\}')){event.preventDefault();input.setSelectionRange(a+2,a+2);input.dispatchEvent(new Event('mathcursor'));return true;}
  if(event.key==='('||event.key==='['){
-  event.preventDefault();const close=event.key==='('?')':']';mathEditorReplace(input,a,b,event.key+input.value.slice(a,b)+close,1);return true;
+  event.preventDefault();const close=event.key==='('?')':']';mathEditorReplace(input,a,b,event.key+close,1);return true;
  }
  if((event.key===')'||event.key===']')&&a===b&&[')',']'].includes(input.value[a])&&input.value[a]!==event.key&&/\\forall|\\in\b|∀|∈/.test(input.value.slice(0,a))){event.preventDefault();mathEditorReplace(input,a,a+1,event.key,1);return true;}
  if((event.key===')'||event.key===']'||event.key==='}')&&a===b&&input.value[a]===event.key){
   event.preventDefault();const end=event.key===')'?vgUnaryClosePosition(input.value,a):a+1;input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
+ }
+ if(a===b&&[')',']','}','⟩'].includes(event.key)){
+  const suggestion=vgBackwardGrouping(input.value,a,event.key);
+  if(suggestion){event.preventDefault();input._easyAuto=null;input._vgGrouping=suggestion;input.dispatchEvent(new Event('mathcursor'));return true;}
  }
  if(event.key==='/'){
   event.preventDefault();
@@ -3060,7 +3115,7 @@ function renderRows(focusId=null,constantMode=false){
    easyTab.disabled=!!entry.rawSyntaxError;
    rawError.hidden=!entry.rawSyntaxError;
    rawError.textContent=entry.rawSyntaxError?'Raw LaTeX cannot be read by the easy editor: '+entry.rawSyntaxError:'';
-   editorStatus.textContent=raw?'':entry.rawSyntaxError?'Correct LaTeX to return to Auto':'\\ command';
+   editorStatus.textContent=raw?'':input._vgGrouping?'Tab to group':entry.rawSyntaxError?'Correct LaTeX to return to Auto':'\\ command';
   }
   function setEditorMode(mode){
    if(mode==='easy'&&entry.rawSyntaxError)return;
@@ -3194,7 +3249,11 @@ function renderRows(focusId=null,constantMode=false){
     const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
     if(a!==b){typeset(live,preview);paintSelection();}
     else{const safe=easyCursorSnap(input.value,a);if(safe!==a)input.setSelectionRange(safe,safe);
-     const current=mathCursorMarkup(input.value,safe);typeset(live,current);
+     const g=input._vgGrouping;
+     const current=g&&g.end===safe
+      ? input.value.slice(0,g.start)+'\\textcolor{#a855f7}{'+g.open+input.value.slice(g.start,g.end)+g.close+'}'+mathCursorMarkup(input.value.slice(g.end),0,false)
+      : mathCursorMarkup(input.value,safe);
+     typeset(live,current);
      if(live.classList.contains('math-error'))typeset(live,preview);else animateEasyCaret(live);}
    }else typeset(live,preview);
    if(input._vgGhost&&document.activeElement===live){const g=input._vgGhost,marker=live.querySelector('.math-easy-caret');if(marker){const r=marker.getBoundingClientRect(),math=live.querySelector('.katex')?.getBoundingClientRect();const gpos=input.selectionStart===g.start?null:geometry().find(q=>q.pos===g.start);const target=gpos&&math?{left:math.left+gpos.x,top:math.top+gpos.y,bottom:math.top+gpos.y+gpos.h}:r;let best=null,dist=Infinity;for(const el of live.querySelectorAll('.katex-html .mclose')){const q=el.getBoundingClientRect(),d=Math.abs(q.left-target.left)+Math.abs((q.top+q.bottom-target.top-target.bottom)/2);if(d<dist){dist=d;best=el}}if(best&&dist<40)best.style.opacity='.33';}}
@@ -3232,7 +3291,7 @@ function renderRows(focusId=null,constantMode=false){
    const points=geometry().filter(q=>q.pos>=lo&&q.pos<=hi);
    for(let i=0;i<points.length-1;i++){const p=points[i],q=points[i+1];if(Math.abs(p.y-q.y)<Math.max(p.h,q.h)*.65&&Math.abs(q.x-p.x)>1)add(r.left-base.left+Math.min(p.x,q.x),r.top-base.top+Math.min(p.y,q.y),Math.abs(q.x-p.x),Math.max(p.h,q.h));else add(r.left-base.left+p.x,r.top-base.top+p.y,4,p.h)}
   }
-  function selectTo(a,b){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(Math.min(a,b),Math.max(a,b),a>b?'backward':'forward');refresh()}
+  function selectTo(a,b){input._vgGrouping=null;input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(Math.min(a,b),Math.max(a,b),a>b?'backward':'forward');refresh()}
   view.onclick=event=>{const oldMath=view.querySelector('.katex'),old=oldMath?.getBoundingClientRect(),oldSize=oldMath?parseFloat(getComputedStyle(oldMath).fontSize):18;const hit=old?{mathX:(event.clientX-old.left)*parseFloat(getComputedStyle(live).fontSize)/oldSize,mathY:(event.clientY-old.top)*parseFloat(getComputedStyle(live).fontSize)/oldSize}:event;if(constantMode||!entry.rawSyntaxError)box.dataset.editorMode='easy';input.setSelectionRange(input.value.length,input.value.length);enterExpressionEdit(box,input);if(constantMode||!entry.rawSyntaxError){const pos=positionAt(hit);selectTo(pos,pos)}};
   live.onpointerdown=event=>{if(event.button!==0)return;event.preventDefault();live.focus();const pos=positionAt(event);dragAnchor=event.shiftKey?(input.selectionDirection==='backward'?input.selectionEnd:input.selectionStart):pos;selectTo(dragAnchor,pos);live.setPointerCapture(event.pointerId)};
   live.onpointermove=event=>{if(dragAnchor!==null&&live.hasPointerCapture(event.pointerId)){event.preventDefault();selectTo(dragAnchor,positionAt(event))}};
@@ -3242,12 +3301,13 @@ function renderRows(focusId=null,constantMode=false){
   live.addEventListener('cut',event=>{const a=input.selectionStart,b=input.selectionEnd;if(a===b)return;event.preventDefault();const [lo,hi]=easySelectionRange(input.value,a,b);event.clipboardData.setData('text/plain',input.value.slice(lo,hi));mathEditorReplace(input,lo,hi,'',0)});
   live.addEventListener('paste',event=>{const text=event.clipboardData?.getData('text/plain');if(!text)return;event.preventDefault();const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);const latex=text.replace(/\r?\n/g,' ');input._easyPaste=true;try{mathEditorReplace(input,a,b,latex,latex.length)}finally{input._easyPaste=false}});
   live.onfocus=()=>{live.classList.add('math-direct-active');refresh()};
-  live.onblur=()=>{input._vgGhost=null;live.classList.remove('math-direct-active');setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null;easyCommandOpen=false;commandMenu.hidden=true;refresh()}},110)};
+  live.onblur=()=>{input._vgGrouping=null;input._vgGhost=null;live.classList.remove('math-direct-active');setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null;easyCommandOpen=false;commandMenu.hidden=true;refresh()}},110)};
   input.addEventListener('mathcursor',()=>refresh());
   live.onkeydown=ev=>{
    if((ev.ctrlKey||ev.metaKey)&&['z','y'].includes(ev.key.toLowerCase())){ev.preventDefault();easyCommandOpen=false;updateCommandMenu();vgUndo(input,ev.key.toLowerCase()==='y'||ev.shiftKey);refresh();return;}
    return vgEditTransaction(input,()=>{
    if(ev.isComposing)return;
+   if(input._vgGrouping&&ev.key!=='Tab'&&ev.key!=='Escape')input._vgGrouping=null;
    if(input._vgGhost){const g=input._vgGhost,a=input.selectionStart;if(a===g.start&&[')',']','}','>','|','ArrowRight','Tab'].includes(ev.key)){const close=input.value.slice(g.start,g.end).trim();if(ev.key==='ArrowRight'||ev.key==='Tab'||close===ev.key||ev.key==='>'&&close==='\\right\\rangle'||ev.key==='|'&&close==='\\right|'||ev.key==='}'&&(close==='\\}'||close==='\\right\\}')){ev.preventDefault();input._vgGhost=null;const end=ev.key===')'&&close===')'?vgUnaryClosePosition(input.value,g.start):g.end;input.setSelectionRange(end,end);refresh();return;}}if(a>g.end)input._vgGhost=null;}
 
    if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectTo(0,input.value.length);return;}
@@ -3275,6 +3335,7 @@ function renderRows(focusId=null,constantMode=false){
     ev.preventDefault();if(constantMode){live.blur();box.classList.remove('editing');return;}addExpr('',undefined,true);const last=expressions.at(-1),newBox=host.querySelector('[data-id="'+last.id+'"]');
     if(newBox)enterExpressionEdit(newBox,newBox.querySelector('.latex-input'));return;
    }
+   if(ev.key==='Escape'&&input._vgGrouping){ev.preventDefault();input._vgGrouping=null;refresh();return;}
    if(ev.key==='Escape'){ev.preventDefault();live.blur();box.classList.remove('editing');return;}
    if((ev.key.length===1)||['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab'].includes(ev.key)){
     ev.preventDefault();const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;

@@ -107,6 +107,22 @@ expressions=[{id:1,text:'ti=7'}];rebuildDefinitions();
 check('declared multi-letter identifier gets no hint',easyHatSuggestion('ti',2)===null);
 expressions=[];rebuildDefinitions();
 `;
+const groupingChecks=String.raw`
+check('Tab advances past auto parenthesis',type([... '(x+2','Tab',...'3'])==='(x+2)3');
+check('Tab closes the function group as well',type([... 'sin(x','Tab',...' +2'])==='\\sin{(x)} +2');
+check('nested auto closers accept Tab one at a time',type([... '([x','Tab','Tab','+','1'])==='([x])+1');
+check('unmatched closer only previews grouping',type('f(x)=x+2)')==='f(x)=x+2');
+check('Tab accepts RHS sum as a group',type([... 'f(x)=x+2)','Tab'])==='f(x)=(x+2)');
+check('another character dismisses pending grouping',type('f(x)=x+2)+3')==='f(x)=x+2+3');
+check('square closer groups subtraction too',type([... 'y=x-2]','Tab'])==='y=[x-2]');
+check('plain brackets evaluate as scalar grouping',evaluate(compiled('[2+3]*2'),{})===10);
+check('visible braces evaluate as scalar grouping',evaluate(compiled('\\{2+3\\}*2'),{})===10);
+check('curly domain restriction preserved',vgSplitDomain('y=x\\{x\\leq 1\\}').domain==='x\\leq 1');
+for(const [key,expected] of [[')','(x+2)'],[']','[x+2]'],['}','\\{x+2\\}'],['>','\\left\\langle x+2\\right\\rangle']]){
+ const input={value:'f(x)=x+2',selectionStart:5,selectionEnd:8,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){},closest(){return null}};
+ check('closing selection '+key,mathEditorShortcut(input,{key,preventDefault(){}})&&input.value==='f(x)='+expected);
+}
+`;
 const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
 const rowNavigationChecks=String.raw`
 const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
@@ -121,5 +137,5 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
