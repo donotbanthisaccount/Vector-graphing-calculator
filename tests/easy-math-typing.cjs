@@ -46,5 +46,19 @@ for(const key of ['Tab','ArrowDown']){
 check('Down in ordinary integral upper bound still reaches lower bound',
  type(['ArrowDown','2'],'\\int_{0}^{1}',11)==='\\int_{02}^{1}');
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+const rowNavigation=core.slice(core.indexOf('function vgCanStepExpression('),core.indexOf('function vgStepExpression('));
+const rowNavigationChecks=String.raw`
+const rowStep=(value,start,end=start)=>vgCanStepExpression({value,selectionStart:start,selectionEnd:end});
+for(const text of ['f(x,y,z)=sin(x)cos(y)exp(-z^2/9)','f(x,y,z)=\\sin{x}\\cos{y}\\exp{(-z^{2}/9)}',
+ 'f(x,y,z)=\\exp\\left(-z^{2}/9\\right)']){
+ check('caret before -z stays on the row '+text,!rowStep(text,text.indexOf('-z')));
+ check('caret after grouped expression can move rows '+text,rowStep(text,text.length));
+}
+const numerator='\\frac{1+x}{2}';
+check('inside numerator stays on row when no upward move exists',!rowStep(numerator,numerator.indexOf('+')));
+check('inside an exponent stays on row when no upward move exists',!rowStep('x^{2}',3));
+check('active selection stays on row',!rowStep('y=x',0,3));
+check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
+`;
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
