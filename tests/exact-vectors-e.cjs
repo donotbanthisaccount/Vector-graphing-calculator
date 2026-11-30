@@ -32,7 +32,7 @@ vector('<1/3,sqrt(2),e>',['\\frac{1}{3}','\\sqrt{2}','e']);
 vector('<1/2,2/3>',['\\frac{1}{2}','\\frac{2}{3}','0']);
 vector('A+B',['1','0','3e']);
 vector('2*A',['\\frac{2}{3}','2\\sqrt{2}','2e']);
-vector('e*i+2e*j',['e','2e','0']);
+vector('e*\\hat{i}+2e*\\hat{j}',['e','2e','0']);
 vector('cross(C,D)',['0','0','1']);
 vector('C CROSS D',['0','0','1']);
 vector('\\hat{C}',['\\frac{\\sqrt{2}}{2}','\\frac{\\sqrt{2}}{2}','0']);
