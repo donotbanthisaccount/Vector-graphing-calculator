@@ -1590,8 +1590,10 @@ function looksVector(text){
  const crossed=topVectorOperator(s,'cross');if((crossed&&crossed.every(vectorOperand))||/^cross\s*\(/.test(s))return true;
  if(/^([A-Za-z][A-Za-z0-9_]*)\s*\(/.test(s)&&vectorDefs.has(s.match(/^([A-Za-z][A-Za-z0-9_]*)/)[1]))return true;
  if(s.includes('⟨')||s.includes('⟩')||/\b(?:UNIT|VGDERIV|FRAMET|FRAMEN|FRAMEB)\(/.test(s))return true;
- if(/(?:^|[+\-])\s*(?:[0-9.]+|[a-zA-Z]|\([^)]*\))?\s*\*?\s*[ijk](?![a-zA-Z_])/.test(s))return true;
- if(/(?:^|[^a-zA-Z0-9_])(?:[+-]?\s*(?:(?:\d+(?:\.\d*)?)|\([^)]+\)|[a-z])\s*\*?\s*)?\b[ijk]\b/.test(s))return true;
+ // pi is a reserved scalar token, not the implied product p*i.
+  const basisText=s.replace(/\bpi\b/g,'0');
+  if(/(?:^|[+\-])\s*(?:[0-9.]+|[a-zA-Z]|\([^)]*\))?\s*\*?\s*[ijk](?![a-zA-Z_])/.test(basisText))return true;
+ if(/(?:^|[^a-zA-Z0-9_])(?:[+-]?\s*(?:(?:\d+(?:\.\d*)?)|\([^)]+\)|[a-z])\s*\*?\s*)?\b[ijk]\b/.test(basisText))return true;
  if(/^\s*[ijkv]\s*$/.test(s))return true;
  if(/^\s*[-+]?\s*[a-zA-Z][a-zA-Z0-9_]*\s*$/.test(s)&&vectorDefs.has(s.replace(/^\s*[-+]?\s*/,'')))return true;
  const clean=s.replace(/^\s*[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?\s*=/,'').trim();
@@ -2911,7 +2913,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // Canonical terms = rational coefficient * product of prime radicals * pi^n * e^h.
  // Never recover a fraction by guessing from a floating-point result.
  const vgExactUnsupported=Symbol('unsupported exact expression'),vgExactUndefined=Symbol('undefined exact expression');
- function vgExactCanonical(ast){
+ function vgExactCanonical(ast,angleRatio=false){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
   const tick=()=>{if(--budget<0)fail()};
@@ -3186,6 +3188,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     return {latex:'\\left\\langle '+v.map(latex).join(',\\;')+'\\right\\rangle',approx,undefined:false};
    }
    const a=evaluateExact(ast);
+   if(angleRatio)return piMultiple(a);
    return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
@@ -3214,6 +3217,67 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const wrap=(a,p)=>a.prec<p?'\\left('+a.latex+'\\right)':a.latex;
   const exactFmt=r=>format(r.latex,r.approx,/[+\-]/.test(r.latex.replace(/\{[^{}]*\}/g,''))?1:4);
   const defining=new Set();
+  // Exact angle recognition, integer quadrant reduction and bounded
+  // half-angle recursion; never infer an angle from a decimal approximation.
+  const trigMemo=new Map();
+  function exactTrig(fn,arg){
+   const ratio=vgExactCanonical(arg,true);if(!Array.isArray(ratio))return null;
+   const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b)[a,b]=[b,a%b];return a||1n;};
+   const reduce=(n,d)=>{const g=gcd(n,d);return [n/g,d/g];};
+   const angle=(n,d)=>div(mul(N(Number(n)),v('pi')),N(Number(d)));
+   const [numerator,denominator]=reduce(...ratio);if(denominator>3840n)return null;
+   let odd=denominator;while(odd%2n===0n)odd/=2n;if(15n%odd!==0n)return null;
+   function topSum(text){
+    let depth=0;for(let i=0;i<text.length;i++){
+     const ch=text[i];if(ch==='{'||ch==='(')depth++;else if(ch==='}'||ch===')')depth--;
+     else if(!depth&&i>0&&(ch==='+'||ch==='-'))return true;
+    }return false;
+   }
+   const clean=r=>format(r.latex,r.approx,topSum(r.latex)?1:r.latex.startsWith('-')?2:4);
+   const signed=(r,sign)=>sign===1||r.latex==='0'?r:format('-'+wrap(r,2),-r.approx,2);
+   function wholeFraction(text){
+    const negative=text.startsWith('-'),start=negative?1:0;if(!text.startsWith('\\frac{',start))return null;
+    function group(i){if(text[i]!=='{')return null;let depth=1,j=i+1;for(;j<text.length&&depth;j++){if(text[j]==='{')depth++;else if(text[j]==='}')depth--;}return depth?null:{body:text.slice(i+1,j-1),end:j};}
+    const a=group(start+5),b=a&&group(a.end);
+    if(!b||b.end!==text.length||!/^\d+$/.test(b.body))return null;
+    const d=BigInt(b.body);if(d>1000000n)return null;return {negative,num:a.body,den:Number(d)};
+   }
+   function half(cosine){
+    const f=wholeFraction(cosine.latex);let body;
+    if(f){const group=topSum(f.num)||f.num.startsWith('-')?'\\left('+f.num+'\\right)':f.num;
+     body='\\frac{'+f.den+(f.negative?'+':'-')+group+'}{'+2*f.den+'}';
+    }else if(cosine.latex.startsWith('-')&&!topSum(cosine.latex))body='\\frac{1+'+cosine.latex.slice(1)+'}{2}';
+    else body='\\frac{1-'+wrap(cosine,2)+'}{2}';
+    return '\\sqrt{'+body+'}';
+   }
+   function sine(n,d,depth=0){
+    tick();if(depth>9)fail();[n,d]=reduce(n,d);n=((n%(2n*d))+2n*d)%(2n*d);
+    const sign=n>d?-1:1;if(n>d)n-=d;if(2n*n>d)n=d-n;[n,d]=reduce(n,d);
+    if(n===0n)return format('0',0);if(2n*n===d)return signed(format('1',1),sign);
+    const key=n+'/'+d;if(trigMemo.has(key))return signed(trigMemo.get(key),sign);
+    let r;const base=canon(call('sin',angle(n,d)));
+    if(base)r=clean(base);
+    else if(d%4n===0n){
+     // The denominator strictly decreases, so complementary angles cannot cycle.
+     const C=sine(d-4n*n,2n*d,depth+1);r=format(half(C),Math.sin(Math.PI*Number(n)/Number(d)));
+    }else if(60n%d===0n){
+     // a*pi/12+b*pi/10=n*pi/d, using the existing canonical tables.
+     let best=null;const target=Number(60n*n/d);
+     for(let a=-12;a<=12;a++)for(let b=-10;b<=10;b++)if(5*a+6*b===target){
+      const cost=Math.abs(a)+Math.abs(b);if(!best||cost<best.cost)best={a,b,cost};
+     }
+     if(!best)fail();const A=angle(BigInt(best.a),12n),B=angle(BigInt(best.b),10n);
+     const result=canon(add(mul(call('sin',A),call('cos',B)),mul(call('cos',A),call('sin',B))));
+     if(!result)fail();r=clean(result);
+    }else fail();
+    trigMemo.set(key,r);return signed(r,sign);
+   }
+   const S=()=>sine(numerator,denominator),C=()=>sine(denominator-2n*numerator,2n*denominator);
+   if(fn==='sin')return S();if(fn==='cos')return C();
+   const A=fn==='sec'||fn==='csc'?format('1',1):fn==='tan'?S():C(),B=fn==='tan'||fn==='sec'?C():S();
+   if(B.latex==='0')bad();if(A.latex==='0')return format('0',0);if(B.latex==='1')return A;if(B.latex==='-1')return signed(A,-1);
+   return format('\\frac{'+A.latex+'}{'+B.latex+'}',A.approx/B.approx);
+  }
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
@@ -3254,6 +3318,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(a.k==='f'){
     const name=a.s;if(!['sin','cos','tan','sec','csc','cot','asin','acos','atan','sinh','cosh','tanh','asinh','acosh','atanh','sqrt','root','exp','ln','log','log10','abs'].includes(name))fail();
     if(a.args.length!==(name==='root'?2:1))fail();
+    if(['sin','cos','tan','sec','csc','cot'].includes(name)){const r=exactTrig(name,a.args[0]);if(r)return r;}
     const args=a.args.map(symbolic),x=args[0],n=FUN[name](...args.map(q=>q.approx));
     if(!Number.isFinite(n))fail();
     if(name==='sinh'||name==='cosh'||name==='tanh'){
