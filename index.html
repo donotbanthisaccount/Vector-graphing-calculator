@@ -1180,11 +1180,23 @@ function rebuildDefinitions(){
  }
 }
 
-function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test(input[i])){i++;continue}const frag=input.slice(i);const m=frag.match(/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|([+*\/^(),!-]))/);if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);raw.push(m[1]?{t:'n',v:Number(m[1]),literal:m[1]}:m[2]?{t:'name',v:m[2]}:{t:m[3],v:m[3]});i+=m[0].length}
- // Split adjacent *known* mathematical symbols, not arbitrary identifiers.
- // Examples: ax -> a*x (after defining a), xyz -> x*y*z, xsin(y)->x*sin(y).
- // Preserve user-defined multi-letter names such as alpha and velocity.
+function tokenize(input){
+ // Split adjacent known symbols while preserving declared parameter and function names.
  const knownIdentifiers=new Set(['x','y','z','t','pi','tau','phi','e','infinity',...Object.keys(FUN),...CALC_NAMES,...scalarDefs.keys(),...userFunctions.keys(),...Object.values(greekByGlyph)]);
+ const raw=[];
+ for(let i=0;i<input.length;){
+  if(/\s/.test(input[i])){i++;continue;}
+  const frag=input.slice(i);
+  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|([+*\/^(),!-]))/.exec(frag);
+  if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);
+  // Split numeric shorthand before the identifier lexer consumes the digits.
+  const fn=/^(ln|log|exp)(?=\d|\.\d)/.exec(frag);
+  if(fn&&!knownIdentifiers.has(m[2])){
+   raw.push({t:'name',v:fn[1]});i+=fn[1].length;continue;
+  }
+  raw.push(m[1]?{t:'n',v:Number(m[1]),literal:m[1]}:m[2]?{t:'name',v:m[2]}:{t:m[3],v:m[3]});
+  i+=m[0].length;
+ }
  const splitIdentifier=name=>{
   const key=name;if(knownIdentifiers.has(key))return [name];
   const symbols=[...knownIdentifiers].sort((a,b)=>b.length-a.length);
@@ -1206,19 +1218,20 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
   }
   return splitIdentifier(token.v).map(ch=>({t:'name',v:ch}));
  });
- // Bare trig shorthand binds to one known scalar atom, so sinxcosx is a
- // product, not sin*x*cos*x. Explicit parentheses retain their own meaning.
+ // Bare scalar function shorthand binds to a single atom unless it has
+ // an explicit group or uses the existing trigonometric angle notation.
  const bareTrig=new Set(['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh']);
  const scalarAtom=q=>q&&(q.t==='n'||q.t==='name'&&knownIdentifiers.has(q.v)&&!FUN[q.v]&&!CALC_NAMES.has(q.v)&&!userFunctions.has(q.v));
  const groupEnd=(tokens,start)=>{let depth=0;for(let k=start;k<tokens.length;k++){if(tokens[k].t==='(')depth++;else if(tokens[k].t===')'&&!--depth)return k;}return -1;};
  const wrap=tokens=>[{t:'('},...tokens,{t:')'}];
- function expandTrig(tokens){
+ const bareUnary=new Set([...bareTrig,'ln','log','exp']);
+ function expandBareFunctions(tokens){
   const result=[];
   for(let j=0;j<tokens.length;j++){
    const token=tokens[j],arg=tokens[j+1];
-   if(token.t==='name'&&bareTrig.has(token.v)){
+   if(token.t==='name'&&bareUnary.has(token.v)){
     // A superscript on the function name raises its result to a power.
-    if(arg?.t==='^'){
+    if(bareTrig.has(token.v)&&arg?.t==='^'){
      let k=j+2,start=k;
      if(tokens[k]?.t==='('){const end=groupEnd(tokens,k);if(end<0)throw Error('Unclosed trigonometric exponent');k=end+1;}
      else {if(tokens[k]?.t==='-')k++;if(!scalarAtom(tokens[k]))throw Error('Enter a trigonometric exponent');k++;}
@@ -1227,12 +1240,12 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
      else if(scalarAtom(tokens[k]))a=[tokens[k++]];
      else throw Error('Enter an argument after the trigonometric power');
      if(!a.length)throw Error('Enter a trigonometric argument');
-     result.push(...wrap([token,...wrap(expandTrig(a)),{t:'^'},...wrap(expandTrig(power))]));j=k-1;continue;
+     result.push(...wrap([token,...wrap(expandBareFunctions(a)),{t:'^'},...wrap(expandBareFunctions(power))]));j=k-1;continue;
     }
     if(scalarAtom(arg)){
      let k=j+1;
-     if(tokens[k].t==='n'&&tokens[k+1]?.t==='name'&&['pi','tau'].includes(tokens[k+1].v))k++;
-     if(tokens[k].t==='name'&&['pi','tau'].includes(tokens[k].v)){
+     if(bareTrig.has(token.v)&&tokens[k].t==='n'&&tokens[k+1]?.t==='name'&&['pi','tau'].includes(tokens[k+1].v))k++;
+     if(bareTrig.has(token.v)&&tokens[k].t==='name'&&['pi','tau'].includes(tokens[k].v)){
       if(tokens[k+1]?.t==='/'&&scalarAtom(tokens[k+2]))k+=2;
       result.push(token,...wrap(tokens.slice(j+1,k+1)));j=k;continue;
      }
@@ -1243,7 +1256,7 @@ function tokenize(input){const raw=[];let i=0;while(i<input.length){if(/\s/.test
   }
   return result;
  }
- const expanded=expandTrig(symbols);
+ const expanded=expandBareFunctions(symbols);
  const out=[];for(let j=0;j<expanded.length;j++){let a=expanded[j-1],b=expanded[j];let left=a&&(a.t==='n'||a.t==='name'||a.t===')');let right=b.t==='n'||b.t==='name'||b.t==='(';let isFunction=a&&a.t==='name'&&b.t==='('&&(FUN[a.v]||CALC_NAMES.has(a.v)||userFunctions.has(a.v)||a.v.startsWith('__prime_'));if(left&&right&&!isFunction)out.push({t:'*'});out.push(b)}out.push({t:'end'});return out}
 function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, take=a=>{if(peek()!==a)throw Error('Expected '+a+', got '+peek());return t[i.n++]};function primary(){if(peek()==='n'){const token=take('n');return {...c(token.v),literal:token.literal};}if(peek()==='name'){const name=take('name').v;if(peek()==='('&&(FUN[name]||CALC_NAMES.has(name)||userFunctions.has(name)||name.startsWith('__prime_'))){take('(');const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){take(',');args.push(expr())}}take(')');
  if(name.startsWith('__prime_'))return expandDerivativeFunction(name.slice('__prime_'.length),args);
@@ -2479,7 +2492,7 @@ function easyMathStructuralKey(input,key){
 function vgUnaryGroupAtClose(text,close){
  if(text[close]!=='}')return null;
  const pairs=easyMathPairs(text),open=pairs.get(close);
- if(open===undefined||!(vgTrigArgumentBefore(text,open,pairs)||/\\(?:ln|log|exp|abs|sinc)\s*$/.test(text.slice(0,open))))return null;
+ if(open===undefined||!(vgLinearUnaryArgumentBefore(text,open,pairs)||/\\(?:abs|sinc)\s*$/.test(text.slice(0,open))))return null;
  if(!text.slice(open+1,close).trim())return null;
  return {open,close,pairs};
 }
@@ -2489,8 +2502,8 @@ function vgTrigCommandBefore(text,at){
 function vgFunctionScriptBefore(text,at,script){
  return script==='^'?vgTrigCommandBefore(text,at):script==='_'&&/\\log\s*$/.test(text.slice(0,at));
 }
-function vgTrigArgumentBefore(text,open,pairs){
- if(vgTrigCommandBefore(text,open)||/\\log\s*$/.test(text.slice(0,open)))return true;
+function vgLinearUnaryArgumentBefore(text,open,pairs){
+ if(vgTrigCommandBefore(text,open)||/\\(?:ln|log|exp)\s*$/.test(text.slice(0,open)))return true;
  const scriptOpen=pairs.get(open-1);
  return text[open-1]==='}'&&scriptOpen!==undefined&&vgFunctionScriptBefore(text,scriptOpen-1,text[scriptOpen-1]);
 }
@@ -2514,7 +2527,7 @@ function vgUnaryClosePosition(text,at){
  return paren!==undefined&&text.slice(group.open+1,paren).trim()===''?group.close+1:at+1;
 }
 // For linear typing, a binary operator at the end of an unparenthesized
-// trig argument or ordinary exponent belongs to the surrounding expression.
+// unary function argument or ordinary exponent belongs to the surrounding expression.
 // Radicals, fractions, subscripts and calculus bounds remain structural slots.
 function vgOperatorExitPosition(text,at){
  const pairs=easyMathPairs(text);
@@ -2523,9 +2536,9 @@ function vgOperatorExitPosition(text,at){
   const open=pairs.get(pos);
   if(open===undefined)break;
   const before=text.slice(0,open);
-  const trig=vgTrigArgumentBefore(text,open,pairs);
+  const unary=vgLinearUnaryArgumentBefore(text,open,pairs);
   const power=before.endsWith('^');
-  if(!trig&&!power)break;
+  if(!unary&&!power)break;
   if(power){
    // Trig powers have their own explicit navigation, including binary operators.
    if(vgTrigCommandBefore(text,open-1))break;
@@ -2674,10 +2687,10 @@ function easyFillAccent(input,key){
  mathEditorReplace(input,accent.start,accent.start+snippet.length,content,content.length);
  return true;
 }
-// Detect a freshly typed adjacent trig function at the end of a completed
+// Detect a freshly typed adjacent unary function at the end of a completed
 // argument (or exponent). Move the invisible closing braces before the new
 // function rather than putting that function inside the previous argument.
-function vgAdjacentTrigExit(source,at,cursor){
+function vgAdjacentUnaryExit(source,at,cursor){
  if(source[cursor]!=='}')return at;
  const without=source.slice(0,at)+source.slice(cursor);
  const end=vgOperatorExitPosition(without,at);
@@ -2762,8 +2775,8 @@ function mathEditorAutocommands(input){
  for(const name of Object.keys(easyFunctionWords).sort((a,b)=>b.length-a.length)){
   if(!left.endsWith(name))continue;
   const at=cursor-name.length,templ=easyFunctionTemplate(name);
-  const trig=/^(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh|arcsin|arccos|arctan|arcsinh|arccosh|arctanh|log)$/.test(name);
-  const end=trig?vgAdjacentTrigExit(input.value,at,cursor):at;
+  const unary=/^(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh|arcsin|arccos|arctan|arcsinh|arccosh|arctanh|ln|log|exp)$/.test(name);
+  const end=unary?vgAdjacentUnaryExit(input.value,at,cursor):at;
   if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))||implicitScalarPrefix(at,name)){
    const closers=input.value.slice(cursor,cursor+end-at);
    mathEditorReplace(input,at,cursor+end-at,closers+templ.latex,closers.length+templ.offset);
@@ -3960,7 +3973,7 @@ function save(){
 function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
- cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.min(900,Math.max(250,Number(s.sidebarWidth)||410));sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3);numberSettings.exact=s.numberSettings.exact!==false;numberSettings.decimal=s.numberSettings.decimal!==false}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
+ cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.min(900,Math.max(250,Number(s.sidebarWidth)||410));sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
  fieldLengthMode=['actual','relative','constant'].includes(s.fieldLengthMode)?s.fieldLengthMode:'actual';
  fieldGridMode=['box','world'].includes(s.fieldGridMode)?s.fieldGridMode:'box';
  fieldDensity=fieldEntryDensity({fieldDensity:s.fieldDensity});for(const e of expressions)if(e.fieldDensity==null)e.fieldDensity=fieldDensity;delete settingBindings.fieldDensity;delete settingBindings.heatOpacity;
@@ -4033,7 +4046,7 @@ const pixelPerUnit2D=()=>Math.min(CW,CH)*scale/(2*span);
 const screenX=()=>pixelPerUnit2D()*axisZoom.x;
 const screenY=()=>pixelPerUnit2D()*axisZoom.y;
 const clampInt=(x,lo,hi,otherwise)=>Number.isFinite(+x)?Math.max(lo,Math.min(hi,Math.round(+x))):otherwise;
-const numberSettings={decimals:4,scientific:3,exact:true,decimal:true};
+const numberSettings={decimals:4,scientific:3,exact:false,decimal:true};
 function formatNumber(input){
  const n=Number(input);if(!Number.isFinite(n))return String(input);
  if(!n)return '0';

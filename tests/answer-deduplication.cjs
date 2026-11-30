@@ -14,6 +14,9 @@ const both={exact:true,decimal:true},E={exact:true,decimal:false},D={exact:false
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const scalar=(raw,mode)=>{const a=compiled(raw);return vgScalarResultLines(a,evaluate(a,{}),mode);};
 const vector=(raw,mode)=>vgVectorResultLines(raw,evalVector(raw,{x:0,y:0,z:0,t:0}),mode);
+check('default answer options are Decimal only',eq(vgRowAnswerSettings({}),D));
+check('default scalar output is decimal',eq(scalar('ln2+ln3',vgRowAnswerSettings({})),[{text:'≈ 1.7918'}]));
+check('per-row answer choices override defaults',eq(vgRowAnswerSettings({exactAnswer:true,decimalAnswer:false}),E));
 const angle=parts=>'=\\left\\langle '+parts.join(',\\;')+'\\right\\rangle';
 for(const [raw,want] of [['1','1'],['0','0'],['-3','-3'],['1/3+2/3','1'],['sin(pi/2)','1'],['sin(3)^2+cos(3)^2','1'],['ln(e)','1'],['sqrt(9)','3']]){
  check(raw+' both one exact line',eq(scalar(raw,both),[{latex:'='+want}]));
