@@ -2394,6 +2394,18 @@ function easyMathStructuralKey(input,key){
 
  const move=p=>{input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(p,p);input.dispatchEvent(new Event('mathcursor'));return true};
  if(key==='ArrowUp'||key==='ArrowDown'||key==='Tab'){
+  if(key!=='ArrowUp'){
+   const power=[...text.matchAll(/\^\s*\{/g)].findLast(m=>{
+    const open=m.index+m[0].length-1,close=pairs.get(open);
+    return open<at&&at<=close&&!vgTrigCommandBefore(text,m.index)&&!limits.some(f=>f.H===close);
+   });
+   if(power){
+    const open=power.index+power[0].length-1;
+    const innerFraction=fractions.some(f=>f.start>open&&f.start<at&&at<f.end);
+    const innerLimit=limits.some(f=>f.start>open&&f.start<at&&at<f.end);
+    if(!innerFraction&&!innerLimit)return move(pairs.get(open)+1);
+   }
+  }
   for(const f of limits){if(f.H!==undefined){if((key==='ArrowUp'||key==='Tab')&&at>=f.lo&&at<=f.L)return move(f.hi+Math.min(at-f.lo,f.H-f.hi));if(key==='ArrowDown'&&at>=f.hi&&at<=f.H)return move(f.lo+Math.min(at-f.hi,f.L-f.lo));if(key==='Tab'&&at>=f.hi&&at<=f.H)return move(f.end)}else if(key==='Tab'&&at>=f.lo&&at<=f.L)return move(f.end)}
   for(const f of fractions){
    if(key==='ArrowUp'&&at>=f.denStart&&at<=f.denEnd)
