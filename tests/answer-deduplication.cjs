@@ -21,7 +21,7 @@ for(const [raw,want] of [['1','1'],['0','0'],['-3','-3'],['1/3+2/3','1'],['sin(p
  check(raw+' decimal only',eq(scalar(raw,D),[{text:'= '+want}]));
  check(raw+' both off',eq(scalar(raw,off),[]));
 }
-for(const [raw,parts] of [['i',['1','0','0']],['\\hat{\\imath}',['1','0','0']],['j',['0','1','0']],['k',['0','0','1']],['<0,0,0>',['0','0','0']],['<-2,3,0>',['-2','3','0']],['<1/3+2/3,sqrt(4),0>',['1','2','0']],['cross(<1,0,0>,<0,1,0>)',['0','0','1']]]){
+for(const [raw,parts] of [['\\vec{i}',['1','0','0']],['\\hat{\\imath}',['1','0','0']],['\\hat{j}',['0','1','0']],['\\hat{k}',['0','0','1']],['<0,0,0>',['0','0','0']],['<-2,3,0>',['-2','3','0']],['<1/3+2/3,sqrt(4),0>',['1','2','0']],['cross(<1,0,0>,<0,1,0>)',['0','0','1']]]){
  check(raw+' both one exact line',eq(vector(raw,both),[{latex:angle(parts)}]));
  check(raw+' exact only',eq(vector(raw,E),[{latex:angle(parts)}]));
  check(raw+' decimal only',eq(vector(raw,D),[{text:'= ⟨'+parts.join(', ')+'⟩'}]));
