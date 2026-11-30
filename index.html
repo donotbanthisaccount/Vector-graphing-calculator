@@ -5698,10 +5698,55 @@ function vgExtremaStep(matrix,gradient){
 function vgSpatialExtrema(sample,dimension,n){
  const h=.0005,count=(n+1)**dimension,found=[];
  const shift=(u,i,amount)=>u.map((x,j)=>i===j?x+amount:x);
- const gradient=u=>u.map((_,i)=>(sample(shift(u,i,h))-sample(shift(u,i,-h)))/(2*h));
- const gradientGrid=Array.from({length:count},(_,id)=>gradient(Array.from({length:dimension},(_,i)=>Math.floor(id/(n+1)**i)%(n+1)/n)));
+ const gradient=(u,step=h)=>u.map((_,i)=>(sample(shift(u,i,step))-sample(shift(u,i,-step)))/(2*step));
  const indices=Array.from({length:dimension},(_,i)=>i),cellCount=n**dimension;
+ const gridPoint=id=>indices.map(i=>Math.floor(id/(n+1)**i)%(n+1)/n);
+ const gradientGrid=Array.from({length:count},(_,id)=>gradient(gridPoint(id)));
  const corners=Array.from({length:2**dimension},(_,mask)=>indices.reduce((id,i)=>id+((mask>>i)&1)*(n+1)**i,0));
+ const hessian=(u,step)=>{
+  const columns=indices.map(j=>{
+   const lo=gradient(shift(u,j,-step),step),hi=gradient(shift(u,j,step),step);
+   return hi.map((v,i)=>(v-lo[i])/(2*step));
+  });
+  return indices.map(i=>indices.map(j=>(columns[i][j]+columns[j][i])/2));
+ };
+ const directions=Array.from({length:3**dimension},(_,id)=>indices.map(i=>Math.floor(id/3**i)%3-1)).filter(d=>d.some(Boolean));
+ const offset=(u,d,step)=>u.map((v,i)=>v+d[i]*step);
+ // Sharp isolated extrema change to first order in every direction.
+ // Tangential changes along a smooth ridge vanish much faster.
+ const isSharp=(u,value,sign)=>directions.every(d=>{
+  const inner=sign*(sample(offset(u,d,h/4))-value),outer=sign*(sample(offset(u,d,h))-value);
+  return Number.isFinite(outer)&&inner>.12*outer&&inner<.65*outer;
+ });
+ const distinct=u=>u.every(x=>x>2*h&&x<1-2*h)&&!found.some(p=>Math.hypot(...u.map((x,i)=>x-p.u[i]))<2*h);
+ // A sharp extremum can lie on a sampling vertex even when a narrow
+ // surrounding ring reverses the gradient before the next vertex.
+ for(let id=0;id<count&&found.length<64;id++){
+  const u=gridPoint(id);
+  if(!distinct(u))continue;
+  const value=sample(u);
+  if(!Number.isFinite(value))continue;
+  for(const sign of [1,-1])if(isSharp(u,value,sign))found.push({u,value,type:sign>0?'Minimum':'Maximum'});
+ }
+ function sharpPoint(seeds,contains){
+  for(const sign of [1,-1]){
+   let u=null,value=sign*Infinity,step=.25/n;
+   for(const seed of seeds){const v=sample(seed);if(Number.isFinite(v)&&sign*v<sign*value){u=seed;value=v;}}
+   if(!u)continue;
+   for(let i=0;i<65&&step>1e-9;i++){
+    let best=u;
+    for(const d of directions){
+     const next=offset(u,d,step);
+     if(!contains(next))continue;
+     const v=sample(next);
+     if(Number.isFinite(v)&&sign*v<sign*value){best=next;value=v;}
+    }
+    if(best===u)step/=2;else u=best;
+   }
+   if(isSharp(u,value,sign))return {u,value,type:sign>0?'Minimum':'Maximum'};
+  }
+  return null;
+ }
  for(let cell=0;cell<cellCount&&found.length<64;cell++){
   const coord=indices.map(i=>Math.floor(cell/n**i)%n),id=coord.reduce((sum,x,i)=>sum+x*(n+1)**i,0);
   if(!indices.every(i=>{
@@ -5709,22 +5754,35 @@ function vgSpatialExtrema(sample,dimension,n){
    const low=Math.min(...d),high=Math.max(...d);
    return d.every(Number.isFinite)&&low<high&&low<=0&&high>=0;
   }))continue;
-  let u=coord.map(x=>(x+.5)/n),matrix=null;
+  const seed=coord.map(x=>(x+.5)/n);
+  const contains=u=>u.every((x,i)=>x>=Math.max(0,(coord[i]-.5)/n)&&x<=Math.min(1,(coord[i]+1.5)/n));
+  let u=seed,matrix=null;
   for(let iter=0;iter<26;iter++){
    const g=gradient(u);
    if(!g.every(Number.isFinite))break;
-   const columns=indices.map(j=>{
-    const lo=gradient(shift(u,j,-h)),hi=gradient(shift(u,j,h));
-    return hi.map((v,i)=>(v-lo[i])/(2*h));
-   });
-   const H=indices.map(i=>indices.map(j=>(columns[i][j]+columns[j][i])/2));
-   const step=vgExtremaStep(H,g);
+   const coarse=hessian(u,h),step=vgExtremaStep(coarse,g);
    if(!step||!step.every(Number.isFinite))break;
-   if(Math.hypot(...step)<1e-7){matrix=H;break;}
+   if(Math.hypot(...step)<1e-7){
+    const fine=hessian(u,h/2);
+    // A stationary ridge can look weakly curved due to finite differences.
+    // Reject curvature whose change on refinement rivals the curvature itself.
+    const stable=indices.every(j=>{
+     const change=vgExtremaStep(fine,indices.map(i=>coarse[i][j]-fine[i][j]));
+     return change&&Math.hypot(...change)<.25;
+    });
+    if(stable)matrix=fine;
+    break;
+   }
    u=u.map((x,i)=>x-step[i]);
-   if(u.some((x,i)=>x<Math.max(0,(coord[i]-.5)/n)||x>Math.min(1,(coord[i]+1.5)/n)))break;
+   if(!contains(u))break;
   }
-  if(!matrix||u.some(x=>x<=2*h||x>=1-2*h)||found.some(p=>Math.hypot(...u.map((x,i)=>x-p.u[i]))<2*h))continue;
+  if(!matrix){
+   const seeds=[seed,...corners.map(off=>gridPoint(id+off))];
+   const sharp=sharpPoint(seeds,contains);
+   if(sharp&&distinct(sharp.u))found.push(sharp);
+   continue;
+  }
+  if(!distinct(u))continue;
   const value=sample(u);
   if(!Number.isFinite(value))continue;
   const [[a,b,c],[,d,e],third]=matrix;
@@ -5811,14 +5869,13 @@ function drawExtrema(plottable){
    const p=is3?project3(...pos):project2(...pos);
    if(p[0]<0||p[0]>CW||p[1]<0||p[1]>CH)continue;
    const key=JSON.stringify([entry.id,type,coord]);
-   const fill=type==='Saddle'?'#c07719':entry.color;
    const alpha=entryAlpha(source),edge=key===vgHoveredExtremum?255:0;
    dot(p,`rgba(${edge},${edge},${edge},${alpha})`,radius);
-   dot(p,entryRGBA({color:fill,opacity:alpha}),r);
+   dot(p,entryRGBA(source),r);
    const parts=kind==='func2'?pos.slice(0,2):coord;
    const fieldValue=kind==='cloud3'||kind==='scalar2'&&!is3?' · value '+formatNumber(value):'';
    const coords=kind!=='func2'&&is3&&coord.length===2?pos:parts;
-   vgExtremaHits.push({p,key,radius,entry:source,point,label:type+' ('+coords.map(formatNumber).join(', ')+')'+fieldValue});
+   vgExtremaHits.push({p,key,radius,entry:source,point,label:({Minimum:'Min',Maximum:'Max',Saddle:'Saddle'})[type]+' ('+coords.map(formatNumber).join(', ')+')'+fieldValue});
   }
  }
  for(const {p,radius,entry,point,label} of vgExtremaHits){

@@ -34,6 +34,20 @@ assert.equal(vgFunctionExtrema(surface,'surface'),minimum,'orbit reuses search r
 only(vgFunctionExtrema(entry('z=-(x+y)^2-2*(x-y)^2'),'surface'),'Maximum',[0,0]);
 only(vgFunctionExtrema(entry('z=x*y'),'surface'),'Saddle',[0,0]);
 assert.deepEqual(vgFunctionExtrema(entry('z=(x+y)^2'),'surface'),[],'flat ridge has no isolated point');
+const ripple=entry('z=2sin(sqrt(x^2+y^2))');
+for(const width of [4,6,10,20]){
+ span=width;
+ only(vgFunctionExtrema(ripple,'surface'),'Minimum',[0,0]);
+}
+span=10;pan={x:2.2,y:-1.4,z:0};
+only(vgFunctionExtrema(ripple,'surface'),'Minimum',[0,0]);
+axisZoom.x=1.8;axisZoom.y=.7;
+only(vgFunctionExtrema(ripple,'surface'),'Minimum',[0,0]);
+axisZoom.x=axisZoom.y=1;
+pan={x:0,y:0,z:0};span=6;
+only(vgFunctionExtrema(entry('z=-2sin(sqrt(x^2+y^2))'),'surface'),'Maximum',[0,0]);
+assert.deepEqual(vgFunctionExtrema(entry('z=(x^2+2y^2-9)^2'),'surface').map(p=>p.type),['Maximum'],'skip the elliptical trough but retain the isolated center');
+only(vgFunctionExtrema(entry('z=x^2-.000001*y^2'),'surface'),'Saddle',[0,0]);
 const volume=entry('x^2+y^2-z^2');
 assert.deepEqual(vgFunctionExtrema(volume,'cloud3'),[]);
 only(vgFunctionExtrema({...volume,extrema:true},'cloud3'),'Saddle',[0,0,0]);
