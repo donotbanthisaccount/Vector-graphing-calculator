@@ -22,8 +22,8 @@ for(const [raw,want] of [
  ['sin(pi/5)*e/e','\\frac{\\sqrt{10-2\\sqrt{5}}}{4}'],
  ['1e-4+e','\\frac{1+10000e}{10000}']
 ])scalar(raw,want);
-check('fractional Euler power fallback',vgExactScalar(compiled('sqrt(e)'))===null);
-check('sin(e) fallback',vgExactScalar(compiled('sin(e)'))===null);
+check('fractional Euler power fallback',vgExactCanonical(compiled('sqrt(e)'))===null);
+check('sin(e) fallback',vgExactCanonical(compiled('sin(e)'))===null);
 check('undefined with e',vgExactScalar(compiled('e/0'))?.undefined);
 expressions=[{id:1,text:'A=<1/3,sqrt(2),e>'},{id:2,text:'B=<2/3,-sqrt(2),2e>'},{id:3,text:'r(t)=<t/3,t^2,e*t>'},{id:4,text:'C=<1,1,0>'},{id:5,text:'D=<0,1,0>'}];rebuildDefinitions();
 const angle=parts=>'\\left\\langle '+parts.join(',\\;')+'\\right\\rangle';
