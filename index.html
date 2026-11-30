@@ -1443,9 +1443,10 @@ function unwrapEquation(s,kind){
 }
 // Scalar vector operators compile to ordinary call nodes with explicit arguments.
 // This also lets f(x)=κ(x) be expanded inside other scalar functions.
-const vgScalarOps=new Map();
-function registerScalarOp(key,axes,fn){
+const vgScalarOps=new Map(),vgExactVectorOps=new Map();
+function registerScalarOp(key,axes,fn,exactVectorOp=null){
  let name=vgScalarOps.get(key);if(!name){name='__vgop'+vgScalarOps.size;vgScalarOps.set(key,name);FUN[name]=fn;}
+ if(exactVectorOp)vgExactVectorOps.set(name,exactVectorOp);
  return name+'('+axes.join(',')+')';
 }
 function topVectorOperator(s,kind){
@@ -1485,7 +1486,7 @@ function vgRewriteMagnitude(raw){
    replacement=registerScalarOp('magnitude:'+inner+':'+axes.join(','),axes,(...values)=>{
     const scope=Object.fromEntries(axes.map((axis,i)=>[axis,values[i]]));
     return Math.hypot(...evalVector(inner,scope));
-   });
+   },{kind:'magnitude',operands:[inner],axes});
   }else replacement='abs('+rewriteScalarNotation(inner)+')';
   edits.push([open.start,tokens.lastIndex,' '+replacement+' ']);
  }
@@ -1503,7 +1504,7 @@ function rewriteScalarNotation(raw){
  });
  const eq=topLevelEquality(s);if(eq>=0)return s.slice(0,eq+1)+rewriteScalarNotation(s.slice(eq+1));
  const operands=dotOperands(s);
- if(operands){const axes=[...new Set(operands.flatMap(a=>[...vectorVariableNames(a)]))];const key='dot:'+operands.join('|')+':'+axes.join(',');return registerScalarOp(key,axes,(...values)=>{const p=Object.fromEntries(axes.map((a,i)=>[a,values[i]]));const u=evalVector(operands[0],p),v=evalVector(operands[1],p);return u.reduce((sum,n,i)=>sum+n*v[i],0);});}
+ if(operands){const axes=[...new Set(operands.flatMap(a=>[...vectorVariableNames(a)]))];const key='dot:'+operands.join('|')+':'+axes.join(',');return registerScalarOp(key,axes,(...values)=>{const p=Object.fromEntries(axes.map((a,i)=>[a,values[i]]));const u=evalVector(operands[0],p),v=evalVector(operands[1],p);return u.reduce((sum,n,i)=>sum+n*v[i],0);},{kind:'dot',operands,axes});}
  return s;
 }
 
@@ -1592,7 +1593,7 @@ function splitTopVector(s){
  let depth=0,start=0,parts=[],prev='';
  for(let i=0;i<s.length;i++){
   let ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
-  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!/e/i.test(prev)&&!/[+\-*/^,(]/.test(prev)){
+  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!(/[eE]$/.test(prev)&&/\d(?:\.\d*)?[eE]\s*$/.test(s.slice(start,i))&&/^\d/.test(s.slice(i+1)))&&!/[+\-*/^,(]/.test(prev)){
    parts.push(s.slice(start,i));start=i;
   }
   if(!/\s/.test(ch))prev=ch;
@@ -2727,7 +2728,7 @@ function renderRows(focusId=null,constantMode=false){
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
-   extend.hidden=!canExtend3D(kind);answerToggles.hidden=constantMode||kind!=='value';extend.classList.toggle('off',!extends3D(entry));
+   extend.hidden=!canExtend3D(kind);answerToggles.hidden=constantMode||!['value','vector2','vector3'].includes(kind);extend.classList.toggle('off',!extends3D(entry));
    extend.textContent=extends3D(entry)?'3D ↗':'3D —';extend.title='Extend to 3D (extrude along the unused coordinate)';
    extend.setAttribute('aria-pressed',String(extends3D(entry)));
   }
@@ -2799,7 +2800,7 @@ function renderRows(focusId=null,constantMode=false){
    if(valid){try{const kind=resolvedKind(entry);
     if(kind==='value'){const ast=checkVariables(compiled(entry.text)),n=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(result,ast,n,entry);}
     if(kind==='definition')result.textContent='Function defined';
-    if(kind==='vector3'||kind==='vector2')result.textContent='= ⟨'+evalVector(entry.text,{x:0,y:0,z:0,t:0}).map(formatNumber).join(', ')+'⟩';
+    if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
    }catch(ex){if(!easyInProgress||/converge|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
   let geometryCache=null,dragAnchor=null;
@@ -2899,7 +2900,7 @@ function renderRows(focusId=null,constantMode=false){
 }
 document.addEventListener('pointerdown',event=>{if(event.target.closest('.expression-style,.expr .color-dot'))return;for(const expr of document.querySelectorAll('.expr.style-open')){expr.classList.remove('style-open');expr.querySelector('.expression-style')?.setAttribute('hidden','')}});
 // Exact scalar arithmetic: independent of the numerical graph evaluator.
- // Canonical terms = rational coefficient * product of prime radicals * pi^n.
+ // Canonical terms = rational coefficient * product of prime radicals * pi^n * e^h.
  // Never recover a fraction by guessing from a floating-point result.
  const vgExactUnsupported=Symbol('unsupported exact expression'),vgExactUndefined=Symbol('undefined exact expression');
  function vgExactScalar(ast){
@@ -2922,11 +2923,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const n=BigInt(digits||'0')*(m[1]==='-'?-1n:1n);
    return e>=0?rat(n*10n**BigInt(e)):rat(n,10n**BigInt(-e));
   };
-  const key=(p,rad,g=0)=>p+';'+rad.map(([v,n,d])=>v+':'+n+'/'+d).join(',')+';'+g;
-  const map=(c,rad=[],p=0,g=0)=>c[0]===0n?new Map():new Map([[key(p,rad,g),{c,rad,p,g}]]);
+  const key=(p,rad,g=0,h=0)=>p+';'+rad.map(([v,n,d])=>v+':'+n+'/'+d).join(',')+';'+g+';'+h;
+  const map=(c,rad=[],p=0,g=0,h=0)=>c[0]===0n?new Map():new Map([[key(p,rad,g,h),{c,rad,p,g,h}]]);
   const Q=(n,d=1n)=>map(rat(BigInt(n),BigInt(d)));
   const one=()=>Q(1),zero=()=>Q(0);
-  const put=(out,t)=>{tick();const k=key(t.p,t.rad,t.g),old=out.get(k),c=old?addR(old.c,t.c):t.c;if(c[0])out.set(k,{...t,c});else out.delete(k);if(out.size>32)fail();return out};
+  const put=(out,t)=>{tick();const k=key(t.p,t.rad,t.g,t.h),old=out.get(k),c=old?addR(old.c,t.c):t.c;if(c[0])out.set(k,{...t,c});else out.delete(k);if(out.size>32)fail();return out};
   const sum=(a,b,sign=1)=>{const out=new Map(a);for(const t of b.values())put(out,{...t,c:sign===1?t.c:negR(t.c)});return out};
   const factor=n=>{
    n=abs(n);if(n>1000000000000n)fail();
@@ -2934,8 +2935,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(n>1n)out.push([n,1]);return out;
   };
   // Prime exponents are reduced modulo one, extracting all integer powers.
-  const radNormalize=(coeff,parts,p=0)=>{
-   if(Math.abs(p)>24)fail();
+  const radNormalize=(coeff,parts,p=0,h=0)=>{
+   if(Math.abs(p)>24||Math.abs(h)>128||!Number.isInteger(h))fail();
    const primes=new Map();for(const [v,n,d] of parts){const k=v.toString(),old=primes.get(k)||[0n,1n];primes.set(k,addR(old,[n,d]));}
    const rad=[];
    for(const [v,[n,d]] of [...primes.entries()].sort((a,b)=>BigInt(a[0])<BigInt(b[0])?-1:1)){
@@ -2944,7 +2945,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     coeff=whole>=0n?mulR(coeff,rat(limit(prime**whole))):divR(coeff,rat(limit(prime**(-whole))));
     if(rem)rad.push([prime,rem,d]);
    }
-   return {c:coeff,rad,p,g:0};
+   return {c:coeff,rad,p,g:0,h};
   };
   // u is positive and u^2=10-2sqrt(5), so products reduce exactly.
   const u=()=>map(rat(1n),[],0,1);
@@ -2953,14 +2954,14 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const mult=(a,b)=>{
    const out=new Map();
    for(const x of a.values())for(const y of b.values()){
-    const t=radNormalize(mulR(x.c,y.c),[...x.rad,...y.rad],x.p+y.p),g=(x.g||0)+(y.g||0);
+    const t=radNormalize(mulR(x.c,y.c),[...x.rad,...y.rad],x.p+y.p,(x.h||0)+(y.h||0)),g=(x.g||0)+(y.g||0);
     if(g<2)put(out,{...t,g});
-    else for(const z of uSquared().values())put(out,radNormalize(mulR(t.c,z.c),[...t.rad,...z.rad],t.p+z.p));
+    else for(const z of uSquared().values())put(out,radNormalize(mulR(t.c,z.c),[...t.rad,...z.rad],t.p+z.p,t.h+z.h));
    }
    return out;
   };
   const splitU=a=>{const A=new Map(),B=new Map();for(const t of a.values())put(t.g?B:A,{...t,g:0});return [A,B]};
-  const rational=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p||t.rad.length||t.g)fail();return t.c};
+  const rational=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p||t.rad.length||t.g||t.h)fail();return t.c};
   const div=(a,b)=>{
    if(!b.size)undef();
    if([...b.values()].some(t=>t.g)){
@@ -2968,10 +2969,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if([...den.values()].some(t=>t.g))fail();
     return div(mult(a,conjugate),den);
    }
-   if(b.size===1){const t=b.values().next().value,inv=radNormalize(divR([1n,1n],t.c),t.rad.map(([p,n,d])=>[p,-n,d]),-t.p);return mult(a,map(inv.c,inv.rad,inv.p))}
+   if(b.size===1){const t=b.values().next().value,inv=radNormalize(divR([1n,1n],t.c),t.rad.map(([p,n,d])=>[p,-n,d]),-t.p,-t.h);return mult(a,map(inv.c,inv.rad,inv.p,0,inv.h))}
    // Rationalize a binomial of square radicals by its conjugate.
-   if(b.size===2){const [x,y]=b.values();if(x.p===y.p&&[...x.rad,...y.rad].every(q=>q[2]===2n)){
-    const conjugate=sum(map(x.c,x.rad,x.p),map(y.c,y.rad,y.p),-1),den=mult(b,conjugate);
+   if(b.size===2){const [x,y]=b.values();if(x.p===y.p&&x.h===y.h&&[...x.rad,...y.rad].every(q=>q[2]===2n)){
+    const conjugate=sum(map(x.c,x.rad,x.p,0,x.h),map(y.c,y.rad,y.p,0,y.h),-1),den=mult(b,conjugate);
     if(den.size<=1)return div(mult(a,conjugate),den);
    }}
    fail();
@@ -2982,10 +2983,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(!a.size)return zero();
    if(a.size===1){const t=a.values().next().value;
     if(t.g)fail();
-    if(t.rad.length||t.p){
-     if(t.c[0]<0n&&n%2n===0n)undef();if(BigInt(t.p)%n)fail();
+    if(t.rad.length||t.p||t.h){
+     if(t.c[0]<0n&&n%2n===0n)undef();if(BigInt(t.p)%n||BigInt(t.h)%n)fail();
      const scalar=root(map(t.c),n),out=new Map();
-     for(const q of scalar.values())put(out,radNormalize(q.c,[...q.rad,...t.rad.map(([p,e,d])=>[p,e,d*n])],Number(BigInt(t.p)/n)));
+     for(const q of scalar.values())put(out,radNormalize(q.c,[...q.rad,...t.rad.map(([p,e,d])=>[p,e,d*n])],Number(BigInt(t.p)/n),Number(BigInt(t.h)/n)));
      return out;
     }
    }
@@ -3003,7 +3004,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   };
   const pow=(a,b)=>{const [n,d]=rational(b);if(d!==1n&&a.size===1&&a.values().next().value.c[0]<0n)fail();return d===1n?intpow(a,n):intpow(root(a,d),n)};
   const pi=()=>map(rat(1n),[],1);
-  const piMultiple=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p!==1||t.rad.length||t.g)fail();return t.c};
+  const piMultiple=a=>{if(!a.size)return [0n,1n];if(a.size!==1)fail();const t=a.values().next().value;if(t.p!==1||t.rad.length||t.g||t.h)fail();return t.c};
   const trig=(fn,a)=>{
    const [n,d]=piMultiple(a);
    let S,C;
@@ -3030,7 +3031,54 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const start=fn==='acos'?0:fn==='atan'?-4:-5,end=fn==='acos'?10:fn==='atan'?4:5;
    for(let j=start;j<=end;j++){const angle=mult(Q(j,10),pi());if(equal(trig(name,angle),a))return angle;}fail();
   };
-  const seen=new Set();
+  const seen=new Set(),vectorSeen=new Set();
+  const exactDot=(a,b)=>a.reduce((out,v,i)=>sum(out,mult(v,b[i])),zero());
+  const exactCross=(a,b)=>[sum(mult(a[1],b[2]),mult(a[2],b[1]),-1),sum(mult(a[2],b[0]),mult(a[0],b[2]),-1),sum(mult(a[0],b[1]),mult(a[1],b[0]),-1)];
+  const exactScale=(v,k)=>v.map(x=>mult(x,k));
+  const exactNorm=v=>root(exactDot(v,v),2n);
+  const exactUnit=v=>{const n=exactNorm(v);return v.map(x=>div(x,n))};
+  function exactVector(text,env=new Map()){
+   tick();
+   if(vectorSeen.size>40||String(text).length>20000)fail();
+   const scalar=q=>evaluateExact(compiled(q),env);
+   const def=sourceDefinition(text);
+   const calculus=vectorCalculusNotation(text);
+   if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return exactCross(exactVector(p[0],env),exactVector(p[1],env));}
+   let s=vectorNotationPlain(def?def.rhs:text).trim();
+   if(def?.accent==='hat')s='UNIT('+s+')';
+   const combine=parts=>parts.reduce((a,p)=>a.map((v,i)=>sum(v,p[i])),[zero(),zero(),zero()]);
+   const top=splitTopVector(s);
+   if(top.length>1)return combine(top.map(p=>exactVector(p,env)));
+   let sign=1;while(s.startsWith('+')||s.startsWith('-')){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
+   const signed=v=>sign===1?v:exactScale(v,Q(-1));
+   if(s.startsWith('(')&&s.endsWith(')')){
+    let depth=0,wrap=true;for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;else if(s[i]===')'&&!--depth&&i!==s.length-1){wrap=false;break;}}
+    if(wrap)s=s.slice(1,-1).trim();
+   }
+   const cross=topVectorOperator(s,'cross');if(cross&&cross.every(vectorOperand))return signed(exactCross(exactVector(cross[0],env),exactVector(cross[1],env)));
+   s=stripVectorEnvelope(s.replace(/\b(?:DOT|CROSS)\b/g,'*'));
+   const parts=splitComponents(s);
+   if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
+   const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>exactVector(p,env))));
+   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
+   if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
+   const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};
+   if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
+   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|[ijk])$/.exec(s);
+   if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(exactScale(exactVector(implied[2],env),k));}catch{}}
+   let depth=0;
+   for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
+    if(ch==='*'&&depth===0){const left=s.slice(0,i).trim(),right=s.slice(i+1).trim();for(const [factor,vector] of [[left,right],[right,left]])try{return signed(exactScale(exactVector(vector,env),scalar(factor)));}catch{}}
+   }
+   const name=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
+   if(name){const known=vgVectorDefinition(name[1]);if(!known||vectorSeen.has(name[1]))fail();
+    const args=name[2]===undefined?[]:splitComponents(name[2]),formals=known.args||[];
+    if(args.length!==formals.length)fail();
+    const bindings=new Map(env);formals.forEach((k,i)=>bindings.set(k,scalar(args[i])));
+    vectorSeen.add(name[1]);try{const v=exactVector(known.rhs,bindings);return signed(known.accent==='hat'?exactUnit(v):v);}finally{vectorSeen.delete(name[1]);}
+   }
+   fail();
+  }
   function evaluateExact(a,env=new Map()){
    tick();if(!a)fail();
    if(a.k==='n'){
@@ -3039,7 +3087,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(a.k==='v'){
     if(env.has(a.s))return env.get(a.s);
-    if(a.s==='pi')return pi();if(a.s==='tau'&&!scalarDefs.has('tau'))return mult(Q(2),pi());
+    if(a.s==='pi')return pi();if(a.s==='e')return map(rat(1n),[],0,0,1);if(a.s==='tau'&&!scalarDefs.has('tau'))return mult(Q(2),pi());
     if(a.s==='phi'&&!scalarDefs.has('phi'))return div(sum(one(),root(Q(5),2n)),Q(2));
     const def=scalarDefs.get(a.s);if(!def||seen.has(a.s))fail();
     seen.add(a.s);try{return evaluateExact(parse(latexPlain(def.rhs)),env)}finally{seen.delete(a.s)}
@@ -3048,14 +3096,20 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const x=evaluateExact(a.a,env),y=evaluateExact(a.b,env);
     return a.s==='+'?sum(x,y):a.s==='-'?sum(x,y,-1):a.s==='*'?mult(x,y):a.s==='/'?div(x,y):a.s==='^'?pow(x,y):fail();
    }
+   if(a.k==='dotvector')return exactDot(exactVector(a.target,env),exactVector(a.other,env));
+   if(a.k==='magnitude')return exactNorm(exactVector(a.target,env));
    if(a.k==='f'){
+    const meta=vgExactVectorOps.get(a.s);
+    if(meta){const local=new Map(env);meta.axes.forEach((axis,i)=>local.set(axis,evaluateExact(a.args[i],env)));const v=meta.operands.map(p=>exactVector(p,local));return meta.kind==='dot'?exactDot(v[0],v[1]):exactNorm(v[0]);}
     const args=a.args.map(x=>evaluateExact(x,env)),x=args[0];
     if(['sin','cos','tan','sec','csc','cot'].includes(a.s)&&args.length===1)return trig(a.s,x);
     if(['asin','acos','atan'].includes(a.s)&&args.length===1)return inverse(a.s,x);
     if(a.s==='sqrt'&&args.length===1)return root(x,2n);
     if(a.s==='root'&&args.length===2){const [n,d]=rational(args[1]);if(d!==1n)fail();return root(x,n)}
     if(a.s==='pow'&&args.length===2)return pow(x,args[1]);
-    if(a.s==='abs'&&args.length===1){const [n,d]=rational(x);return map(rat(abs(n),d))}
+    if(a.s==='abs'&&args.length===1){if(!x.size)return zero();if(x.size===1){const t=x.values().next().value;return map(rat(abs(t.c[0]),t.c[1]),t.rad,t.p,t.g,t.h)}fail()}
+    if(a.s==='exp'&&args.length===1){const [n,d]=rational(x);if(d!==1n||abs(n)>128n)fail();return map(rat(1n),[],0,0,Number(n))}
+    if(a.s==='ln'&&args.length===1&&x.size===1){const t=x.values().next().value;if(!t.p&&!t.rad.length&&!t.g&&t.c[0]===1n&&t.c[1]===1n)return Q(t.h);}
     fail();
    }
    // Bounded polynomial integration by the power rule. No numerical guessing.
@@ -3084,14 +3138,14 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if([...a.values()].some(t=>t.g)){
     const [A,B]=splitU(a);let coefficient=B,rad='\\sqrt{10-2\\sqrt{5}}';
     const plus=map(rat(1n),[[5n,1n,2n]]),terms=[...B.values()];
-    if(terms.length===2&&terms.every(t=>t.p===0)&&terms.some(t=>!t.rad.length)&&terms.some(t=>t.rad.length===1&&t.rad[0][0]===5n&&t.rad[0][1]===1n&&t.rad[0][2]===2n)){
+    if(terms.length===2&&terms.every(t=>t.p===0&&!t.h)&&terms.some(t=>!t.rad.length)&&terms.some(t=>t.rad.length===1&&t.rad[0][0]===5n&&t.rad[0][1]===1n&&t.rad[0][2]===2n)){
      const plain=terms.find(t=>!t.rad.length),irr=terms.find(t=>t.rad.length);
      if(plain.c[0]===irr.c[0]&&plain.c[1]===irr.c[1]){coefficient=map(mulR(plain.c,rat(2n)));rad='\\sqrt{10+2\\sqrt{5}}';}
     }
     let body;
     if(coefficient.size===1){
      const t=coefficient.values().next().value;
-     if(!t.rad.length&&!t.p){
+     if(!t.rad.length&&!t.p&&!t.h){
       const [n,d]=t.c,neg=n<0n?' -':'',v=abs(n),num=(v===1n?'':String(v))+rad;
       body=(neg?'-':'')+(d===1n?num:'\\frac{'+num+'}{'+d+'}');
      }
@@ -3099,7 +3153,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(body===undefined)body='\\left('+latex(coefficient)+'\\right)'+rad;
     return A.size?latex(A)+(body.startsWith('-')?'':'+')+body:body;
    }
-   const terms=[...a.values()].sort((x,y)=>x.p-y.p||x.rad.length-y.rad.length||key(x.p,x.rad).localeCompare(key(y.p,y.rad)));
+   const terms=[...a.values()].sort((x,y)=>x.h-y.h||x.p-y.p||x.rad.length-y.rad.length||key(x.p,x.rad).localeCompare(key(y.p,y.rad)));
    let common=1n;for(const t of terms)common=limit(common/gcd(common,t.c[1])*t.c[1]);
    const rendered=terms.map((t,i)=>{
     const n=t.c[0]*(common/t.c[1]),negative=n<0n;let rad='';
@@ -3108,16 +3162,22 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      rad=(d===2n?'\\sqrt':'\\sqrt['+d+']')+'{'+v+'}';
     }
     const p=t.p===0?'':t.p===1?'\\pi':'\\pi^{'+t.p+'}';
-    const coeff=abs(n)===1n&&(rad||p)?'':String(abs(n));
-    return (negative?'-':i?'+':'')+coeff+rad+p;
+    const e=t.h===0?'':t.h===1?'e':'e^{'+t.h+'}';
+    const coeff=abs(n)===1n&&(rad||p||e)?'':String(abs(n));
+    return (negative?'-':i?'+':'')+coeff+rad+p+(p&&e?' ':'')+e;
    }).join('');
    if(common===1n)return rendered;
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
   try{
-   const a=evaluateExact(ast),approx=[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
-   return {latex:latex(a),approx,undefined:false};
+   const approximate=a=>[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*Math.E**t.h*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
+   if(ast?.k==='exactvector'){
+    const v=exactVector(ast.text),approx=v.map(approximate);
+    return {latex:'\\left\\langle '+v.map(latex).join(',\\;')+'\\right\\rangle',approx,undefined:false};
+   }
+   const a=evaluateExact(ast);
+   return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
  const vgExactCache=new WeakMap();
@@ -3140,6 +3200,29 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
   return lines;
  }
+ const vgExactVectorCache=new Map();
+ let vgExactVectorSignature=null;
+ function vgVectorResultLines(text,value,settings){
+  if(!settings.exact&&!settings.decimal)return [];
+  if(vgExactVectorSignature!==vgDefinitionSignature){vgExactVectorSignature=vgDefinitionSignature;vgExactVectorCache.clear();}
+  if(!vgExactVectorCache.has(text)){if(vgExactVectorCache.size>=256)vgExactVectorCache.clear();vgExactVectorCache.set(text,vgExactScalar({k:'exactvector',text}));}
+  let exact=vgExactVectorCache.get(text);
+  if(exact&&!exact.undefined&&(!Array.isArray(value)||exact.approx.some((x,i)=>!Number.isFinite(x)||!Number.isFinite(value[i])||Math.abs(x-value[i])>1e-9*Math.max(1,Math.abs(x),Math.abs(value[i])))))exact=null;
+  if(exact?.undefined||!Array.isArray(value)||value.some(x=>!Number.isFinite(x)))return [{text:'Undefined'}];
+  const lines=[];
+  if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
+  if(settings.decimal||!exact)lines.push({text:'≈ ⟨'+(exact?exact.approx:value).map(formatNumber).join(', ')+'⟩'});
+  return lines;
+ }
+ function vgRenderVectorResult(node,entry){
+  node.textContent='';
+  const value=evalVector(entry.text,{x:0,y:0,z:0,t:0});
+  for(const line of vgVectorResultLines(entry.text,value,vgRowAnswerSettings(entry))){
+   const row=document.createElement('div');row.className='vg-scalar-answer';
+   if(line.latex)typeset(row,line.latex);else row.textContent=line.text;
+   node.append(row);
+  }
+ }
  function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal};}
  function vgRenderScalarResult(node,ast,value,entry){
   node.textContent='';
@@ -3155,7 +3238,7 @@ function refreshValueRows(){
  for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
   try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=evaluate(ast,{x:0,y:0,z:0,t:frameTime});vgRenderScalarResult(r,ast,value,e);}
-   else if(['vector3','vector2'].includes(resolvedKind(e)))r.textContent='= ⟨'+evalVector(e.text,{x:0,y:0,z:0,t:0}).map(formatNumber).join(', ')+'⟩';
+   else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
    else if(resolvedKind(e)==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
    }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
