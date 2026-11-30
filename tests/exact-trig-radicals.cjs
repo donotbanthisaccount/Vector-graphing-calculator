@@ -37,7 +37,7 @@ check('negative quadrant',vgExactScalar(compiled('sin(-pi/20)'))?.latex==='-'+r.
 check('periodic angle',vgExactScalar(compiled('sin(41*pi/20)'))?.latex===r.latex);
 check('pi is scalar',resolvedKind({text:'pi/20'})==='value');
 check('pi is not basis product',!looksVector('pi')&&!looksVector('pi/20'));
-check('basis products preserved',looksVector('xi')&&looksVector('e*i'));
+check('basis products preserved',looksVector('x\\hat{i}')&&looksVector('e*\\hat{i}'));
 expressions=[{id:1,text:'a=pi/20'}];rebuildDefinitions();
 check('defined exact angle '+JSON.stringify(vgExactScalar(compiled('sin(a)'))),vgExactScalar(compiled('sin(a)'))?.latex===r.latex);
 const a=compiled('sin(pi/20)'),n=evaluate(a,{});
