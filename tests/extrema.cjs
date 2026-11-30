@@ -6,6 +6,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 const math=core.slice(0,core.indexOf('function addExpr('));
 const project=take('let lastUnitKey=','function line(');
 const extrema=take('const vgExtremaKinds=','let vgExtremaHits=');
+const labels=take('function vgExtremumLabelOverride(','function drawExtrema(');
 const tests=String.raw`
 const entry=(text,extra)=>({text,...extra});
 const only=(points,type,coord)=>{
@@ -43,6 +44,19 @@ expressions=[entry('a=1'),param];rebuildDefinitions();
 only(vgFunctionExtrema(param,'surface'),'Minimum',[1,0]);
 expressions[0].text='a=2';rebuildDefinitions();
 only(vgFunctionExtrema(param,'surface'),'Minimum',[2,0]);
+function save(){}function schedule(){}
+const row={},max={type:'Maximum',coord:[-1]},min={type:'Minimum',coord:[1]};
+vgToggleExtremumLabel({entry:row,point:max});
+vgToggleExtremumLabel({entry:row,point:min});
+assert(vgExtremumLabelVisible(row,max)&&vgExtremumLabelVisible(row,min));
+assert(vgExtremumLabelVisible(row,{type:'Minimum',coord:[1+1e-8]}),'label survives numerical refinement');
+vgToggleExtremumLabel({entry:row,point:max});
+assert(!vgExtremumLabelVisible(row,max)&&vgExtremumLabelVisible(row,min));
+row.labelVisible=true;delete row.extremaLabelOverrides;
+assert(vgExtremumLabelVisible(row,max)&&vgExtremumLabelVisible(row,min));
+vgToggleExtremumLabel({entry:row,point:min});
+assert(vgExtremumLabelVisible(row,max)&&!vgExtremumLabelVisible(row,min));
+
 `;
-new Function('document','assert',[math,project,take('function entryAlpha(','function entryRGBA('),extrema,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+new Function('document','assert',[math,project,take('function entryAlpha(','function entryRGBA('),extrema,labels,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
 console.log('Extrema detection, classification, defaults and cache checks passed.');

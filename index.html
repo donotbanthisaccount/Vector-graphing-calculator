@@ -2834,12 +2834,15 @@ function renderRows(focusId=null,constantMode=false){
  const visible=document.createElement('input');visible.type='checkbox';visible.checked=entry.show;visible.onchange=()=>setRowVisible(visible.checked);entry.styleVisibility=visible;
  visibleLine.className='visibility-line';visibleLine.prepend(visible);
  const visibilityRow=document.createElement('div');visibilityRow.className='vg-visibility-row';visibilityRow.append(visibleLine);
- const labelLine=document.createElement('label');labelLine.className='visibility-line';const labelCheck=document.createElement('input');labelCheck.type='checkbox';labelCheck.checked=entry.labelVisible===true;labelLine.append(labelCheck,document.createTextNode('Label'));labelCheck.onchange=()=>{entry.labelVisible=labelCheck.checked;schedule();save()};entry.styleLabel=labelCheck;visibilityRow.append(labelLine);stylePanel.append(visibilityRow);
+ const labelLine=document.createElement('label');labelLine.className='visibility-line';const labelCheck=document.createElement('input');labelCheck.type='checkbox';labelCheck.checked=entry.labelVisible===true;labelLine.append(labelCheck,document.createTextNode('Label'));labelCheck.onchange=()=>{entry.labelVisible=labelCheck.checked;delete entry.extremaLabelOverrides;labelCheck.indeterminate=false;schedule();save()};entry.styleLabel=labelCheck;visibilityRow.append(labelLine);stylePanel.append(visibilityRow);
  const extremaLine=document.createElement('label');extremaLine.className='visibility-line';
  const extrema=document.createElement('input');extrema.type='checkbox';extremaLine.append(extrema,document.createTextNode('Extrema'));
  extremaLine.title='Show local maxima, minima and saddle points';
  extrema.onchange=()=>{entry.extrema=extrema.checked;schedule();save()};visibilityRow.append(extremaLine);
  const sizeLine=document.createElement('label');sizeLine.className='vg-size';sizeLine.textContent='Line weight';const sizeInput=document.createElement('input');sizeInput.type='number';sizeInput.min='.5';sizeInput.max='24';sizeInput.step='.5';sizeInput.onchange=()=>{const kind=resolvedKind(entry);if(kind==='point')entry.pointSize=vgClampSize(sizeInput.value,13,2,48);else entry.lineWeight=vgClampSize(sizeInput.value,vgDefaultWeight(kind),.5,24);syncStyle();schedule();save()};sizeLine.append(sizeInput);stylePanel.append(sizeLine);
+ const extremaSizeLine=document.createElement('label');extremaSizeLine.className='vg-size';extremaSizeLine.textContent='Point size';
+ const extremaSize=document.createElement('input');extremaSize.type='number';extremaSize.min='2';extremaSize.max='48';extremaSize.step='1';extremaSize.setAttribute('aria-label','Point size');
+ extremaSize.onchange=()=>{entry.pointSize=vgClampSize(extremaSize.value,13,2,48);syncStyle();schedule();save()};extremaSizeLine.append(extremaSize);stylePanel.append(extremaSizeLine);
  const anchorLine=document.createElement('label');anchorLine.className='visibility-line';const anchor=document.createElement('input');anchor.type='checkbox';anchor.checked=entry.anchorOnCurve!==false;anchorLine.append(anchor,document.createTextNode('Show on curve'));anchor.title='Uncheck to place the vector tail at O';anchor.onchange=()=>{entry.anchorOnCurve=anchor.checked;schedule();save()};stylePanel.append(anchorLine);
  const colorLine=document.createElement('label');colorLine.textContent='Color';
  const color=document.createElement('input');color.type='color';color.value=entry.color;color.oninput=()=>{entry.color=color.value;toggle.style.setProperty('--dot',entry.color);schedule();save()};colorLine.append(color);stylePanel.append(colorLine);
@@ -2855,7 +2858,7 @@ function renderRows(focusId=null,constantMode=false){
  pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);stylePanel.append(posLine);
  const boundaryColorLine=document.createElement('label');boundaryColorLine.textContent='Exclusive boundary color';const boundaryColor=document.createElement('input');boundaryColor.type='color';boundaryColor.value=entry.boundaryColor||'#ffffff';boundaryColor.oninput=()=>{entry.boundaryColor=boundaryColor.value;schedule();save()};boundaryColorLine.append(boundaryColor);stylePanel.append(boundaryColorLine);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';extremaLine.hidden=!vgExtremaKinds.has(kind);extrema.checked=vgExtremaEnabled(entry,kind);labelLine.hidden=kind!=='point';labelCheck.checked=entry.labelVisible===true;sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';extremaLine.hidden=!vgExtremaKinds.has(kind);extrema.checked=vgExtremaEnabled(entry,kind);labelLine.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);labelCheck.checked=entry.labelVisible===true;labelCheck.indeterminate=vgExtremaKinds.has(kind)&&!!entry.extremaLabelOverrides?.length;extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -4632,10 +4635,14 @@ function drawPointMarker(e,is3){
 }
 function vgPaintPointLabels(){for(const hit of drawnPointHits){const {point,screen,radius}=hit;if(!vgPointLabelEntry(hit).labelVisible)continue;
  const txt=(point.label?point.label+' = ':'')+'('+point.coord.slice(0,point.dimension).map(formatNumber).join(', ')+')';
+ vgPaintPointLabel(txt,screen,radius);
+}}
+function vgPaintPointLabel(txt,screen,radius){
  ctx.save();ctx.font='12px ui-sans-serif,system-ui';const w=ctx.measureText(txt).width;
  const x=Math.max(6,Math.min(CW-w-8,screen[0]+radius+6)),y=Math.max(20,Math.min(CH-7,screen[1]-radius-6));
- ctx.fillStyle='#fff';ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-5,y-15,w+10,23,5);ctx.fill();ctx.stroke();ctx.fillStyle='#17233b';ctx.fillText(txt,x,y);ctx.restore();
-}}
+ if(!gpuCapture){ctx.fillStyle='#fff';ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-5,y-15,w+10,23,5);ctx.fill();ctx.stroke();}
+ ctx.fillStyle='#17233b';ctx.fillText(txt,x,y);ctx.restore();
+}
 
 // A single source of truth for spatial field sampling and vector glyph magnitudes.
 function niceFieldStep(raw){
@@ -5762,9 +5769,32 @@ function vgFunctionExtrema(entry,kind){
  vgExtremaCache.set(key,points);
  return points;
 }
-let vgExtremaHits=[],vgHoveredExtremum=null,vgSelectedExtremum=null;
+let vgExtremaHits=[],vgHoveredExtremum=null;
 function vgExtremumAt(x,y){
- return vgExtremaHits.findLast(({p})=>Math.hypot(x-p[0],y-p[1])<=8)?.key??null;
+ let best=null,distance=Infinity;
+ for(const hit of vgExtremaHits){
+  const d=Math.hypot(x-hit.p[0],y-hit.p[1]);
+  if(d<=Math.max(7,hit.radius+3)&&(d<distance||d===distance&&(hit.p[2]??0)<(best?.p[2]??0))){best=hit;distance=d;}
+ }
+ return best;
+}
+function vgExtremumLabelOverride(entry,point){
+ return (entry.extremaLabelOverrides||[]).findIndex(({type,coord})=>
+  type===point.type&&coord.length===point.coord.length&&coord.every((v,i)=>{
+   const [lo,hi]=plotBounds('xyz'[i],mode==='3d');
+   return Math.abs(v-point.coord[i])<=Math.max(Math.abs(v)*1e-10,(hi-lo)*1e-6);
+  }));
+}
+function vgExtremumLabelVisible(entry,point){
+ return !!entry.labelVisible!==(vgExtremumLabelOverride(entry,point)>=0);
+}
+function vgToggleExtremumLabel({entry,point}){
+ const overrides=entry.extremaLabelOverrides??=[],index=vgExtremumLabelOverride(entry,point);
+ if(index>=0)overrides.splice(index,1);
+ else overrides.push({type:point.type,coord:point.coord.slice()});
+ if(!overrides.length)delete entry.extremaLabelOverrides;
+ if(entry.styleLabel)entry.styleLabel.indeterminate=overrides.length>0;
+ save();schedule();
 }
 function drawExtrema(plottable){
  vgExtremaHits=[];
@@ -5772,26 +5802,27 @@ function drawExtrema(plottable){
  for(const {entry,kind} of plottable){
   let points;
   try{points=vgFunctionExtrema(entry,kind);}catch{continue;}
-  for(const {coord,value,type} of points){
+  if(!points.length)continue;
+  const source=vgPointLabelEntry({id:entry.id,entry}),r=vgPointSize(source)/2,radius=r+1.25;
+  for(const point of points){
+   const {coord,value,type}=point;
    const pos=kind==='func2'?[coord[0],value,slice]:[coord[0],coord[1],coord[2]??value];
    if(is3&&pos.some((v,i)=>{const [lo,hi]=bounds('xyz'[i]);return v<lo||v>hi;}))continue;
    const p=is3?project3(...pos):project2(...pos);
    if(p[0]<0||p[0]>CW||p[1]<0||p[1]>CH)continue;
    const key=JSON.stringify([entry.id,type,coord]);
    const fill=type==='Saddle'?'#c07719':entry.color;
-   dot(p,'#ffffff',5.5);dot(p,fill,4);
+   const alpha=entryAlpha(source),edge=key===vgHoveredExtremum?255:0;
+   dot(p,`rgba(${edge},${edge},${edge},${alpha})`,radius);
+   dot(p,entryRGBA({color:fill,opacity:alpha}),r);
    const parts=kind==='func2'?pos.slice(0,2):coord;
    const fieldValue=kind==='cloud3'||kind==='scalar2'&&!is3?' · value '+formatNumber(value):'';
    const coords=kind!=='func2'&&is3&&coord.length===2?pos:parts;
-   vgExtremaHits.push({p,key,label:type+' ('+coords.map(formatNumber).join(', ')+')'+fieldValue});
+   vgExtremaHits.push({p,key,radius,entry:source,point,label:type+' ('+coords.map(formatNumber).join(', ')+')'+fieldValue});
   }
  }
- for(const {p,key,label} of vgExtremaHits)if(key===vgHoveredExtremum||key===vgSelectedExtremum){
-  ctx.save();ctx.font='12px ui-monospace,monospace';
-  const width=ctx.measureText(label).width;
-  const x=Math.max(4,Math.min(p[0]+9,CW-width-12)),y=Math.max(19,p[1]-8);
-  if(!gpuCapture){ctx.fillStyle='#192332';ctx.fillRect(x-4,y-14,width+8,19);}
-  ctx.fillStyle=gpuCapture?'#192332':'#ffffff';ctx.fillText(label,x,y);ctx.restore();
+ for(const {p,radius,entry,point,label} of vgExtremaHits){
+  if(vgExtremumLabelVisible(entry,point))vgPaintPointLabel(label,p,radius);
  }
 }
 
@@ -6087,18 +6118,20 @@ function movePoint(hit,dx,dy){
 }
 
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect();const hit=pointAtPixel(e.clientX-rect.left,e.clientY-rect.top);
- if(e.button===0){const extremum=vgExtremumAt(e.clientX-rect.left,e.clientY-rect.top);if(extremum||vgSelectedExtremum){vgSelectedExtremum=extremum===vgSelectedExtremum?null:extremum;schedule();if(extremum)return;}}
+ const extremum=e.button===0?vgExtremumAt(e.clientX-rect.left,e.clientY-rect.top):null;
+ if(extremum){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,extremum,moved:false};return;}
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button};});
-canvas.addEventListener('pointerup',()=>{if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;if(e.styleLabel)e.styleLabel.checked=e.labelVisible;save();schedule()}drag=null});
+canvas.addEventListener('pointerup',()=>{if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;if(e.styleLabel)e.styleLabel.checked=e.labelVisible;save();schedule()}drag=null});
 canvas.addEventListener('pointercancel',()=>drag=null);
 canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointermove',e=>{
  const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
  if(mode==='2d'&&!drag)$('hud').textContent=`x ${fmt(pan.x+(sx-CW/2)/screenX())} · y ${fmt(pan.y+(CH/2-sy)/screenY())}`;
- if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.id??null;const extremum=vgExtremumAt(sx,sy);canvas.style.cursor=hit||extremum?'pointer':'grab';if(id!==hoveredPointId||extremum!==vgHoveredExtremum){hoveredPointId=id;vgHoveredExtremum=extremum;schedule()}return;}
+ if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.id??null;const extremum=vgExtremumAt(sx,sy)?.key??null;canvas.style.cursor=hit||extremum?'pointer':'grab';if(id!==hoveredPointId||extremum!==vgHoveredExtremum){hoveredPointId=id;vgHoveredExtremum=extremum;schedule()}return;}
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+ if(drag.extremum){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=4)drag.moved=true;return;}
  if(drag.point){if(!drag.moved){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;dx=e.clientX-drag.startX;dy=e.clientY-drag.startY}movePoint(drag.point,dx,dy);return;}
  if(mode==='3d'&&drag.button!==2&&(activeAxisNames().length===0||activeAxisNames().length>2)){yaw+=dx*.008;pitch=Math.min(1.55,Math.max(-1.55,pitch+dy*.008))}
  else moveConstrained(dx,dy);schedule();save();
@@ -6155,6 +6188,8 @@ function validateProject(doc){
   for(const e of rows){
    if(!e||!Number.isSafeInteger(e.id)||e.id<0||e.id>=Number.MAX_SAFE_INTEGER-2001||seen.has(e.id)||typeof e.text!=='string'||e.text.length>20000||typeof e.color!=='string'||typeof e.show!=='boolean')throw new Error('Invalid or duplicate expression entry.');
    if(e.extrema!=null&&typeof e.extrema!=='boolean')throw new Error('Invalid Extrema setting.');
+   if(e.extremaLabelOverrides!=null&&(!Array.isArray(e.extremaLabelOverrides)||e.extremaLabelOverrides.some(p=>
+    !p||!['Minimum','Maximum','Saddle'].includes(p.type)||!Array.isArray(p.coord)||p.coord.length<1||p.coord.length>3||!p.coord.every(Number.isFinite))))throw new Error('Invalid extrema labels.');
    seen.add(e.id);
   }
  }
