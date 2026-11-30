@@ -2863,7 +2863,7 @@ function renderRows(focusId=null,constantMode=false){
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
    extend.hidden=!canExtend3D(kind);answerToggles.hidden=constantMode||!['value','vector2','vector3'].includes(kind);extend.classList.toggle('off',!extends3D(entry));
-   extend.textContent=extends3D(entry)?'3D ↗':'3D —';extend.title='Extend to 3D (extrude along the unused coordinate)';
+   extend.textContent=extends3D(entry)?'3D ↗':'3D —';extend.title='Extend to 3D (off keeps the graph on z = 0)';
    extend.setAttribute('aria-pressed',String(extends3D(entry)));
   }
   extend.onclick=()=>{entry.extend3d=!extends3D(entry);updateExtend();schedule();save()};
@@ -4107,7 +4107,7 @@ function vgCanUseGPULabels(plottable){
  for(const {entry:e,kind} of plottable){
   let category=null;
   if(['surface','scalar2','implicit3','inequality3','inequality2'].includes(kind)||(['func2','implicit2'].includes(kind)&&extends3D(e)))category='surfaces';
-  else if(kind==='curve3')category='lines';
+  else if(['func2','implicit2','curve3'].includes(kind))category='lines';
   else if(['vector3','field3','field2'].includes(kind))category='vectors';
   else if(kind==='point')category='points';
   if(category&&renderModes[category]!=='gpu')return false;
@@ -4517,31 +4517,46 @@ function vgClipGraphSegment(a,b,height){
  const at=t=>t===0?a:t===1?b:[a[0]+(b[0]-a[0])*t,Math.max(lo,Math.min(hi,a[1]+d*t))];
  return [at(u),at(v)];
 }
-function draw2Func(e){
- const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null),ends=[];
- const sample=sx=>{const x=pan.x+(sx-CW/2)/screenX(),y=bounded(ast,{x,y:0,z:0,t:x},1e20),sy=project2(x,y)[1];
+function vgFunctionGraph(e,is3){
+ const segments=[],ends=[];
+ if(is3&&!vgContainsZeroPlane())return {segments,ends};
+ const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
+ const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
+ const sample=sx=>{const x=is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX(),y=bounded(ast,{x,y:0,z:0,t:x},1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
   return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};};
- let prev=null;
  const emit=(a,b)=>{
-  const clipped=vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);if(!clipped){prev=null;return;}
-  const [A,B]=clipped;
-  if(!prev||Math.abs(prev[0]-A[0])>1e-8||Math.abs(prev[1]-A[1])>1e-8)moveGraphPath(...A);
-  lineGraphPath(...B);prev=B;
+  const clipped=is3?clipParametricSegment([a.x,a.y,0],[b.x,b.y,0],true):vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);
+  if(clipped)segments.push(is3?clipped.map(p=>project3(...p)):clipped);
  };
- beginGraphPath();
  for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH)){
   if(a.valid&&b.valid){emit(a,b);continue;}
-  prev=null;
   if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
   let lo=a.sx,hi=b.sx;
   for(let k=0;k<24;k++){const m=(lo+hi)/2;if(sample(m).valid===a.valid)lo=m;else hi=m;}
   const mid=sample((lo+hi)/2);
   if(!Number.isFinite(mid.y)||!Number.isFinite(mid.sy))continue;
-  const q=[mid.sx,mid.sy],strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
+  const q=is3?project3(mid.x,mid.y,0):[mid.sx,mid.sy],strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
   if(a.valid)emit(a,mid);else emit(mid,b);
-  if(mid.sy>=-10&&mid.sy<=CH+10&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+  if((is3?mid.y>=ymin&&mid.y<=ymax:mid.sy>=-10&&mid.sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
  }
- strokeGraphPath(entryRGBA(e),vgLineWeight(e,2.5));
+ return {segments,ends};
+}
+function vgContainsZeroPlane(){
+ const [lo,hi]=bounds('z');
+ return lo<=0&&hi>=0;
+}
+function vgStrokeGraphSegments(e,segments,weight){
+ let prev=null;
+ beginGraphPath();
+ for(const [a,b] of segments){
+  if(!prev||Math.abs(prev[0]-a[0])>1e-8||Math.abs(prev[1]-a[1])>1e-8||prev[2]!==a[2])moveGraphPath(...a);
+  lineGraphPath(...b);prev=b;
+ }
+ strokeGraphPath(entryRGBA(e),vgLineWeight(e,weight));
+}
+function draw2Func(e,is3=false){
+ const {segments,ends}=vgFunctionGraph(e,is3);
+ vgStrokeGraphSegments(e,segments,2.5);
  for(const {q,strict} of ends){if(gpuCapture){gpuGeometry.disk(q,entryRGBA(e),4.2);if(strict)gpuGeometry.disk([q[0],q[1],(q[2]??.5)-.001],e.boundaryColor||'#ffffff',2.7)}else{ctx.save();ctx.beginPath();ctx.arc(q[0],q[1],3.7,0,2*Math.PI);ctx.fillStyle=strict?e.boundaryColor||'#ffffff':entryRGBA(e);ctx.fill();ctx.strokeStyle=entryRGBA(e);ctx.lineWidth=1.7;ctx.stroke();ctx.restore()}}
 }
 // Integer powers and quotients have the numerator's zero candidates,
@@ -4593,14 +4608,16 @@ function vgImplicitGrid(width,height,q){
  const spacing=130/Math.max(28,Math.min(65,Number(q)||42));
  return [width,height].map(v=>Math.max(48,Math.min(260,Math.ceil(v/spacing))));
 }
-function drawImplicit2(e,kind='implicit2'){
+function vgImplicitSegments(e,kind,is3){
+ const segments=[];
+ if(is3&&!vgContainsZeroPlane())return segments;
  const ast=compiled(e.text,kind),[nx,ny]=vgImplicitGrid(CW,CH,quality);
- const Lx=(visible2DBounds('x')[1]-visible2DBounds('x')[0])*.53,Ly=(visible2DBounds('y')[1]-visible2DBounds('y')[0])*.53;
- const x0=pan.x-Lx,y0=pan.y-Ly,dx=2*Lx/nx,dy=2*Ly/ny;
+ const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
+ const pad=is3?0:.03,x0=xmin-pad*(xmax-xmin),y0=ymin-pad*(ymax-ymin);
+ const dx=(xmax-xmin)*(1+2*pad)/nx,dy=(ymax-ymin)*(1+2*pad)/ny;
  const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
  const point=(i,j)=>[x0+i*dx,y0+j*dy];
  const values=Array.from({length:ny+1},(_,j)=>Array.from({length:nx+1},(_,i)=>contour.sample(point(i,j))));
- beginGraphPath();
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
   const f=[values[j][i],values[j][i+1],values[j+1][i+1],values[j+1][i]];
   if(f.some(a=>!Number.isFinite(a))||f.every(a=>a===0)||Math.min(...f)>0||Math.max(...f)<0)continue;
@@ -4614,9 +4631,12 @@ function drawImplicit2(e,kind='implicit2'){
    const center=contour.sample([x0+(i+.5)*dx,y0+(j+.5)*dy]);
    if(Number.isFinite(center)&&(center<0)===(f[0]<0))hits.push(hits.shift());
   }
-  for(let h=0;h+1<hits.length;h+=2){moveGraphPath(...project2(...hits[h]));lineGraphPath(...project2(...hits[h+1]));}
+  for(let h=0;h+1<hits.length;h+=2)segments.push(hits.slice(h,h+2).map(p=>is3?project3(...p,0):project2(...p)));
  }
- strokeGraphPath(entryRGBA(e),vgLineWeight(e,2.4));
+ return segments;
+}
+function drawImplicit2(e,kind='implicit2',is3=false){
+ vgStrokeGraphSegments(e,vgImplicitSegments(e,kind,is3),2.4);
 }
 function vgPointOutline(e){return hoveredPointId===e.id?'#ffffff':'#000000'}
 function vgPointLabelEntry(hit){return [...expressions,...constants].find(e=>e.id===hit.id)||hit.entry}
@@ -5045,6 +5065,12 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
    if(region)for(const tri of implicitSurfaceTriangles(e,region)){const p=tri.map(v=>project3(...v));geo.triangle(p[0],p[1],p[2],.35*opacity)}
   }
   if(kind==='point'){const p=pointFromExpression(e);if(p&&p.coord.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])){const q=project3(...p.coord),r=vgPointSize(e)/2;geo.disk(q,r+1.25,opacity);}}
+  if((kind==='func2'||kind==='implicit2')&&!extends3D(e)){
+   const graph=kind==='func2'?vgFunctionGraph(e,true):{segments:vgImplicitSegments(e,kind,true),ends:[]};
+   const gpu=renderModes.lines==='gpu'&&!gpuGeometry.failed;
+   for(const [a,b] of graph.segments)geo.segment(a,b,vgLineWeight(e,kind==='func2'?2.5:2.4),opacity,gpu);
+   for(const {q} of graph.ends)geo.disk(q,4.2,opacity);
+  }
   if(kind==='curve3'||kind==='curve2'){
    for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,renderModes.lines==='gpu'&&!gpuGeometry.failed);
   }
@@ -5799,7 +5825,7 @@ const vgExtremaCache=new Map();
 function vgFunctionExtrema(entry,kind){
  if(!vgExtremaEnabled(entry,kind)||entryAlpha(entry)<=0)return [];
  const is3=mode==='3d';
- if(!is3&&(kind==='surface'||kind==='cloud3'&&!showZeroSlice)||is3&&kind==='func2'&&!extends3D(entry))return [];
+ if(!is3&&(kind==='surface'||kind==='cloud3'&&!showZeroSlice)||is3&&kind==='func2'&&!extends3D(entry)&&!vgContainsZeroPlane())return [];
  const dimension=kind==='func2'?1:kind==='cloud3'&&is3?3:2;
  const box=['x','y','z'].slice(0,dimension).map(axis=>plotBounds(axis,is3));
  if(box.some(([lo,hi])=>!(hi>lo)))return [];
@@ -5864,7 +5890,7 @@ function drawExtrema(plottable){
   const source=vgPointLabelEntry({id:entry.id,entry}),r=vgPointSize(source)/2,radius=r+1.25;
   for(const point of points){
    const {coord,value,type}=point;
-   const pos=kind==='func2'?[coord[0],value,slice]:[coord[0],coord[1],coord[2]??value];
+   const pos=kind==='func2'?[coord[0],value,extends3D(entry)?slice:0]:[coord[0],coord[1],coord[2]??value];
    if(is3&&pos.some((v,i)=>{const [lo,hi]=bounds('xyz'[i]);return v<lo||v>hi;}))continue;
    const p=is3?project3(...pos):project2(...pos);
    if(p[0]<0||p[0]>CW||p[1]<0||p[1]>CH)continue;
@@ -5948,7 +5974,9 @@ function draw(){
   renderables.sort((a,b)=>b.depth-a.depth);
   for(let q of renderables){if(q.kind==='cloud')withGPU('points',()=>drawCloudPoint(q));else withGPU('surfaces',()=>drawPolygon(q))}
   for(let {entry:e,kind} of plottable){try{
-   if(kind==='curve3')withGPU('lines',()=>sampleCurve(e,true));
+   if(kind==='func2'&&!extends3D(e))withGPU('lines',()=>draw2Func(e,true));
+   else if(kind==='implicit2'&&!extends3D(e))withGPU('lines',()=>drawImplicit2(e,kind,true));
+   else if(kind==='curve3')withGPU('lines',()=>sampleCurve(e,true));
    else if(kind==='vector3')withGPU('vectors',()=>drawVec(e,true,false));
    else if(kind==='field3')withGPU('vectors',()=>drawVec(e,true,true));
    else if(kind==='field2')withGPU('vectors',()=>drawVec(e,true,true,true));

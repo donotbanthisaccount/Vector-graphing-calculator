@@ -15,6 +15,7 @@ let count=0;
 const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
 let domainBounds=[-10,10];
 const plotBounds=()=>domainBounds;
+const bounds=()=>domainBounds;
 const project2=(x,y)=>[CW/2+x*40,CH/2-y*40],project3=(x,y,z)=>[CW/2+x*40,CH/2-y*40,z];
 function scopeSample(fn,valid=()=>true){return sx=>{const y=fn(sx);return {sx,sy:y,y,x:sx,valid:Number.isFinite(y)&&valid(sx)}}}
 const peak=vgAdaptiveGraphSegments(scopeSample(x=>300-200*Math.exp(-Math.pow((x-101)/.8,2))),200,600);
@@ -54,6 +55,13 @@ const plane=tuple('r(t)=<t,t*t,0>');expressions=[{...plane,id:1}];rebuildDefinit
 check('planar curve certified',compiledCurveEvaluator(plane).vgZeroZ===true);
 const notPlane=tuple('r(t)=<t,0,t*(t-1)*(t+1)*(t-2.371)>');expressions=[{...notPlane,id:1}];rebuildDefinitions();
 check('four coincident zeros do not prove planar',!compiledCurveEvaluator(notPlane).vgZeroZ);
+const planarSine=vgFunctionGraph(tuple('y=sinx'),true);
+check('sine renders as a curve on z=0',planarSine.segments.length>0&&planarSine.segments.every(segment=>segment.every(p=>p[2]===0)));
+const planarPole=vgFunctionGraph(tuple('y=1/x'),true);
+check('planar curve does not cross the pole',!planarPole.segments.some(([a,b])=>a[0]<CW/2&&b[0]>CW/2));
+domainBounds=[1,10];
+check('plane outside the plot box is clipped',vgFunctionGraph(tuple('y=sinx'),true).segments.length===0);
+domainBounds=[-10,10];
 const doc={format:'VectorGraph project',version:1,workspace:{expressions:[{id:1,text:'y=x',color:'#123456',show:true}],constants:[],mode:'2d',view:{pan:{x:0,y:0,z:0},scale:1},numberSettings:{exact:true,decimal:false},renderModes:{lines:'gpu'},settingBindings:{quality:'42'}}};
 check('valid workspace unchanged',validateProject(doc)===doc.workspace);
 for(const bad of [{view:{pan:{x:'Infinity'}}},{quality:'bad'},{renderModes:{lines:'invalid'}},{settingBindings:{quality:{}}},{view:[]}]){
