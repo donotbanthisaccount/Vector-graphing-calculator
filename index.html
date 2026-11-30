@@ -1105,7 +1105,7 @@ function rebuildDefinitions(){
   if(def.kind==='function'){
    if(def.accent||looksVector(def.rhs)||vectorCalculusNotation(def.rhs))storeVectorDefinition({...def,id:entry.id});
    else if(!FUN[def.name]&&!CALC_NAMES.has(def.name))userFunctions.set(def.name,{...def,id:entry.id});
-  }else if(def.kind==='constant'&&!isAxis(def.name)&&!['pi','e','i','j','k'].includes(def.name)&&!FUN[def.name]){
+  }else if(def.kind==='constant'&&!isAxis(def.name)&&!['pi','e'].includes(def.name)&&(!/^[ijk]$/.test(def.name)||!def.accent&&!looksVector(def.rhs)&&!isPointDefinition(entry.text,def))&&!FUN[def.name]){
    if(isPointDefinition(entry.text,def)){pointDefs.set(def.name,{...def,id:entry.id});storeVectorDefinition({...def,id:entry.id})}
    else if(def.accent||looksVector(def.rhs)||vectorCalculusNotation(def.rhs))storeVectorDefinition({...def,id:entry.id});
    else scalarDefs.set(def.name,{...def,id:entry.id});
@@ -1358,6 +1358,7 @@ function latexPlain(source){
  s=s.replace(/\\left\s*(?:\||\\lvert(?![A-Za-z]))/g,'abs(').replace(/\\right\s*(?:\||\\rvert(?![A-Za-z]))/g,')');
  s=s.replace(/\\(?:left|right)(?![a-zA-Z])/g,'').replace(/\\(?:displaystyle|textstyle|,|;|!|quad|qquad)(?![a-zA-Z])/g,'');
  s=s.replace(/\\operatorname\s*\{([a-zA-Z0-9]+)\}/g,'$1').replace(/\\mathrm\s*\{([a-zA-Z0-9]+)\}/g,'$1');
+ s=s.replace(/\\(imath|jmath|i|j|k)(?![A-Za-z])/g,(_,n)=>n[0]);
  s=s.replace(/\\(?:langle|rangle)/g,'');
  // Accept plain-text log_2x as well as LaTeX \log_{2}{x}.
  s=s.replace(/(^|[^\\A-Za-z_])log\s*_(?=\s*(?:\{|\d))/g,(_,prefix)=>prefix+'\\log_');
@@ -1466,7 +1467,7 @@ function topVectorOperator(s,kind){
 }
 function vectorOperand(raw){
  if(String(raw).trim()==='O')return true;
- const a=vectorNotationPlain(raw).trim();return /^⟨|^UNIT\(|^VGDERIV\(|^FRAME[TNB]\(|^cross\s*\(|^[ijk]$/.test(a)||/^\\(?:vec|hat|widehat)\b/.test(raw.trim())||vectorDefs.has((a.match(/^([A-Za-z][A-Za-z0-9_]*)\s*(?:\(|$)/)||[])[1]);
+ const a=vectorNotationPlain(raw).trim();return /^⟨|^UNIT\(|^VGDERIV\(|^FRAME[TNB]\(|^cross\s*\(|^VGBASIS_[IJK]$/.test(a)||/^\\(?:vec|hat|widehat)\b/.test(raw.trim())||vectorDefs.has((a.match(/^([A-Za-z][A-Za-z0-9_]*)\s*(?:\(|$)/)||[])[1]);
 }
 function dotOperands(raw){
  const a=vectorNotationPlain(raw),m=/^dot\s*\((.*)\)$/.exec(a);
@@ -1547,6 +1548,10 @@ function vectorNotationPlain(source){
  // Aliases \\i, \\j, \\k, as well as canonical \\imath and \\jmath.
  s=s.replace(/\\(?:imath|jmath)(?![A-Za-z])/g,m=>m==='\\imath'?'i':'j');
  s=s.replace(/\\([ijk])(?![a-zA-Z])/g,'$1');
+ // Preserve explicitly accented basis letters across recursive normalization.
+ // A plain i, j or k is never promoted to a basis vector.
+ s=s.replace(/\\(?:hat|widehat|vec|overrightarrow)\s*(?:\{\s*([ijk])\s*\}|([ijk])(?![A-Za-z]))/g,(_,a,b)=>'VGBASIS_'+(a||b).toUpperCase());
+ s=s.replace(/([ijk])[\u0302\u20d7]|[îĵ]/g,(m,a)=>'VGBASIS_'+(a||(m==='î'?'i':'j')).toUpperCase());
  s=s.replace(/\\(?:vec|overrightarrow|mathbf|boldsymbol|mathrm)\s*\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}/g,'$1');
  s=s.replace(/\\(?:vec|overrightarrow|mathbf|boldsymbol)\s*([A-Za-z])(?![A-Za-z])/g,'$1');
  // A hat always normalizes whatever vector-valued subexpression it encloses.
@@ -1590,11 +1595,8 @@ function looksVector(text){
  const crossed=topVectorOperator(s,'cross');if((crossed&&crossed.every(vectorOperand))||/^cross\s*\(/.test(s))return true;
  if(/^([A-Za-z][A-Za-z0-9_]*)\s*\(/.test(s)&&vectorDefs.has(s.match(/^([A-Za-z][A-Za-z0-9_]*)/)[1]))return true;
  if(s.includes('⟨')||s.includes('⟩')||/\b(?:UNIT|VGDERIV|FRAMET|FRAMEN|FRAMEB)\(/.test(s))return true;
- // pi is a reserved scalar token, not the implied product p*i.
-  const basisText=s.replace(/\bpi\b/g,'0');
-  if(/(?:^|[+\-])\s*(?:[0-9.]+|[a-zA-Z]|\([^)]*\))?\s*\*?\s*[ijk](?![a-zA-Z_])/.test(basisText))return true;
- if(/(?:^|[^a-zA-Z0-9_])(?:[+-]?\s*(?:(?:\d+(?:\.\d*)?)|\([^)]+\)|[a-z])\s*\*?\s*)?\b[ijk]\b/.test(basisText))return true;
- if(/^\s*[ijkv]\s*$/.test(s))return true;
+ if(/VGBASIS_[IJK](?![A-Za-z0-9_])/.test(s))return true;
+ if(/^\s*v\s*$/.test(s))return true;
  if(/^\s*[-+]?\s*[a-zA-Z][a-zA-Z0-9_]*\s*$/.test(s)&&vectorDefs.has(s.replace(/^\s*[-+]?\s*/,'')))return true;
  const clean=s.replace(/^\s*[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?\s*=/,'').trim();
  return splitComponents(clean).length>1;
@@ -1662,10 +1664,10 @@ function evalVector(text,coords,seen=new Set()){
  if(unit)return vecScale(vecNorm(evalVector(unit[1],coords,seen)),sign);
  const frame=frameReference(s);
  if(frame)return vecScale(frenetFrame(frame.name,evaluate(compiled(frame.arg),coords),frame.which,seen,coords).vector,sign);
- const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};
+ const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
  if(basis[s])return vecScale(basis[s],sign);
  // Scalar coefficient adjacent to basis/hat/arrow, including a\\hat{i}, (2+t)\\hat{j}, 3\\vec{k}.
- let implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|FRAME[TNB]\([^()]*\)|[ijk])$/.exec(s);
+ let implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|FRAME[TNB]\([^()]*\)|VGBASIS_[IJK])$/.exec(s);
  if(implied){try{
   let coefficient=implied[1].trim().replace(/\*$/,'').trim();
   if(coefficient){let val=evaluate(compiled(coefficient),coords);
@@ -1760,7 +1762,7 @@ function vectorVariableNames(text){
  // Detect scalar coefficients preceding basis symbols, including the implicit products
  // t\\hat{i}, x\\vec{j}, 2xUNIT(k), as well as ordinary sin(t) coefficients.
  const separated=clean.replace(/([xyzt])(?=UNIT\()/g,'$1*')
-  .replace(/([xyzt])(?=[ijk](?![a-zA-Z]))/g,'$1*');
+  .replace(/([xyzt])(?=VGBASIS_[IJK])/g,'$1*');
  for(const token of separated.match(/\b(?:x|y|z|t)\b/g)||[])names.add(token);
  return names;
 }
@@ -1788,7 +1790,7 @@ function latexForDisplay(s){
 function presentation(entry){
  // Show exactly what the user typed. Inference must never silently add y= or z=.
  let raw=String(entry.text||'').trim();
- return latexForDisplay(raw).replace(/\\([ijk])(?![a-zA-Z])/g,(_,a)=>a==='i'?'\\hat{\\imath}':a==='j'?'\\hat{\\jmath}':'\\hat{k}');
+ return latexForDisplay(raw).replace(/\\([ijk])(?![a-zA-Z])/g,'$1');
 }
 
 function vgDisplayFractions(latex){
@@ -2587,8 +2589,55 @@ function vgAdjacentTrigExit(source,at,cursor){
  try{checkVariables(compiled(without.slice(open+1,at)));}catch{return at;}
  return end;
 }
+// An integral's differential terminates the integrand, not the innermost
+// invisible argument, exponent, radical or fraction denominator. Move it
+// across completed braces only when a previously unfinished integral can
+// actually be parsed with the differential at that level.
+function vgIntegralDifferentialExit(text,cursor){
+ if(text[cursor]!=='}'||cursor<2)return null;
+ const match=/d([A-Za-z])$/.exec(text.slice(0,cursor));
+ if(!match||text[match.index-1]==='\\')return null;
+ const start=match.index,prefix=text.slice(0,start);
+ // Preserve a declared identifier, e.g. a parameter named adx.
+ const identifier=/[A-Za-z_][A-Za-z0-9_]*$/.exec(text.slice(0,cursor))?.[0];
+ if(identifier&&(scalarDefs.has(identifier)||userFunctions.has(identifier)||vectorDefs.has(identifier)||hatVectorDefs.has(identifier)||pointDefs.has(identifier)))return null;
+ const pairs=easyMathPairs(text);
+ const integrals=[...prefix.matchAll(/\\int(?![A-Za-z])/g)].reverse();
+ if(!integrals.length)return null;
+ let end=cursor;
+ for(;text[end]==='}';end++){
+  const open=pairs.get(end);
+  if(open===undefined||open>=start||!text.slice(open+1,start).trim())break;
+  // The first invisible brace must contain a completed expression; later
+  // braces can contain nested slots. Never skip a missing argument.
+  const before=text.slice(open+1,start).trim();
+  if(/[+\-*/^=<>.,]$/.test(before)||/\{\s*\}/.test(before))break;
+  const closers=text.slice(cursor,end+1);
+  const unfinished=prefix+closers,complete=unfinished+match[0];
+  for(const integral of integrals){
+   const at=integral.index;
+   try{vgBigOperators(unfinished.slice(at));continue;}catch(error){
+    if(!String(error.message).startsWith('End the integral with'))continue;
+   }
+   try{
+    // The entire candidate must be a single integral. A closed integral
+    // followed by unrelated text or a mismatched outer brace cannot qualify.
+    const candidate=complete.slice(at),rewritten=vgBigOperators(candidate);
+    if(!/^(?:integral\(|__vgop\d+\()/.test(rewritten))continue;
+    let depth=0,closed=false;
+    for(const ch of rewritten){if(ch==='(')depth++;else if(ch===')'&&!--depth){if(closed)throw Error('Extra expression');closed=true;}else if(closed&&!/\s/.test(ch))throw Error('Extra expression');}
+    if(!closed||depth!==0)continue;
+    compiled(candidate);
+    return {start,end:end+1,latex:closers+match[0]};
+   }catch{}
+  }
+ }
+ return null;
+}
 function mathEditorAutocommands(input){
  const cursor=input.selectionStart??input.value.length,left=input.value.slice(0,cursor);
+ const differential=vgIntegralDifferentialExit(input.value,cursor);
+ if(differential){mathEditorReplace(input,differential.start,differential.end,differential.latex,differential.latex.length);return true;}
  const rel=left.match(/(?:<=|>=)$/);if(rel){const tex=rel[0]==='<='?'\\le ':'\\ge ';mathEditorReplace(input,cursor-2,cursor,tex,tex.length);return true;}
 
  for(const [word,latex,offset] of [['partial','\\partial ',9],['nabla','\\nabla ',7],['del','\\nabla ',7],['forall','\\forall ',8],['intersection','\\cap ',5],['union','\\cup ',5],['cap','\\cap ',5],['cup','\\cup ',5],['infinity','\\infty ',7],['sum','\\sum_{}^{}',6],['prod','\\prod_{}^{}',7],['int','\\int_{}^{}',6],['lim','\\lim_{}',6],['to','\\to ',4]]){
@@ -2597,13 +2646,27 @@ function mathEditorAutocommands(input){
  for(const [word,latex] of [['cross','\\times '],['dot','\\cdot '],...Object.keys(greekSymbols).filter(n=>n!=='xi').sort((a,b)=>b.length-a.length).map(n=>[n,n==='omicron'?'ο':'\\'+n+' '])]){
   if(left.endsWith(word)&&(!/[\\A-Za-z]/.test(left.charAt(left.length-word.length-1))||(['dot','cross'].includes(word)&&(vectorDefs.has(left.slice(0,-word.length))||left.slice(0,-word.length).endsWith('\\rangle'))))){const at=cursor-word.length;mathEditorReplace(input,at,cursor,latex,latex.length);input._easyAuto={start:at,cursor:at+latex.length,latex,undo:word.slice(0,-1)};return true;}
  }
- // Longest names first. A leading letter is part of the name, not multiplication.
+ // Allow a function after an implicit product of known scalar symbols,
+ // while protecting explicit LaTeX commands and declared identifiers.
+ function implicitScalarPrefix(at,name){
+  if(!['sin','cos','tan','sec','csc','cot','sinh','cosh','tanh','asin','acos','atan','asinh','acosh','atanh','arcsin','arccos','arctan','arcsinh','arccosh','arctanh','ln','log','exp'].includes(name))return false;
+  const m=/[A-Za-z_][A-Za-z0-9_]*$/.exec(left.slice(0,at));
+  if(!m||left[m.index-1]==='\\')return false;
+  const whole=m[0]+name;
+  if(scalarDefs.has(whole)||userFunctions.has(whole)||vectorDefs.has(whole)||hatVectorDefs.has(whole)||pointDefs.has(whole))return false;
+  const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
+  try{
+   const tokens=tokenize(m[0]);
+   return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
+  }catch{return false;}
+ }
+ // Longest names first; known scalar prefixes can be implicit multiplication.
  for(const name of Object.keys(easyFunctionWords).sort((a,b)=>b.length-a.length)){
   if(!left.endsWith(name))continue;
   const at=cursor-name.length,templ=easyFunctionTemplate(name);
   const trig=/^(?:sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|asin|acos|atan|asinh|acosh|atanh|arcsin|arccos|arctan|arcsinh|arccosh|arctanh|log)$/.test(name);
   const end=trig?vgAdjacentTrigExit(input.value,at,cursor):at;
-  if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))){
+  if(end>at||!/[\\A-Za-z]/.test(left.charAt(at-1))||implicitScalarPrefix(at,name)){
    const closers=input.value.slice(cursor,cursor+end-at);
    mathEditorReplace(input,at,cursor+end-at,closers+templ.latex,closers.length+templ.offset);
    input._easyAuto={start:end,cursor:end+templ.offset,latex:templ.latex,undo:name.slice(0,-1),name};
@@ -3100,9 +3163,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>exactVector(p,env))));
    const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
    if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
-   const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};
+   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
    if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
-   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|[ijk])$/.exec(s);
+   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
    if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(exactScale(exactVector(implied[2],env),k));}catch{}}
    let depth=0;
    for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
@@ -3750,19 +3813,18 @@ const unit=()=>{
 };
 const viewHalf=a=>span/(scale*axisZoom[a]);
 const bounds=a=>[pan[a]-viewHalf(a),pan[a]+viewHalf(a)];
-// The mathematical box controls 3D; the actual 2D viewport may be wider or
-// taller because X and Y deliberately share one pixels-per-unit scale.
+// The mathematical box controls 3D; actual 2D bounds follow the independent X/Y projection.
 function visible2DBounds(axis){
  if(axis==='z')return [0,0];
- const half=(axis==='x'?CW:CH)/(2*pixelPerUnit2D());
+ const half=axis==='x'?CW/(2*screenX()):CH/(2*screenY());
  return [pan[axis]-half,pan[axis]+half];
 }
 const plotBounds=(axis,is3)=>is3?bounds(axis):visible2DBounds(axis);
 
-// Uniform 2D units: preserve circles under rectangular window shapes.
-const pixelPerUnit2D=()=>Math.min(CW/(2*viewHalf('x')),CH/(2*viewHalf('y')));
-const screenX=()=>pixelPerUnit2D();
-const screenY=()=>pixelPerUnit2D();
+// Fit equal units to the shorter viewport dimension, then apply independent axis zoom.
+const pixelPerUnit2D=()=>Math.min(CW,CH)*scale/(2*span);
+const screenX=()=>pixelPerUnit2D()*axisZoom.x;
+const screenY=()=>pixelPerUnit2D()*axisZoom.y;
 const clampInt=(x,lo,hi,otherwise)=>Number.isFinite(+x)?Math.max(lo,Math.min(hi,Math.round(+x))):otherwise;
 const numberSettings={decimals:4,scientific:3,exact:true,decimal:true};
 function formatNumber(input){
@@ -4139,10 +4201,10 @@ function compiledCurveEvaluator(entry){
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
   if(components.length===2||components.length===3){try{const asts=components.map(q=>compiled(q));return tagged(p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]},asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0)}catch{return null}}
-  const basis={i:[1,0,0],j:[0,1,0],k:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='k');
+  const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
-  const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|[ijk])$/.exec(s);
-  if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^[ijk]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
+  const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
+  if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
   return null;
  }
  let fn;try{fn=make(source)}catch{}
@@ -4455,7 +4517,7 @@ function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
  const n=Math.max(3,Math.min(12,Math.round(density)));
  // In 2D, field density is per world-distance rather than per unscaled bounds.
  // A wide viewport receives proportionally more columns instead of dead margins.
- const xWidth=is3?2*viewHalf('x'):CW/pixelPerUnit2D(),yWidth=is3?2*viewHalf('y'):CH/pixelPerUnit2D();
+ const xWidth=is3?2*viewHalf('x'):CW/screenX(),yWidth=is3?2*viewHalf('y'):CH/screenY();
  const basis=Math.max(1e-9,Math.min(xWidth,yWidth));
  const nx=is3?n:Math.max(3,Math.min(65,Math.round(n*xWidth/basis)));
  const ny=is3?n:Math.max(3,Math.min(65,Math.round(n*yWidth/basis)));
@@ -5497,6 +5559,11 @@ function typingTarget(el){return !!(el&&el.closest&&el.closest('input,textarea,s
 window.addEventListener('keydown',e=>{if(typingTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;const a=e.key.toLowerCase();if(!e.repeat&&a==='d'){e.preventDefault();mode=mode==='3d'?'2d':'3d';updateMode();return;}if(!e.repeat&&a==='m'){e.preventDefault();$(sidebarCollapsed?'reopenSidebar':'collapseSidebar').click();return;}if(!e.repeat&&/^[1-9]$/.test(a)){const row=$('expressions').children[Number(a)-1];if(row){e.preventDefault();if(sidebarCollapsed)$('reopenSidebar').click();enterExpressionEdit(row,row.querySelector('.latex-input'));row.scrollIntoView({block:'nearest'});}return;}if('xyz'.includes(a)&&a.length===1){pressedAxes.add(a);axisStatus();e.preventDefault()}});
 window.addEventListener('keyup',e=>{if('xyz'.includes(e.key.toLowerCase())&&e.key.length===1){pressedAxes.delete(e.key.toLowerCase());axisStatus()}});
 window.addEventListener('blur',()=>{pressedAxes.clear();axisStatus()});
+function zoomBy(mult){
+ const keys=activeAxisNames();
+ if(keys.length){for(const key of keys)axisZoom[key]=Math.max(1e-8,Math.min(1e8,axisZoom[key]*mult));}
+ else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
+}
 function moveConstrained(dx,dy){
  const keys=activeAxisNames().length<=2?activeAxisNames():[],u=unit();
  if(mode==='2d'){
@@ -5559,9 +5626,7 @@ canvas.addEventListener('pointermove',e=>{
  else moveConstrained(dx,dy);schedule();save();
 });
 canvas.addEventListener('wheel',e=>{
- e.preventDefault();const mult=Math.exp(-e.deltaY*.0012),keys=activeAxisNames();
- if(keys.length){for(const key of keys)axisZoom[key]=Math.max(1e-8,Math.min(1e8,axisZoom[key]*mult));}
- else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
+ e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0012));
  schedule();save();
 },{passive:false});
 // Download formats are intentionally independent of the display renderer.
