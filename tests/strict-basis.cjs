@@ -23,6 +23,13 @@ for(const [raw,want] of [['\\hat{i}',[1,0,0]],['\\hat{\\imath}',[1,0,0]],['\\wid
 check('bare letters do not evaluate as basis vectors', ['i','j','k'].every(raw=>{try{evalVector(raw,coord);return false}catch{return true}}));
 check('basis field axes',vectorVariableNames('x\\hat{i}+y\\vec{j}').has('x')&&vectorVariableNames('x\\hat{i}+y\\vec{j}').has('y'));
 check('curve evaluator basis',eq(compiledCurveEvaluator({text:'t\\hat{i}+2\\vec{j}'})(coord),[5,2,0]));
+for(const [raw,want] of [['\\hat{i}2',[2,0,0]],['\\hat{i}\\sin(t)',[Math.sin(5),0,0]],['\\vec{j}(2+t)',[0,7,0]],['\\hat{i}(2+3)+4\\vec{k}',[5,0,4]]]){
+ check(raw+' vector classification',looksVector(raw));
+ check(raw+' allows a right-hand scalar',eq(evalVector(raw,coord),want));
+}
+check('right-hand basis product exact',eq(vgExactScalar({k:'exactvector',text:'\\hat{j}3'})?.approx,[0,3,0]));
+const leading=compiledCurveEvaluator({text:'r(t)=\\hat{i}\\sin(t)'});
+check('right-hand basis product is planar',leading.vgZeroZ&&eq(leading(coord),[Math.sin(5),0,0]));
 check('dot product',evaluate(compiled('\\hat{i}\\cdot\\vec{i}'),coord)===1);
 check('cross product',eq(evalVector('\\hat{i}\\times\\hat{j}',coord),[0,0,1]));
 check('magnitude remains vector',evaluate(compiled('|3\\hat{i}+4\\hat{j}|'),coord)===5);
