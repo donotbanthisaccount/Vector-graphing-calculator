@@ -199,5 +199,47 @@ for(const [raw,want] of [
  check('calculus scope '+raw,Math.abs(evaluate(compiled(raw),{x:7})-want)<1e-7);
 }
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+calculusScope+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+
+const typingCorrections=String.raw`
+for(const [keys,raw,value] of [
+ [[...'sqrt(9)','Tab',...'+1'],'\\sqrt{(9)}+1',4],
+ [[...'sqrt9','Tab',...'+1'],'\\sqrt{9}+1',4],
+ [[...'cbrt(-8)','Tab',...'+1'],'\\sqrt[3]{(-8)}+1',-1],
+ [[...'sqrt(9','Tab',...'+1'],'\\sqrt{(9)}+1',4],
+ ['5!!','5!!',15],
+ ['6!!','6!!',48],
+ ['0!!','0!!',1],
+ ['(5!)!','(5!)!',evaluate(compiled('factorial(120)'),{})],
+ ['min(2,5,1)','min(2,5,1)',1],
+ ['hypot(3,4)','hypot(3,4)',5]
+]){
+ const actual=type(keys);
+ check('corrected source '+actual,actual===raw);
+ check('corrected result '+actual,Math.abs(evaluate(compiled(actual),{})-value)<1e-9);
+}
+for(const [raw,message] of [
+ ['sin(1,2)','sin expects 1 argument'],
+ ['sin()','sin expects 1 argument'],
+ ['pow(2)','pow expects 2 arguments'],
+ ['clamp(1,2,3,4)','clamp expects 3 arguments'],
+ ['max()','max expects at least one argument'],
+ ['\\lim_{x\\to0}\\sin(2\\pi/x)','Limit did not converge'],
+ ['\\lim_{x\\to0^{+}}\\sin(2\\pi/x)','Limit did not converge'],
+ ['\\lim_{x\\to\\infty}\\sin(2\\pi x)','Limit did not converge'],
+ ['\\lim_{x\\to0}\\frac{|x|}{x}','Left and right limits disagree']
+]){
+ let error='';
+ try{evaluate(compiled(raw),{});}catch(e){error=e.message;}
+ check('reject '+raw+' with '+error,error.startsWith(message));
+}
+for(const [raw,value] of [
+ ['\\lim_{x\\to0}\\frac{\\sin(x)}{x}',1],
+ ['\\lim_{x\\to0^{+}}\\sqrt{x}',0],
+ ['\\lim_{x\\to\\infty}\\frac{x+1}{x}',1],
+ ['\\lim_{x\\to0}x\\sin(2\\pi/x)',0]
+]){
+ check('convergent limit '+raw,Math.abs(evaluate(compiled(raw),{})-value)<1e-6);
+}
+`;
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+calculusScope+typingCorrections+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");

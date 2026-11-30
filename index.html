@@ -912,8 +912,18 @@ function vgRealRoot(x,n){
  return Math.pow(x,1/n);
 }
 function cardinalTrig(x,kind){const q=Math.round(x/(Math.PI/2));if(Number.isFinite(x)&&Math.abs(q)<=1000000&&x===q*(Math.PI/2)){const i=((q%4)+4)%4;return (kind==='sin'?[0,1,0,-1]:[1,0,-1,0])[i]}return Math[kind](x)}
-function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},sinc:x=>x===0?1:Math.sin(x)/x};}
+function vgDoubleFactorial(n){
+ if(!Number.isSafeInteger(n)||n<-1)return NaN;
+ let result=1;
+ for(let i=n;i>1;i-=2){
+  result*=i;
+  if(!Number.isFinite(result))return NaN;
+ }
+ return result;
+}
+function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
 const FUN=vgMathFunctions();
+const vgBuiltinArity=new Map(Object.entries(FUN).map(([name,fn])=>[name,fn.length]));
 const c=v=>({k:'n',v}), v=s=>({k:'v',s}), op=(s,a,b)=>({k:'o',s,a,b}), call=(s,...args)=>({k:'f',s,args});
 let scalarDefs=new Map(),scalarVals=Object.create(null),vectorDefs=new Map(),hatVectorDefs=new Map(),pointDefs=new Map(),userFunctions=new Map(),frameTime=0,cloudAppearance='density',cloudOpacity=.76,cloudThreshold=0,vectorLengthScale=1,fieldLengthMode='actual',fieldGridMode='box',fieldDensity=6,fieldFixedFraction=.14,fieldRelativeFraction=.22;
 let constants=[],cubeSize=.285,cameraDistance=9,sidebarWidth=410,sidebarCollapsed=false,settingBindings=Object.create(null),positiveColor='#e95747',negativeColor='#2874c1',drawnPointHits=[],selectedPointId=null,hoveredPointId=null;
@@ -958,9 +968,39 @@ function vgSeries(f,lo,hi,product){
  if(hi===Infinity)throw Error('Series did not converge within 200,000 terms');return z;
 }
 function vgLimit(f,target,side=0){
- function one(dir){let vals=[],last=NaN,stable=0;for(let k=1;k<=13;k++){const h=10**(-k),x=Number.isFinite(target)?target+dir*h*Math.max(1,Math.abs(target)):Math.sign(target)/h;if(x===target)break;const y=f(x);if(!Number.isFinite(y))continue;vals.push(y);if(vals.length>=3){const [a,b,c]=vals.slice(-3),d=c-2*b+a,est=Math.abs(d)>1e-30?c-(c-b)**2/d:c;if(Number.isFinite(est)&&Number.isFinite(last)&&Math.abs(est-last)<1e-7*Math.max(1,Math.abs(est))&&Math.abs(c-b)<1e-3*Math.max(1,Math.abs(est)))stable++;else stable=0;if(stable>=2)return est;last=est}}
- throw Error('Limit did not converge to a finite value numerically');}
- if(!Number.isFinite(target)||side)return one(side||1);const a=one(-1),b=one(1);if(Math.abs(a-b)>1e-6*Math.max(1,Math.abs(a),Math.abs(b)))throw Error('Left and right limits disagree');return (a+b)/2;
+ const failure='Limit did not converge to a finite value numerically';
+ const agrees=(a,b,tolerance)=>Math.abs(a-b)<=tolerance*Math.max(1,Math.abs(a),Math.abs(b));
+ function sample(dir,offset){
+  const values=[];
+  let last=NaN,stable=0;
+  for(let k=1;k<=13;k++){
+   const h=offset*10**(-k);
+   const x=Number.isFinite(target)?target+dir*h*Math.max(1,Math.abs(target)):Math.sign(target)/h;
+   if(x===target)break;
+   const y=f(x);
+   if(!Number.isFinite(y)){values.length=0;stable=0;last=NaN;continue;}
+   values.push(y);
+   if(values.length<3)continue;
+   const [a,b,c]=values.slice(-3),d=c-2*b+a;
+   const estimate=Math.abs(d)>1e-30?c-(c-b)**2/d:c;
+   const settled=Number.isFinite(estimate)&&agrees(estimate,last,1e-7)&&agrees(b,c,1e-3);
+   stable=settled?stable+1:0;
+   if(stable>=2)return estimate;
+   last=estimate;
+  }
+  throw Error(failure);
+ }
+ function one(dir){
+  // Independent geometric sequences reduce false convergence from sampling
+  // an oscillation at the same phase over and over.
+  const a=sample(dir,1),b=sample(dir,Math.SQRT2);
+  if(!agrees(a,b,1e-6))throw Error(failure);
+  return a/2+b/2;
+ }
+ if(!Number.isFinite(target)||side)return one(side||1);
+ const a=one(-1),b=one(1);
+ if(!agrees(a,b,1e-6))throw Error('Left and right limits disagree');
+ return a/2+b/2;
 }
 function evaluateScalarCalculus(a,p){
  if(a.k==='divergence'){
@@ -1188,7 +1228,7 @@ function tokenize(input){
  for(let i=0;i<input.length;){
   if(/\s/.test(input[i])){i++;continue;}
   const frag=input.slice(i);
-  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|([+*\/^(),!-]))/.exec(frag);
+  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
   if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);
   // Split numeric shorthand before the identifier lexer consumes the digits.
   const fn=/^(ln|log|exp)(?=\d|\.\d)/.exec(frag);
@@ -1302,8 +1342,25 @@ function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, t
   if(args.length!==7||args[1].k!=='v'||args[4].k!=='v')throw Error('Use doubleintegral(f,x,xMin,xMax,y,yMin,yMax)');
   return {k:'doubleintegral',expr:calcTargetAST(args[0]),variables:[args[1].s,args[4].s],bounds:[args[2],args[3],args[5],args[6]]};
  }
- return userFunctions.has(name)?expandFunction(name,args):call(name,...args)}return v(name)}if(peek()==='('){take('(');const a=expr();take(')');return a}throw Error('Expected number, variable or function')}
- function power(){let a=primary();while(peek()==='!'){take('!');a=call('factorial',a)}if(peek()==='^'){take('^');a=op('^',a,unary())}return a}function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
+ if(userFunctions.has(name))return expandFunction(name,args);
+ if(vgBuiltinArity.has(name)){
+  const variadic=['min','max','hypot'].includes(name);
+  const expected=vgBuiltinArity.get(name);
+  if(variadic?args.length===0:args.length!==expected){
+   throw Error(variadic?name+' expects at least one argument':name+' expects '+expected+(expected===1?' argument':' arguments'));
+  }
+ }
+ return call(name,...args)}return v(name)}if(peek()==='('){take('(');const a=expr();take(')');return a}throw Error('Expected number, variable or function')}
+ function power(){
+  let a=primary();
+  while(peek().startsWith('!')){
+   const symbol=peek();
+   if(symbol.length>2)throw Error('Use ! for factorial or !! for double factorial');
+   take(symbol);a=call(symbol==='!'?'factorial':'doublefactorial',a);
+  }
+  if(peek()==='^'){take('^');a=op('^',a,unary());}
+  return a;
+ }function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
 function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:Math.pow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
 // Only erase operands when their real-domain validity is known.
 function vgTotalReal(a){
@@ -2598,15 +2655,26 @@ function easyLeftTerm(source,cursor){
  while(start<cursor&&/\s/.test(source[start]))start++;
  return {start,end:cursor,text:source.slice(start,cursor)};
 }
+function vgRadicalExit(text,at,pairs){
+ if(text[at]!=='}')return at;
+ const open=pairs.get(at);
+ if(open===undefined||!text.slice(open+1,at).trim())return at;
+ const indexEnd=text.slice(0,open).trimEnd().length-1;
+ const indexOpen=text[indexEnd]===']'?pairs.get(indexEnd):undefined;
+ const before=text.slice(0,indexOpen??open);
+ return /\\sqrt\s*$/.test(before)?at+1:at;
+}
 function easyMathStructuralKey(input,key){
  if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
  if(key==='Tab'){
   const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
-  const closer=(text[at]===')'||text[at]===']')&&easyMathPairs(text).has(at);
+  const pairs=easyMathPairs(text);
+  const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
   if(sized||closer){
-   const end=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   const after=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   const end=vgRadicalExit(text,after,pairs);
    input._easyAuto=null;input._easyAccent=null;input._vgGhost=null;
    input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
   }
@@ -2652,7 +2720,8 @@ function easyMathStructuralKey(input,key){
     return move(f.denStart+Math.min(at-f.numStart,f.denEnd-f.denStart));
    if(key==='Tab'&&at>=f.denStart&&at<=f.denEnd)return move(f.end);
   }
-  return false;
+  const exit=key==='Tab'?vgRadicalExit(text,at,pairs):at;
+  return exit!==at?move(exit):false;
  }
  if(key==='ArrowLeft'||key==='ArrowRight'){
   for(const f of limits){if(key==='ArrowRight'){if(at===f.start)return move(f.lo);if(at===f.L||at===f.H)return move(f.end)}else{if(at===f.end)return move(f.lo===f.L?f.L:f.L);if(at===f.lo||at===f.hi)return move(f.start)}}
