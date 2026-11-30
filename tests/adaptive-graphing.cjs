@@ -11,6 +11,7 @@ const curve=take('function curveDomain(', '// Render the intersection of a spati
 const graph=take('function vgAdaptiveGraphSegments(', '// Integer powers and quotients');
 const validation=take('function validateProject(', "$('saveProject').onclick=");
 const reorder=take('function vgReorderExpressions(','function vgConnectRowHandle(');
+const legend=take('function vgSampleLegendRange(','function vgVisibleLegendRange(');
 const tests=String.raw`
 let count=0;
 const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
@@ -73,7 +74,14 @@ const reordered=(ids,target,after)=>vgReorderExpressions(rows,new Set(ids),targe
 check('group drop preserves original row order',reordered([4,2],5,true)==='1,3,5,2,4');
 check('group can move upward',reordered([4,5],1,false)==='4,5,1,2,3');
 check('drop inside contiguous group is a no-op',reordered([2,3],2,true)==='1,2,3,4,5');
+const shiftedRange=vgSampleLegendRange(([x,y,z])=>5+3*x-2*y+z,3);
+check('legend uses signed bounds, not a symmetric magnitude',shiftedRange[0]===3&&shiftedRange[1]===9);
+const interiorRange=vgSampleLegendRange(([x,y])=>3+(x-.271)**2+(y-.419)**2,2);
+check('legend refines an off-grid minimum',Math.abs(interiorRange[0]-3)<1e-10);
+const restrictedRange=vgSampleLegendRange(([x,y])=>x>.32?x+y:NaN,2);
+check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.32)<1e-7&&restrictedRange[1]===2);
+check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+validation+'\n'+reorder+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');
