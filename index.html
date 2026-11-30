@@ -512,10 +512,22 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 .expression-style .vg-style-toggle:focus-visible{outline:2px solid #3299ff;outline-offset:1px}
 .expression-style .vg-size-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 .expression-style .vg-size-row .vg-size{display:inline-flex;align-items:center;gap:6px;margin:0}
-.expression-style .vg-size-row .vg-size input[type=number]{width:52px}
 .expression-style .vg-opacity-row{grid-template-columns:max-content minmax(0,1fr) 37px;gap:8px}
 .expression-style .vg-opacity-row input[type=range]{margin-inline:0}
 
+
+.expression-style .vg-size-row .vg-size{justify-content:flex-start;flex:0 0 auto;white-space:nowrap}
+.expression-style .vg-size-row .vg-size input[type=number]{width:43px;appearance:textfield;padding-inline:3px}
+.expression-style .vg-size-row input::-webkit-inner-spin-button,.expression-style .vg-size-row input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.expression-style .vg-field-colors{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.expression-style .vg-field-colors label{gap:5px;margin:0}
+.expression-style .vg-field-colors input[type=color]{width:40px}
+#expressions .vg-row-handle{cursor:grab;user-select:none}
+#expressions .vg-row-handle[aria-pressed="true"]{background:#2674b7;color:#fff;border-color:#2674b7}
+#expressions .expr.vg-drop-before{box-shadow:inset 0 2px #4f96d3}
+#expressions .expr.vg-drop-after{box-shadow:inset 0 -2px #4f96d3}
+.vg-sidebar-tools{padding-inline:14px}
+.mathkeys-wrap summary{cursor:pointer;margin-bottom:6px}
 </style></head>
 <body class="dark-ui">
 <div class="app">
@@ -530,12 +542,12 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <section class="section constants-section"><div class="sectiontitle"><h2>Constants</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearConstants" type="button" title="Clear constants">Clear</button><button class="btn ghost" id="addConstants" type="button" aria-label="Add constant" title="Add constant">+</button></div></div>
 <div aria-label="Compact constant expressions" id="constants"></div></section>
 <section class="section expression-section">
-<div class="sectiontitle"><h2>Expressions</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearExpressions" type="button" title="Clear expressions">Clear</button><button class="btn ghost" id="add" type="button" aria-label="Add expression" title="Add expression">+</button></div></div>
+<div class="sectiontitle"><h2>Expressions</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearExpressions" type="button" title="Clear expressions">Clear</button><button class="btn ghost" id="add" type="button" aria-label="Add expression" title="Add expression">↓</button></div></div>
 <div aria-label="Graph expressions" id="expressions"></div>
-<button class="btn add-row-bottom" id="addBottom" type="button" aria-label="Add expression" title="Add expression">+</button>
-<div class="mathkeys-wrap"><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></div>
-<details class="examples"><summary>▸ Examples &amp; graph presets</summary><div class="preset"><label class="fieldlabel" for="preset">Load a graph</label><select id="preset"><option value="">Choose an example…</option><option value="showcase">3D: Vector-field &amp; surface showcase</option><option value="basis">3D: i, j, k and normalized vectors</option><option value="frenet">3D: Frenet T̂, N̂, B̂ frame</option><option value="cloud">3D: f(x,y,z)=xyz · scalar cloud</option><option value="slice">2D: field heatmap and z=0 contour</option><option value="surface">3D: Ripple surface</option><option value="saddle">3D: Saddle + gradient</option><option value="helix">3D: Helix</option><option value="field">3D: Rotating vector field</option><option value="sine">2D: Sine and parabola</option><option value="circle">2D: Implicit circle</option><option value="param2">2D: Parametric curve</option></select></div></details>
-<details class="examples" id="projectTools"><summary>▸ Project files</summary><div class="actions" style="margin:9px 0"><button class="btn" type="button" id="saveProject">↓ Save project</button><button class="btn" type="button" id="openProject">↑ Open project</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></details>
+<button class="btn add-row-bottom" id="addBottom" type="button" aria-label="Add expression" title="Add expression">↓</button>
+<details class="mathkeys-wrap examples" open><summary>Math keyboard</summary><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></details>
+<div class="examples vg-sidebar-tools"><div class="preset"><label class="fieldlabel" for="preset">Load a graph</label><select id="preset"><option value="">Choose an example…</option><option value="showcase">3D: Vector-field &amp; surface showcase</option><option value="basis">3D: i, j, k and normalized vectors</option><option value="frenet">3D: Frenet T̂, N̂, B̂ frame</option><option value="cloud">3D: f(x,y,z)=xyz · scalar cloud</option><option value="slice">2D: field heatmap and z=0 contour</option><option value="surface">3D: Ripple surface</option><option value="saddle">3D: Saddle + gradient</option><option value="helix">3D: Helix</option><option value="field">3D: Rotating vector field</option><option value="sine">2D: Sine and parabola</option><option value="circle">2D: Implicit circle</option><option value="param2">2D: Parametric curve</option></select></div></div>
+<div class="examples vg-sidebar-tools" id="projectTools"><div class="actions" style="margin:9px 0"><button class="btn" type="button" id="saveProject">↓ Save project</button><button class="btn" type="button" id="openProject">↑ Open project</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
 
 </section>
 
@@ -570,7 +582,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
 <h3>5. Graph and workspace tips</h3><p>Vector length: Actual uses magnitude, Relative scales to the largest visible vector, and Constant makes lengths equal. Grid aligned uses rounded coordinate intervals; Box aligned samples the visible box. Change each field’s density and opacity via its colored circle. In 2D, 3D graphs are sliced at z = 0. GPU rendering automatically falls back to CPU when unavailable.</p>
-<p>Click a colored circle for appearance and visibility options. Outside the editor, press <kbd>D</kbd> to switch dimensions, <kbd>M</kbd> to toggle the sidebar or <kbd>1</kbd>–<kbd>9</kbd> to focus an expression. Use Project files to save editable work, or PNG/SVG to export an image. Numerical calculus is approximate.</p>
+<p>Click a colored circle for appearance and visibility options. Outside the editor, press <kbd>D</kbd> to switch dimensions, <kbd>M</kbd> to toggle the sidebar or <kbd>1</kbd>–<kbd>9</kbd> to focus an expression. Use Save project to save editable work, or PNG/SVG to export an image. Numerical calculus is approximate.</p>
 <h3>6. Copyable LaTeX examples</h3>
 <div class="syntax-grid"><div><strong>Variables &amp; functions</strong><code>a=2</code><code>f(x)=a\sin(x)</code><code>g(x,y)=x^2+y^2</code></div><div><strong>Basis &amp; named vectors</strong><code>2\hat{\imath}+3\hat{\jmath}-\hat{k}</code><code>\vec{v}=3i+4j</code><code>\hat{v}</code></div><div><strong>Unit Frenet frame</strong><code>\vec{v}(t)=\langle\cos(t),\sin(t),t\rangle</code><code>\hat{T}_{\vec{v}}(1)</code><code>\hat{N}_{\vec{v}}(1)</code><code>\hat{B}_{\vec{v}}(1)</code></div><div><strong>Calculus in expressions</strong><code>diff(f,x), laplacian(f)</code><code>\nabla f, \nabla\cdot\vec{F}</code><code>integral(f,x,0,1)</code></div><div><strong>Curve domains &amp; line integrals</strong><code>\vec{r}(t)=\langle\cos(t),\sin(t),0\rangle\forall t\in[0,2\pi]</code><code>\int_{\vec{r}}1ds</code><code>\int_{\vec{r}}^{\forall t\in[0,\pi]}1ds</code><code>\int_{\vec{r}}1ds\forall t\in[0,\pi]</code></div></div><p class="key-hint">Frenet vectors take an explicit argument, e.g. \hat{T}_{\vec{v}}(1). Omit the subscript when exactly one vector function is defined. Use curvature κ(t) and torsion τ(t). A hat normalizes a nonzero vector. Scalar parameters are independent of x, y, z, and t.</p></div></details>
 </div><div class="foot">Numerical results may be approximate.</div>
@@ -2742,7 +2754,80 @@ function mathEditorAutocommands(input){
  }
  return false;
 }
+const vgSelectedRows=new Set();
+let vgRowAnchor=null,vgDraggedRows=null,vgDropRow=null;
+function vgSyncRowSelection(){
+ for(const handle of $('expressions').querySelectorAll('.vg-row-handle')){
+  handle.setAttribute('aria-pressed',String(vgSelectedRows.has(Number(handle.closest('.expr').dataset.id))));
+ }
+}
+function vgSelectExpression(id,extend){
+ const index=expressions.findIndex(e=>e.id===id),anchor=expressions.findIndex(e=>e.id===vgRowAnchor);
+ if(extend&&anchor>=0){
+  for(const e of expressions.slice(Math.min(index,anchor),Math.max(index,anchor)+1))vgSelectedRows.add(e.id);
+ }else{
+  if(vgSelectedRows.has(id))vgSelectedRows.delete(id);else vgSelectedRows.add(id);
+  vgRowAnchor=id;
+ }
+ vgSyncRowSelection();
+}
+function vgClearDropRow(){
+ vgDropRow?.classList.remove('vg-drop-before','vg-drop-after');vgDropRow=null;
+}
+function vgFinishRowDrag(){
+ vgDraggedRows=null;vgClearDropRow();
+}
+function vgReorderExpressions(list,ids,target,after){
+ const remaining=list.filter(e=>!ids.has(e.id)),moving=list.filter(e=>ids.has(e.id));
+ const boundary=list.findIndex(e=>e.id===target)+(after?1:0);
+ const insert=list.slice(0,boundary).filter(e=>!ids.has(e.id)).length;
+ return [...remaining.slice(0,insert),...moving,...remaining.slice(insert)];
+}
+function vgConnectRowHandle(box,handle,entry,index){
+ handle.type='button';handle.draggable=true;handle.classList.add('vg-row-handle');
+ handle.title='Click to select, Shift-click for a range, or drag to reorder';
+ handle.setAttribute('aria-label','Select expression '+(index+1));
+ handle.setAttribute('aria-pressed',String(vgSelectedRows.has(entry.id)));
+ handle.onclick=event=>{handle.focus({preventScroll:true});vgSelectExpression(entry.id,event.shiftKey);};
+ handle.onkeydown=event=>{
+  if(event.key==='Delete'&&vgSelectedRows.size){event.preventDefault();vgDeleteRows(false,new Set(vgSelectedRows));}
+ };
+ handle.ondragstart=event=>{
+  if(!vgSelectedRows.has(entry.id)){vgSelectedRows.clear();vgSelectedRows.add(entry.id);vgRowAnchor=entry.id;vgSyncRowSelection();}
+  vgDraggedRows=new Set(vgSelectedRows);
+  event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(entry.id));
+ };
+ handle.ondragend=vgFinishRowDrag;
+ const after=event=>{const rect=box.getBoundingClientRect();return event.clientY>rect.top+rect.height/2;};
+ box.ondragover=event=>{
+  if(!vgDraggedRows)return;
+  event.preventDefault();event.dataTransfer.dropEffect='move';
+  vgClearDropRow();vgDropRow=box;box.classList.add(after(event)?'vg-drop-after':'vg-drop-before');
+ };
+ box.ondragleave=event=>{if(vgDropRow===box&&!box.contains(event.relatedTarget))vgClearDropRow();};
+ box.ondrop=event=>{
+  if(!vgDraggedRows)return;
+  event.preventDefault();
+  const focused=Number(document.activeElement?.closest('.expr')?.dataset.id)||entry.id;
+  const reordered=vgReorderExpressions(expressions,vgDraggedRows,entry.id,after(event));
+  vgFinishRowDrag();
+  if(reordered.every((e,i)=>e===expressions[i]))return;
+  expressions=reordered;rebuildDefinitions();renderRows();refreshConstants();schedule();save();
+  $('expressions').querySelector('[data-id="'+focused+'"] .vg-row-handle')?.focus();
+ };
+}
+function vgStepExpression(id,step){
+ const index=expressions.findIndex(e=>e.id===id);
+ if(index<0)return;
+ const next=index+step;
+ if(next===expressions.length)addExpr('');
+ const entry=expressions[next];
+ if(!entry)return;
+ const box=$('expressions').querySelector('[data-id="'+entry.id+'"]'),input=box?.querySelector('.latex-input');
+ if(input){input.setSelectionRange(input.value.length,input.value.length);enterExpressionEdit(box,input);box.scrollIntoView({block:'nearest'});}
+}
 function enterExpressionEdit(box,input){
+ if(vgSelectedRows.size){vgSelectedRows.clear();vgRowAnchor=null;vgSyncRowSelection();}
  document.querySelectorAll('.expr.editing').forEach(other=>{if(other!==box)other.classList.remove('editing')});
  box.classList.add('editing');activeEditor=input;
  if(box.dataset.editorMode==='latex')input.focus();else (box.querySelector('.math-live')||input).focus();
@@ -2753,7 +2838,7 @@ function vgDeleteRows(constantMode,ids){
  const clean=entry=>JSON.parse(JSON.stringify(entry,(k,v)=>typeof v==='function'||k==='styleVisibility'||k==='styleLabel'?undefined:v));
  vgRemovedRows.push({constantMode,removed:removed.map(q=>({entry:clean(q.entry),index:q.index}))});if(vgRemovedRows.length>100)vgRemovedRows.shift();
  if(activeEditor?.closest('.expr')&&ids.has(Number(activeEditor.closest('.expr').dataset.id)))activeEditor=null;
- if(constantMode)constants=list.filter(e=>!ids.has(e.id));else expressions=list.filter(e=>!ids.has(e.id));
+ if(constantMode)constants=list.filter(e=>!ids.has(e.id));else{expressions=list.filter(e=>!ids.has(e.id));for(const id of ids)vgSelectedRows.delete(id);if(ids.has(vgRowAnchor))vgRowAnchor=null;}
  if(ids.has(hoveredPointId))hoveredPointId=null;vgRefreshRemovedRows();
 }
 function vgRefreshRemovedRows(){activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();schedule();save()}
@@ -2773,7 +2858,7 @@ function renderRows(focusId=null,constantMode=false){
  (constantMode?constants:expressions).forEach((entry,index)=>{
   let box=document.createElement('div');box.className=constantMode?'expr constant-tile':'expr';box.dataset.id=entry.id;
   let line=document.createElement('div');line.className='expr-main';
-  let number=document.createElement('span');number.className='expr-idx';number.textContent=index+1;if(index<9){number.classList.add('vg-key-number');number.title='Focus expression '+(index+1)+' ('+(index+1)+')';}
+  let number=document.createElement(constantMode?'span':'button');number.className='expr-idx';number.textContent=index+1;if(index<9)number.classList.add('vg-key-number');if(!constantMode)vgConnectRowHandle(box,number,entry,index);
   let toggle=document.createElement('button');toggle.className='color-dot'+(entry.show?'':' is-hidden');toggle.title=entry.show?'Hide graph':'Show graph';toggle.setAttribute('aria-label',toggle.title);
   toggle.innerHTML='<span class="dot-fill"></span>';toggle.style.setProperty('--dot',entry.color);
   const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.setAttribute('aria-pressed',String(entry.show));schedule();save()};
@@ -2867,11 +2952,11 @@ function renderRows(focusId=null,constantMode=false){
  const opText=document.createElement('span');opText.className='range-value';opText.textContent=Math.round(opacity.value*100)+'%';
  opacity.oninput=()=>{entry.opacity=Number(opacity.value);opText.textContent=Math.round(entry.opacity*100)+'%';schedule();save()};opacityLine.className='style-range-line vg-opacity-row';opacity.setAttribute('aria-label','Opacity');opacityLine.append(opacity,opText);stylePanel.append(opacityLine);
  const densityLine=document.createElement('label');densityLine.className='style-range-line';densityLine.textContent='Vector density';const density=document.createElement('input');density.type='range';density.min='3';density.max='12';density.step='1';density.value=String(fieldEntryDensity(entry));density.setAttribute('aria-label','Vector density');const densityText=document.createElement('span');densityText.className='range-value';densityText.textContent=density.value;density.oninput=()=>{entry.fieldDensity=Number(density.value);densityText.textContent=density.value;schedule();save()};densityLine.append(density,densityText);stylePanel.append(densityLine);
- const fieldGroup=document.createElement('div');fieldGroup.className='style-divider';fieldGroup.title='Colors for positive and negative field values';stylePanel.append(fieldGroup);
+ const fieldGroup=document.createElement('div');fieldGroup.className='style-divider vg-field-colors';fieldGroup.title='Colors for positive and negative field values';stylePanel.append(fieldGroup);
  const negLine=document.createElement('label');negLine.textContent='Negative';const neg=document.createElement('input');neg.type='color';neg.value=entry.negativeColor||negativeColor;
- neg.oninput=()=>{entry.negativeColor=neg.value;schedule();save()};negLine.append(neg);stylePanel.append(negLine);
+ neg.oninput=()=>{entry.negativeColor=neg.value;schedule();save()};negLine.append(neg);fieldGroup.append(negLine);
  const posLine=document.createElement('label');posLine.textContent='Positive';const pos=document.createElement('input');pos.type='color';pos.value=entry.positiveColor||positiveColor;
- pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);stylePanel.append(posLine);
+ pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);fieldGroup.append(posLine);
  const boundaryColorLine=document.createElement('label');boundaryColorLine.textContent='Exclusive boundary color';const boundaryColor=document.createElement('input');boundaryColor.type='color';boundaryColor.value=entry.boundaryColor||'#ffffff';boundaryColor.oninput=()=>{entry.boundaryColor=boundaryColor.value;schedule();save()};boundaryColorLine.append(boundaryColor);stylePanel.append(boundaryColorLine);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
  const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
@@ -3023,7 +3108,7 @@ function renderRows(focusId=null,constantMode=false){
     if(mathEditorShortcut(input,ev)){refresh();return;}
     if(ev.key==='ArrowLeft'){const p=easyCursorStep(input.value,a,'left');input._easyAuto=null;input.setSelectionRange(p,p);}
     else if(ev.key==='ArrowRight'){const p=easyCursorStep(input.value,a,'right');input._easyAuto=null;input.setSelectionRange(p,p);}
-    else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){/* No matching slot to navigate. */}
+    else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){if(!constantMode)vgStepExpression(entry.id,ev.key==='ArrowDown'?1:-1);return;}
     else if(ev.key==='Home'){input._easyAuto=null;input.setSelectionRange(0,0);}
     else if(ev.key==='End'){input._easyAuto=null;input.setSelectionRange(input.value.length,input.value.length);}
     else if(ev.key==='Backspace'||ev.key==='Delete'){if(a!==b){const [lo,hi]=easySelectionRange(input.value,a,b);mathEditorReplace(input,lo,hi,'',0)}else applyEasyMathDeletion(input,ev.key);}
@@ -3039,6 +3124,9 @@ function renderRows(focusId=null,constantMode=false){
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
    rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
   input.onkeydown=e=>{
+    if(!constantMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+     e.preventDefault();if(!easyMathStructuralKey(input,e.key))vgStepExpression(entry.id,e.key==='ArrowDown'?1:-1);return;
+    }
     if(box.dataset.editorMode==='easy'&&mathEditorShortcut(input,e))return;
     if(e.key==='Enter'){e.preventDefault();box.classList.remove('editing');addExpr('',undefined,true);let last=expressions.at(-1);let newBox=host.querySelector('[data-id="'+last.id+'"]');if(newBox)enterExpressionEdit(newBox,newBox.querySelector('.latex-input'))}
     else if(e.key==='Escape'){e.preventDefault();box.classList.remove('editing');input.blur()}
@@ -3838,7 +3926,7 @@ function save(){
  try{localStorage.setItem('vectorgraph-v1',JSON.stringify(projectSnapshot()));if(status)status.hidden=true;}
  catch(ex){if(status){status.hidden=false;status.textContent='Autosave failed. Export a project file to preserve your work.';}console.warn('VectorGraph autosave failed:',ex.message);}
 }
-function initial(){try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
+function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
  cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.min(900,Math.max(250,Number(s.sidebarWidth)||410));sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3);numberSettings.exact=s.numberSettings.exact!==false;numberSettings.decimal=s.numberSettings.decimal!==false}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
@@ -6089,6 +6177,7 @@ function preset(name){
  };
  const p=P[name];if(!p)return;
  vgRemovedRows.length=0;hoveredPointId=null;
+ vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();
  expressions=p.rows.map((text,i)=>({id:nextId++,text,color:colors[i%colors.length],show:true}));
  mode=p.mode;rebuildDefinitions();reset();renderRows();updateMode();
 }

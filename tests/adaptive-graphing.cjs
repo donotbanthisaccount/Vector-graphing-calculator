@@ -10,6 +10,7 @@ const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
 const graph=take('function vgAdaptiveGraphSegments(', '// Integer powers and quotients');
 const validation=take('function validateProject(', "$('saveProject').onclick=");
+const reorder=take('function vgReorderExpressions(','function vgConnectRowHandle(');
 const tests=String.raw`
 let count=0;
 const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
@@ -67,7 +68,12 @@ check('valid workspace unchanged',validateProject(doc)===doc.workspace);
 for(const bad of [{view:{pan:{x:'Infinity'}}},{quality:'bad'},{renderModes:{lines:'invalid'}},{settingBindings:{quality:{}}},{view:[]}]){
  let rejected=false;try{validateProject({...doc,workspace:{...doc.workspace,...bad}})}catch{rejected=true;}check('invalid workspace rejected '+JSON.stringify(bad),rejected);
 }
+const rows=[1,2,3,4,5].map(id=>({id}));
+const reordered=(ids,target,after)=>vgReorderExpressions(rows,new Set(ids),target,after).map(e=>e.id).join(',');
+check('group drop preserves original row order',reordered([4,2],5,true)==='1,3,5,2,4');
+check('group can move upward',reordered([4,5],1,false)==='4,5,1,2,3');
+check('drop inside contiguous group is a no-op',reordered([2,3],2,true)==='1,2,3,4,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+validation+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+validation+'\n'+reorder+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');
