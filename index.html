@@ -2589,8 +2589,55 @@ function vgAdjacentTrigExit(source,at,cursor){
  try{checkVariables(compiled(without.slice(open+1,at)));}catch{return at;}
  return end;
 }
+// An integral's differential terminates the integrand, not the innermost
+// invisible argument, exponent, radical or fraction denominator. Move it
+// across completed braces only when a previously unfinished integral can
+// actually be parsed with the differential at that level.
+function vgIntegralDifferentialExit(text,cursor){
+ if(text[cursor]!=='}'||cursor<2)return null;
+ const match=/d([A-Za-z])$/.exec(text.slice(0,cursor));
+ if(!match||text[match.index-1]==='\\')return null;
+ const start=match.index,prefix=text.slice(0,start);
+ // Preserve a declared identifier, e.g. a parameter named adx.
+ const identifier=/[A-Za-z_][A-Za-z0-9_]*$/.exec(text.slice(0,cursor))?.[0];
+ if(identifier&&(scalarDefs.has(identifier)||userFunctions.has(identifier)||vectorDefs.has(identifier)||hatVectorDefs.has(identifier)||pointDefs.has(identifier)))return null;
+ const pairs=easyMathPairs(text);
+ const integrals=[...prefix.matchAll(/\\int(?![A-Za-z])/g)].reverse();
+ if(!integrals.length)return null;
+ let end=cursor;
+ for(;text[end]==='}';end++){
+  const open=pairs.get(end);
+  if(open===undefined||open>=start||!text.slice(open+1,start).trim())break;
+  // The first invisible brace must contain a completed expression; later
+  // braces can contain nested slots. Never skip a missing argument.
+  const before=text.slice(open+1,start).trim();
+  if(/[+\-*/^=<>.,]$/.test(before)||/\{\s*\}/.test(before))break;
+  const closers=text.slice(cursor,end+1);
+  const unfinished=prefix+closers,complete=unfinished+match[0];
+  for(const integral of integrals){
+   const at=integral.index;
+   try{vgBigOperators(unfinished.slice(at));continue;}catch(error){
+    if(!String(error.message).startsWith('End the integral with'))continue;
+   }
+   try{
+    // The entire candidate must be a single integral. A closed integral
+    // followed by unrelated text or a mismatched outer brace cannot qualify.
+    const candidate=complete.slice(at),rewritten=vgBigOperators(candidate);
+    if(!/^(?:integral\(|__vgop\d+\()/.test(rewritten))continue;
+    let depth=0,closed=false;
+    for(const ch of rewritten){if(ch==='(')depth++;else if(ch===')'&&!--depth){if(closed)throw Error('Extra expression');closed=true;}else if(closed&&!/\s/.test(ch))throw Error('Extra expression');}
+    if(!closed||depth!==0)continue;
+    compiled(candidate);
+    return {start,end:end+1,latex:closers+match[0]};
+   }catch{}
+  }
+ }
+ return null;
+}
 function mathEditorAutocommands(input){
  const cursor=input.selectionStart??input.value.length,left=input.value.slice(0,cursor);
+ const differential=vgIntegralDifferentialExit(input.value,cursor);
+ if(differential){mathEditorReplace(input,differential.start,differential.end,differential.latex,differential.latex.length);return true;}
  const rel=left.match(/(?:<=|>=)$/);if(rel){const tex=rel[0]==='<='?'\\le ':'\\ge ';mathEditorReplace(input,cursor-2,cursor,tex,tex.length);return true;}
 
  for(const [word,latex,offset] of [['partial','\\partial ',9],['nabla','\\nabla ',7],['del','\\nabla ',7],['forall','\\forall ',8],['intersection','\\cap ',5],['union','\\cup ',5],['cap','\\cap ',5],['cup','\\cup ',5],['infinity','\\infty ',7],['sum','\\sum_{}^{}',6],['prod','\\prod_{}^{}',7],['int','\\int_{}^{}',6],['lim','\\lim_{}',6],['to','\\to ',4]]){
