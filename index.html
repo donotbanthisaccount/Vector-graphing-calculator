@@ -599,7 +599,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
 <h3>4. Calculus and domains</h3>
-<p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
+<p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
 <h3>5. Graph and workspace tips</h3><p>Vector length: Actual uses magnitude, Relative scales to the largest visible vector, and Constant makes lengths equal. Grid aligned uses rounded coordinate intervals; Box aligned samples the visible box. Change each field’s density and opacity via its colored circle. In 2D, 3D graphs are sliced at z = 0. GPU rendering automatically falls back to CPU when unavailable.</p>
 <p>Use <code>comp(v,u)</code> for the scalar component of <var>u</var> along <var>v</var>, and <code>proj(v,u)</code> for the projection vector. The math keyboard also offers subscript templates. Type <code>D_</code>, enter a vector, then press Tab and enter the function. This computes the vector dotted with the gradient.</p>
@@ -1346,54 +1346,106 @@ function readGroup(s,i,open='{',close='}'){
 function vgBigOperators(source){
  let s=String(source),externalDomain='';const outer=vgFindForall(s);if(outer&&/\\int(?![A-Za-z])/.test(s.slice(0,outer.at))){externalDomain=s.slice(outer.end).trim();s=s.slice(0,outer.at).trim();}let out='';
  for(let i=0;i<s.length;){
-  const m=/^\\(int|sum|prod|lim)(?![A-Za-z])/.exec(s.slice(i));
-  if(!m){if(s[i]==='{'){const g=readGroup(s,i);out+='{'+vgBigOperators(g.value)+'}';i=g.end}else out+=s[i++];continue}
-  const kind=m[1];let j=i+m[0].length,low=null,high=null;if(s.slice(j).startsWith('\\limits'))j+=7;while(/\s/.test(s[j]||''))j++;
-  for(let k=0;k<2&&['_','^'].includes(s[j]);k++){
-   const sign=s[j++];while(/\s/.test(s[j]||''))j++;let g;if(s[j]==='{')g=readGroup(s,j);else{const t=/^(?:\\[A-Za-z]+|[^\s])/.exec(s.slice(j));if(!t)throw Error('Enter calculus bound');g={value:t[0],end:j+t[0].length}};
-   if(sign==='_')low=g.value;else high=g.value;j=g.end;while(/\s/.test(s[j]||''))j++;
-  }
-  let end=j,depth=0,fractionDifferential=null;for(;end<s.length;end++){
-   if(kind==='int'&&depth===0&&s[end]==='\\'){
-    const fraction=/^\\(?:frac|dfrac|tfrac)\s*(?=\{)/.exec(s.slice(end));
-    if(fraction){
-     const numerator=readGroup(s,end+fraction[0].length),denominatorStart=numerator.end+(s.slice(numerator.end).match(/^\s*/)[0].length);
-     const denominator=readGroup(s,denominatorStart);
-     const top=numerator.value.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
-     const differential=/d\s*([A-Za-z])\s*$/.exec(top);
-     if(differential&&denominator.value.trim()&&/^\s*(?:[+\-),\]}]|$)/.test(s.slice(denominator.end))){
-      const factor=top.slice(0,differential.index).trim()||'1';
-      fractionDifferential={axis:differential[1],body:s.slice(j,end)+'\\frac{'+factor+'}{'+denominator.value+'}'};
-      end=denominator.end;break;
-     }
-     end=denominator.end-1;continue;
-    }
-   }
-   const angled=/^\\(?:left\s*)?\\?langle(?![A-Za-z])/.exec(s.slice(end)),closed=/^\\(?:right\s*)?\\?rangle(?![A-Za-z])/.exec(s.slice(end));
-   if(angled){depth++;end+=angled[0].length-1;continue}if(closed){depth--;end+=closed[0].length-1;continue}
-   const c=s[end];if('({[⟨'.includes(c))depth++;else if(')}]⟩'.includes(c)){if(depth===0)break;depth--}else if(c===','&&depth===0)break;
-   // A differential closes an integral before subsequent addition/subtraction.
-   if(kind==='int'&&depth===0&&c==='d'&&end>j){const d=/^d\s*(?:\\vec\s*\{[^{}]+\}|[A-Za-z])(?=\s*(?:[+\-),]|$))/.exec(s.slice(end));if(d){end+=d[0].length;break}}
-  }
-  let body=s.slice(j,end).trim();if(!body)throw Error('Enter the calculus expression');
-  if(kind==='int'){
-   const clean=body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
-   const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean),axis=fractionDifferential?.axis??d?.[1];if(!axis)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
-   body=fractionDifferential?.body??clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
-   if(low===null)throw Error('Enter the integral bounds');
-   const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
-   const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
-   if(vectorBound){out+=vgLineIntegralSource(low,high,body,axis,externalDomain);i=end;continue}
-   if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
-   out+='integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')';
-  }else if(kind==='lim'){
-   const lim=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\\to|\\rightarrow|→|->)\s*(.+)$/.exec(low||'');if(!lim)throw Error('Use a limit subscript like x\\to0');const side=/\^\s*\{?([+-])\}?\s*$/.exec(lim[2]);const target=side?lim[2].slice(0,side.index):lim[2];out+=(side?(side[1]==='+'?'limitright':'limitleft'):'limit')+'('+vgBigOperators(body)+','+lim[1]+','+vgBigOperators(target)+')';
-  }else{
-   const bound=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(low||'');if(!bound||!high||!high.trim())throw Error('Use a lower bound like n=1 and an upper bound');out+=kind+'('+vgBigOperators(body)+','+bound[1]+','+vgBigOperators(bound[2])+','+vgBigOperators(high)+')';
-  }
-  i=end;
+  const operator=s[i]==='\\'?vgReadBigOperator(s,i,externalDomain):null;
+  if(operator){out+=operator.text;i=operator.end;continue;}
+  if(s[i]==='{'){const g=readGroup(s,i);out+='{'+vgBigOperators(g.value)+'}';i=g.end;}
+  else out+=s[i++];
  }
  return out;
+}
+function vgReadBigOperator(s,start,externalDomain){
+ const m=/^\\(int|sum|prod|lim)(?![A-Za-z])/.exec(s.slice(start));
+ if(!m)return null;
+ const kind=m[1];let j=start+m[0].length,low=null,high=null;if(s.slice(j).startsWith('\\limits'))j+=7;while(/\s/.test(s[j]||''))j++;
+ for(let k=0;k<2&&['_','^'].includes(s[j]);k++){
+  const sign=s[j++];while(/\s/.test(s[j]||''))j++;let g;if(s[j]==='{')g=readGroup(s,j);else{const t=/^(?:\\[A-Za-z]+|[^\s])/.exec(s.slice(j));if(!t)throw Error('Enter calculus bound');g={value:t[0],end:j+t[0].length}};
+  if(sign==='_')low=g.value;else high=g.value;j=g.end;while(/\s/.test(s[j]||''))j++;
+ }
+ if(kind!=='int'){
+  const {body,end}=vgOperatorBody(s,j,externalDomain);
+  if(!body.trim())throw Error('Enter the calculus expression');
+  if(kind==='lim'){
+   const lim=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\\to|\\rightarrow|→|->)\s*(.+)$/.exec(low||'');
+   if(!lim)throw Error('Use a limit subscript like x\\to0');
+   const side=/\^\s*\{?([+-])\}?\s*$/.exec(lim[2]);
+   const target=side?lim[2].slice(0,side.index):lim[2];
+   const name=side?(side[1]==='+'?'limitright':'limitleft'):'limit';
+   return {text:name+'('+body+','+lim[1]+','+vgBigOperators(target)+')',end};
+  }
+  const bound=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(low||'');
+  if(!bound||!high||!high.trim())throw Error('Use a lower bound like n=1 and an upper bound');
+  return {text:kind+'('+body+','+bound[1]+','+vgBigOperators(bound[2])+','+vgBigOperators(high)+')',end};
+ }
+ let end=j,depth=0,fractionDifferential=null;for(;end<s.length;end++){
+  if(depth===0&&s[end]==='\\'){
+   const fraction=/^\\(?:frac|dfrac|tfrac)\s*(?=\{)/.exec(s.slice(end));
+   if(fraction){
+    const numerator=readGroup(s,end+fraction[0].length),denominatorStart=numerator.end+(s.slice(numerator.end).match(/^\s*/)[0].length);
+    const denominator=readGroup(s,denominatorStart);
+    const top=numerator.value.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
+    const differential=/d\s*([A-Za-z])\s*$/.exec(top);
+    if(differential&&denominator.value.trim()&&/^\s*(?:[+\-),\]}]|$)/.test(s.slice(denominator.end))){
+     const factor=top.slice(0,differential.index).trim()||'1';
+     fractionDifferential={axis:differential[1],body:s.slice(j,end)+'\\frac{'+factor+'}{'+denominator.value+'}'};
+     end=denominator.end;break;
+    }
+    end=denominator.end-1;continue;
+   }
+  }
+  const angled=/^\\(?:left\s*)?\\?langle(?![A-Za-z])/.exec(s.slice(end)),closed=/^\\(?:right\s*)?\\?rangle(?![A-Za-z])/.exec(s.slice(end));
+  if(angled){depth++;end+=angled[0].length-1;continue}if(closed){depth--;end+=closed[0].length-1;continue}
+  const c=s[end];if('({[⟨'.includes(c))depth++;else if(')}]⟩'.includes(c)){if(depth===0)break;depth--}else if(c===','&&depth===0)break;
+  // A differential closes an integral before subsequent addition/subtraction.
+  if(depth===0&&c==='d'&&end>j){const d=/^d\s*(?:\\vec\s*\{[^{}]+\}|[A-Za-z])(?=\s*(?:[+\-),]|$))/.exec(s.slice(end));if(d){end+=d[0].length;break}}
+ }
+ let body=s.slice(j,end).trim();if(!body)throw Error('Enter the calculus expression');
+ const clean=body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
+ const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean),axis=fractionDifferential?.axis??d?.[1];if(!axis)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
+ body=fractionDifferential?.body??clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
+ if(low===null)throw Error('Enter the integral bounds');
+ const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
+ const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
+ if(vectorBound)return {text:vgLineIntegralSource(low,high,body,axis,externalDomain),end};
+ if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
+ return {text:'integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')',end};
+}
+// A bare summand, factor, or limit body ends at the first binary + or −
+// on its own level. Explicit groups and nested calculus operators own their contents.
+function vgOperatorBody(s,start,externalDomain){
+ let end=start,chunk=start,body='',depth=0,needsOperand=true,plainBar=false;
+ while(end<s.length){
+  const ch=s[end];
+  if(/\s/.test(ch)){end++;continue;}
+  const sized=ch==='\\'?/^\\(left|right)(?![A-Za-z])\s*(?:\\(?:[A-Za-z]+|.)|.)/.exec(s.slice(end)):null;
+  const delimiter=sized||(ch==='\\'?/^\\(langle|rangle|lvert|rvert|lfloor|rfloor|lceil|rceil|\{|\})(?![A-Za-z])/.exec(s.slice(end)):null);
+  if(delimiter){
+   const opening=/^(?:left|langle|lvert|lfloor|lceil|\{)$/.test(delimiter[1]);
+   if(!opening&&!depth)break;
+   depth+=opening?1:-1;end+=delimiter[0].length;needsOperand=false;continue;
+  }
+  if('({[⟨'.includes(ch)){depth++;end++;continue;}
+  if(')}]⟩'.includes(ch)){if(!depth)break;depth--;end++;needsOperand=false;continue;}
+  if(depth){end++;continue;}
+  if(ch==='|'){plainBar=!plainBar;end++;needsOperand=plainBar;continue;}
+  if(plainBar){end++;continue;}
+  if(ch===','||('+-−'.includes(ch)&&!needsOperand))break;
+  const nested=ch==='\\'?vgReadBigOperator(s,end,externalDomain):null;
+  if(nested){
+   body+=vgBigOperators(s.slice(chunk,end))+nested.text;
+   chunk=end=nested.end;needsOperand=false;continue;
+  }
+  const command=ch==='\\'?/^\\(?:[A-Za-z]+|.)/.exec(s.slice(end))?.[0]:null;
+  if(command){
+   if(/^\\(?:cdot|times|div)$/.test(command))needsOperand=true;
+   else if(!/^\\(?:[,;! ]|quad|qquad|displaystyle|textstyle)$/.test(command))needsOperand=false;
+   end+=command.length;continue;
+  }
+  const number=/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(end));
+  if(number){end+=number[0].length;needsOperand=false;continue;}
+  needsOperand='+-−*/^×÷·'.includes(ch);
+  end++;
+ }
+ return {body:body+vgBigOperators(s.slice(chunk,end)),end};
 }
 function vgCurveRanges(raw,parameter){
  const src=vgRelationSource(raw).trim();if(!src)throw Error('Integral bounds: define the curve domain, or enter ∀ '+parameter+' ∈ [a,b]');

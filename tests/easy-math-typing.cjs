@@ -154,5 +154,50 @@ check('inside an exponent stays on row when no upward move exists',!rowStep('x^{
 check('active selection stays on row',!rowStep('y=x',0,3));
 check('ordinary top-level caret can move rows',rowStep('y=x+2',3));
 `;
-const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
+
+const calculusScope=String.raw`
+const sumHeader='\\sum_{n=2}^{2}',productHeader='\\prod_{n=1}^{3}',limitHeader='\\lim_{x\\to 2}';
+for(const [keys,raw,want] of [
+ [[...'sumn=2','Tab','2','Tab','n','^','2','+','2'],sumHeader+'n^{2}+2',6],
+ [[...'prodn=1','Tab','3','Tab',...'n+2'],productHeader+'n+2',8],
+ [[...'limx->2','Tab',...'x+3'],limitHeader+'x+3',5],
+ [[...'sumn=2','Tab','2','Tab',...'n^2+2)','Tab'],sumHeader+'(n^{2}+2)',6]
+]){
+ const actual=type(keys);
+ check('typed calculus source '+actual,actual===raw);
+ check('typed calculus renders '+actual,!rawLatexSyntaxError(actual));
+ check('typed calculus value '+actual,Math.abs(evaluate(compiled(actual),{})-want)<1e-7);
+}
+for(const [raw,want] of [
+ ['\\sum_{n=1}^{2}n^2+2',7],
+ ['\\sum_{n=1}^{2}(n^2+2)',9],
+ ['\\sum_{n=1}^{2}[n^2+2]',9],
+ ['\\sum_{n=1}^{2}n^2−2',3],
+ ['\\sum_{n=1}^{2}-n^2+2',-3],
+ ['\\sum_{n=1}^{2}n^{-2}+3',4.25],
+ ['\\sum_{n=1}^{2}n\\cdot -2+3',-3],
+ ['\\sum_{n=1}^{2}1e-3+5',5.002],
+ ['\\sum_{n=1}^{2}\\left|n-3\\right|+2',5],
+ ['\\sum_{n=1}^{2}\\frac{n+2}{n}+1',6],
+ ['\\sum_{n=1}^{2}\\sum_{k=1}^{n}-k+2',-2],
+ ['\\sum_{n=1}^{2}(\\sum_{k=1}^{n}k+1)+2',8],
+ ['\\sum_{n=1}^{2}\\int_{0}^{1}x+n dx+3',7],
+ ['\\prod_{n=1}^{3}n-2',4],
+ ['\\prod_{n=1}^{3}\\left(n+2\\right)',60],
+ ['\\left(\\prod_{n=1}^{3}n+2\\right)-1',7],
+ ['max(\\prod_{n=1}^{3}n+2,7)',8],
+ ['\\lim_{x\\to2}x+3',5],
+ ['\\lim_{x\\to2^{+}}-x+3',1],
+ ['\\lim_{x\\to2}(x+x)',4],
+ ['\\lim_{x\\to2}x+x',9],
+ ['\\int_0^1 x+2dx',2.5],
+ ['\\int_0^1 x dx+2',2.5],
+ ['sum(n+2,n,1,2)',7],
+ ['prod(n+2,n,1,3)',60],
+ ['limit(x+x,x,2)',4]
+]){
+ check('calculus scope '+raw,Math.abs(evaluate(compiled(raw),{x:7})-want)<1e-7);
+}
+`;
+const checks=new Function("document","window","Event",math+"\n"+editor+"\n"+validation+"\n"+rowNavigation+"\n"+test.replace("\nreturn count;",fractionChecks+exponentChecks+rowNavigationChecks+unaryChecks+operatorTyping+basisTyping+groupingChecks+calculusScope+"\nreturn count;"))({getElementById:()=>({getContext:()=>({})})},w,class Event{constructor(type){this.type=type}});
 console.log(checks+" Easy Math typing and grouping checks passed.");
