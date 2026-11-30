@@ -6,6 +6,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 const math=core.slice(0,core.indexOf('function addExpr('));
 const project=take('let lastUnitKey=','function line(');
 const extrema=take('const vgExtremaKinds=','let vgExtremaHits=');
+const labelButton=take('function vgSyncStyleLabel(','function vgPointOutline(');
 const labels=take('function vgExtremumLabelOverride(','function drawExtrema(');
 const tests=String.raw`
 const entry=(text,extra)=>({text,...extra});
@@ -72,5 +73,5 @@ vgToggleExtremumLabel({entry:row,point:min});
 assert(vgExtremumLabelVisible(row,max)&&!vgExtremumLabelVisible(row,min));
 
 `;
-new Function('document','assert',[math,project,take('function entryAlpha(','function entryRGBA('),extrema,labels,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+new Function('document','assert',[math,project,take('function entryAlpha(','function entryRGBA('),extrema,labelButton,labels,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
 console.log('Extrema detection, classification, defaults and cache checks passed.');
