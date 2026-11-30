@@ -3766,19 +3766,18 @@ const unit=()=>{
 };
 const viewHalf=a=>span/(scale*axisZoom[a]);
 const bounds=a=>[pan[a]-viewHalf(a),pan[a]+viewHalf(a)];
-// The mathematical box controls 3D; the actual 2D viewport may be wider or
-// taller because X and Y deliberately share one pixels-per-unit scale.
+// The mathematical box controls 3D; actual 2D bounds follow the independent X/Y projection.
 function visible2DBounds(axis){
  if(axis==='z')return [0,0];
- const half=(axis==='x'?CW:CH)/(2*pixelPerUnit2D());
+ const half=axis==='x'?CW/(2*screenX()):CH/(2*screenY());
  return [pan[axis]-half,pan[axis]+half];
 }
 const plotBounds=(axis,is3)=>is3?bounds(axis):visible2DBounds(axis);
 
-// Uniform 2D units: preserve circles under rectangular window shapes.
-const pixelPerUnit2D=()=>Math.min(CW/(2*viewHalf('x')),CH/(2*viewHalf('y')));
-const screenX=()=>pixelPerUnit2D();
-const screenY=()=>pixelPerUnit2D();
+// Fit equal units to the shorter viewport dimension, then apply independent axis zoom.
+const pixelPerUnit2D=()=>Math.min(CW,CH)*scale/(2*span);
+const screenX=()=>pixelPerUnit2D()*axisZoom.x;
+const screenY=()=>pixelPerUnit2D()*axisZoom.y;
 const clampInt=(x,lo,hi,otherwise)=>Number.isFinite(+x)?Math.max(lo,Math.min(hi,Math.round(+x))):otherwise;
 const numberSettings={decimals:4,scientific:3,exact:true,decimal:true};
 function formatNumber(input){
@@ -4471,7 +4470,7 @@ function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
  const n=Math.max(3,Math.min(12,Math.round(density)));
  // In 2D, field density is per world-distance rather than per unscaled bounds.
  // A wide viewport receives proportionally more columns instead of dead margins.
- const xWidth=is3?2*viewHalf('x'):CW/pixelPerUnit2D(),yWidth=is3?2*viewHalf('y'):CH/pixelPerUnit2D();
+ const xWidth=is3?2*viewHalf('x'):CW/screenX(),yWidth=is3?2*viewHalf('y'):CH/screenY();
  const basis=Math.max(1e-9,Math.min(xWidth,yWidth));
  const nx=is3?n:Math.max(3,Math.min(65,Math.round(n*xWidth/basis)));
  const ny=is3?n:Math.max(3,Math.min(65,Math.round(n*yWidth/basis)));
@@ -5513,6 +5512,11 @@ function typingTarget(el){return !!(el&&el.closest&&el.closest('input,textarea,s
 window.addEventListener('keydown',e=>{if(typingTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;const a=e.key.toLowerCase();if(!e.repeat&&a==='d'){e.preventDefault();mode=mode==='3d'?'2d':'3d';updateMode();return;}if(!e.repeat&&a==='m'){e.preventDefault();$(sidebarCollapsed?'reopenSidebar':'collapseSidebar').click();return;}if(!e.repeat&&/^[1-9]$/.test(a)){const row=$('expressions').children[Number(a)-1];if(row){e.preventDefault();if(sidebarCollapsed)$('reopenSidebar').click();enterExpressionEdit(row,row.querySelector('.latex-input'));row.scrollIntoView({block:'nearest'});}return;}if('xyz'.includes(a)&&a.length===1){pressedAxes.add(a);axisStatus();e.preventDefault()}});
 window.addEventListener('keyup',e=>{if('xyz'.includes(e.key.toLowerCase())&&e.key.length===1){pressedAxes.delete(e.key.toLowerCase());axisStatus()}});
 window.addEventListener('blur',()=>{pressedAxes.clear();axisStatus()});
+function zoomBy(mult){
+ const keys=activeAxisNames();
+ if(keys.length){for(const key of keys)axisZoom[key]=Math.max(1e-8,Math.min(1e8,axisZoom[key]*mult));}
+ else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
+}
 function moveConstrained(dx,dy){
  const keys=activeAxisNames().length<=2?activeAxisNames():[],u=unit();
  if(mode==='2d'){
@@ -5575,9 +5579,7 @@ canvas.addEventListener('pointermove',e=>{
  else moveConstrained(dx,dy);schedule();save();
 });
 canvas.addEventListener('wheel',e=>{
- e.preventDefault();const mult=Math.exp(-e.deltaY*.0012),keys=activeAxisNames();
- if(keys.length){for(const key of keys)axisZoom[key]=Math.max(1e-8,Math.min(1e8,axisZoom[key]*mult));}
- else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
+ e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0012));
  schedule();save();
 },{passive:false});
 // Download formats are intentionally independent of the display renderer.
