@@ -2903,7 +2903,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // Canonical terms = rational coefficient * product of prime radicals * pi^n * e^h.
  // Never recover a fraction by guessing from a floating-point result.
  const vgExactUnsupported=Symbol('unsupported exact expression'),vgExactUndefined=Symbol('undefined exact expression');
- function vgExactScalar(ast){
+ function vgExactCanonical(ast){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
   const tick=()=>{if(--budget<0)fail()};
@@ -3108,6 +3108,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(a.s==='root'&&args.length===2){const [n,d]=rational(args[1]);if(d!==1n)fail();return root(x,n)}
     if(a.s==='pow'&&args.length===2)return pow(x,args[1]);
     if(a.s==='abs'&&args.length===1){if(!x.size)return zero();if(x.size===1){const t=x.values().next().value;return map(rat(abs(t.c[0]),t.c[1]),t.rad,t.p,t.g,t.h)}fail()}
+    if(['cosh','sinh'].includes(a.s)&&args.length===1){const [n,d]=rational(x);if(d!==1n||abs(n)>128n)fail();const positive=map(rat(1n),[],0,0,Number(n)),negative=map(rat(1n),[],0,0,-Number(n));return div(sum(positive,negative,a.s==='sinh'?-1:1),Q(2));}
     if(a.s==='exp'&&args.length===1){const [n,d]=rational(x);if(d!==1n||abs(n)>128n)fail();return map(rat(1n),[],0,0,Number(n))}
     if(a.s==='ln'&&args.length===1&&x.size===1){const t=x.values().next().value;if(!t.p&&!t.rad.length&&!t.g&&t.c[0]===1n&&t.c[1]===1n)return Q(t.h);}
     fail();
@@ -3180,6 +3181,133 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
+ 
+ // A second, bounded exact layer preserves elementary expressions when the
+ // canonical algebra cannot reduce them. It never rationalizes a floating value.
+ function vgExactScalar(ast){
+  const canonical=vgExactCanonical(ast);
+  if(canonical||!ast||ast.k==='exactvector')return canonical;
+  let budget=320;
+  const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
+  const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
+  const tick=()=>{if(--budget<0)fail()};
+  const N=n=>({...c(n),literal:String(n)}), E=v('e');
+  const add=(a,b)=>op('+',a,b),sub=(a,b)=>op('-',a,b),mul=(a,b)=>op('*',a,b),div=(a,b)=>op('/',a,b),pow=(a,b)=>op('^',a,b),neg=a=>mul(N(-1),a);
+  const canon=a=>{tick();const r=vgExactCanonical(a);if(r?.undefined)bad();return r&&Number.isFinite(r.approx)?r:null};
+  const isInt=(a,n)=>{const r=canon(a);return !!r&&r.latex===String(n)};
+  const ratParts=a=>{
+   const q=canon(a);if(!q)fail();
+   const m=/^(-?)(?:\\frac\{(\d+)\}\{(\d+)\}|(\d+))$/.exec(q.latex);
+   if(!m)fail();const n=Number(m[2]||m[4])*(m[1]?-1:1),d=Number(m[3]||1);
+   if(!Number.isSafeInteger(n)||!Number.isSafeInteger(d)||Math.abs(n)>384||d>12)fail();return [n,d];
+  };
+  const format=(latex,approx,prec=4)=>{if(!Number.isFinite(approx)||latex.length>12000)fail();return {latex,approx,prec,undefined:false}};
+  const wrap=(a,p)=>a.prec<p?'\\left('+a.latex+'\\right)':a.latex;
+  const exactFmt=r=>format(r.latex,r.approx,/[+\-]/.test(r.latex.replace(/\{[^{}]*\}/g,''))?1:4);
+  const defining=new Set();
+  function symbolic(a){
+   tick();if(!a)fail();
+   const known=canon(a);if(known)return exactFmt(known);
+   if(a.k==='v'){
+    const d=scalarDefs.get(a.s);if(!d||defining.has(a.s))fail();defining.add(a.s);
+    try{return symbolic(compiled(d.rhs));}finally{defining.delete(a.s);}
+   }
+   if(a.k==='integral'){
+    const primitive=antiderivative(a);
+    const hi=replaceAxis(primitive,a.variable,a.high),lo=replaceAxis(primitive,a.variable,a.low);
+    const result=symbolic(sub(hi,lo));
+    // Numerical quadrature is a cross-check, not a source of exact values.
+    try{const q=evaluate(a,{});if(Number.isFinite(q)&&Math.abs(q-result.approx)>2e-7*Math.max(1,Math.abs(q),Math.abs(result.approx)))fail();}
+    catch(e){if(e===unsupported||e===undefinedValue)throw e;/* verified analytic rule may succeed at an integrable endpoint */}
+    return result;
+   }
+   if(a.k==='o'){
+    const x=symbolic(a.a),y=symbolic(a.b),A=x.approx,B=y.approx;
+    const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?Math.pow(A,B):NaN;
+    if(!Number.isFinite(z))fail();
+    if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
+    if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
+    if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);return format(wrap(x,2)+'\\cdot '+wrap(y,2),z,2);}
+    if(a.s==='/'){if(y.latex==='0')bad();if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
+    if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
+    fail();
+   }
+   if(a.k==='f'){
+    const name=a.s;if(!['sin','cos','tan','sec','csc','cot','asin','acos','atan','sinh','cosh','tanh','asinh','acosh','atanh','sqrt','root','exp','ln','log','log10','abs'].includes(name))fail();
+    if(a.args.length!==(name==='root'?2:1))fail();
+    const args=a.args.map(symbolic),x=args[0],n=FUN[name](...args.map(q=>q.approx));
+    if(!Number.isFinite(n))fail();
+    if(name==='sinh'||name==='cosh'||name==='tanh'){
+     const pos=pow(E,a.args[0]),minus=pow(E,neg(a.args[0])),numerator=sub(pos,minus),denominator=add(pos,minus);
+     return symbolic(name==='tanh'?div(numerator,denominator):div(name==='cosh'?denominator:numerator,N(2)));
+    }
+    if(name==='exp')return symbolic(pow(E,a.args[0]));
+    if(name==='sqrt')return format('\\sqrt{'+x.latex+'}',n);
+    if(name==='root')return format('\\sqrt['+args[1].latex+']{'+x.latex+'}',n);
+    if(name==='abs')return format('\\left|'+x.latex+'\\right|',n);
+    const fn=({asin:'arcsin',acos:'arccos',atan:'arctan',asinh:'operatorname{arsinh}',acosh:'operatorname{arcosh}',atanh:'operatorname{artanh}',log:'ln',log10:'log_{10}'})[name]||name;
+    return format('\\'+fn+'\\left('+x.latex+'\\right)',n);
+   }
+   fail();
+  }
+  function replaceAxis(a,axis,value){
+   tick();if(a.k==='v'&&a.s===axis)return value;
+   if(a.k==='o')return op(a.s,replaceAxis(a.a,axis,value),replaceAxis(a.b,axis,value));
+   if(a.k==='f')return call(a.s,...a.args.map(q=>replaceAxis(q,axis,value)));
+   return a;
+  }
+  // Only structurally affine arguments qualify. Do not infer linearity
+  // from samples or symbolic cancellation of potentially undefined terms.
+  function antiderivative(a){
+   const axis=a.variable,X=v(axis),L=symbolic(a.low),H=symbolic(a.high);
+   const depends=q=>variableSet(q).has(axis);
+   const constant=q=>{if(depends(q))fail();return symbolic(q)};
+   function affine(q){
+    tick();if(!depends(q)){constant(q);return [N(0),q];}
+    if(q.k==='v'&&q.s===axis)return [N(1),N(0)];
+    if(q.k!=='o')fail();
+    if(q.s==='+'||q.s==='-'){const A=affine(q.a),B=affine(q.b);return [op(q.s,A[0],B[0]),op(q.s,A[1],B[1])];}
+    if(q.s==='*'){if(!depends(q.a)){constant(q.a);return affine(q.b).map(x=>mul(q.a,x));}if(!depends(q.b)){constant(q.b);return affine(q.a).map(x=>mul(x,q.b));}}
+    if(q.s==='/'&&!depends(q.b)){const d=constant(q.b);if(d.approx===0)bad();return affine(q.a).map(x=>div(x,q.b));}
+    fail();
+   }
+   const slope=q=>{const [m,b]=affine(q),M=symbolic(m),B=symbolic(b);if(!M.approx)fail();const ends=[M.approx*L.approx+B.approx,M.approx*H.approx+B.approx];if(!ends.every(Number.isFinite))fail();return {m,lo:Math.min(...ends),hi:Math.max(...ends)};};
+   function powerRule(q,n,d){
+    const {m,lo,hi}=slope(q),p=n/d;
+    // Conservative real-domain checks for affine powers and logarithms.
+    if(p<=-1&&lo<=0&&hi>=0)bad();
+    if(d!==1&&lo<0)fail();
+    if(n===-d)return div(call('ln',call('abs',q)),m);
+    const exponent=div(N(n+d),N(d));
+    return div(pow(q,exponent),mul(m,exponent));
+   }
+   function primitive(q){
+    tick();
+    if(!depends(q)){constant(q);return mul(q,X);}
+    if(q.k==='v'&&q.s===axis)return div(pow(X,N(2)),N(2));
+    if(q.k==='o'){
+     if(q.s==='+'||q.s==='-')return op(q.s,primitive(q.a),primitive(q.b));
+     if(q.s==='*'){if(!depends(q.a)){constant(q.a);return mul(q.a,primitive(q.b));}if(!depends(q.b)){constant(q.b);return mul(primitive(q.a),q.b);}}
+     if(q.s==='/'){if(!depends(q.b)){if(constant(q.b).approx===0)bad();return div(primitive(q.a),q.b);}if(!depends(q.a)){constant(q.a);return mul(q.a,powerRule(q.b,-1,1));}}
+     if(q.s==='^'){
+      if(!depends(q.b)){const [n,d]=ratParts(q.b);return powerRule(q.a,n,d);}
+      if(!depends(q.a)){const base=constant(q.a);if(base.approx<=0)fail();if(base.latex==='1')return X;const {m}=slope(q.b);return div(q,mul(m,call('ln',q.a)));}
+     }
+    }
+    if(q.k==='f'&&q.args.length===1){
+     const u=q.args[0];if(q.s==='sqrt')return powerRule(u,1,2);
+     const fn=({sin:'cos',cos:'sin',exp:'exp',sinh:'cosh',cosh:'sinh'})[q.s];
+     if(fn){const {m}=slope(u),p=call(fn,u);return div(q.s==='sin'?neg(p):p,m);}
+    }
+    fail();
+   }
+   return primitive(a.expr);
+  }
+  try{
+   const out=symbolic(ast);return {latex:out.latex,approx:out.approx,undefined:false};
+  }catch(e){return e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null;}
+ }
+
  const vgExactCache=new WeakMap();
  function vgCachedExact(ast){
   if(!ast||typeof ast!=='object')return null;
