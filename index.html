@@ -2673,6 +2673,10 @@ function mathEditorShortcut(input,event){
  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return false;
  const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
  if(a===b&&event.key==='_'){
+  const auto=input._easyAuto;
+  if(auto?.vectorOperator&&a===auto.cursor&&input.value.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
+   event.preventDefault();return true;
+  }
   const operator=/\b(D|comp|proj)\s*$/.exec(input.value.slice(0,a));
   if(operator){
    const snippet=vgVectorOperatorTemplates.find(template=>template.symbol===(operator[1]==='D'?'Dᵥ':operator[1]));
@@ -2781,6 +2785,15 @@ function mathEditorUpgradeCommand(input,key){
  const cursor=input.selectionStart??input.value.length;
  if(!auto||!auto.name||input.selectionEnd!==cursor||auto.cursor!==cursor||
     input.value.slice(auto.start,auto.start+auto.latex.length)!==auto.latex)return false;
+ // Continue accepting the full word after the short infinity shortcut.
+ if(auto.infinityTail){
+  if(auto.infinityTail.startsWith(key))auto.infinityTail=auto.infinityTail.slice(1);
+  else{
+   const name='infinity'.slice(0,-auto.infinityTail.length)+key;
+   mathEditorReplace(input,auto.start,auto.start+auto.latex.length,name,name.length);
+  }
+  return true;
+ }
  const nextName=auto.name+key.toLowerCase();
  const next=easyFunctionTemplate(nextName);
  if(!next)return false;
@@ -2864,6 +2877,17 @@ function mathEditorAutocommands(input){
  const differential=vgIntegralDifferentialExit(input.value,cursor);
  if(differential){mathEditorReplace(input,differential.start,differential.end,differential.latex,differential.latex.length);return true;}
  const rel=left.match(/(?:<=|>=)$/);if(rel){const tex=rel[0]==='<='?'\\le ':'\\ge ';mathEditorReplace(input,cursor-2,cursor,tex,tex.length);return true;}
+
+ const shortcut=/(?<![\\A-Za-z0-9_])(comp|proj|inf)$/.exec(left);
+ if(shortcut&&!/[A-Za-z0-9_]/.test(input.value[cursor]||'')){
+  const word=shortcut[0],start=shortcut.index;
+  const template=vgVectorOperatorTemplates.find(t=>t.symbol===word);
+  const latex=template?.snippet??'\\infty ',offset=template?.offset??latex.length;
+  mathEditorReplace(input,start,cursor,latex,offset);
+  input._easyAuto={start,cursor:start+offset,latex,undo:word.slice(0,-1),name:word,
+   vectorOperator:!!template,infinityTail:word==='inf'?'inity':''};
+  return true;
+ }
 
  for(const [word,latex,offset] of [['partial','\\partial ',9],['nabla','\\nabla ',7],['del','\\nabla ',7],['forall','\\forall ',8],['intersection','\\cap ',5],['union','\\cup ',5],['cap','\\cap ',5],['cup','\\cup ',5],['infinity','\\infty ',7],['sum','\\sum_{}^{}',6],['prod','\\prod_{}^{}',7],['int','\\int_{}^{}',6],['lim','\\lim_{}',6],['to','\\to ',4]]){
   if(left.endsWith(word)&&(word==='partial'&&left.charAt(left.length-word.length-1)!=='\\'||word==='forall'&&left.charAt(left.length-word.length-1)!=='\\'||!/[\\A-Za-z]/.test(left.charAt(left.length-word.length-1))||word==='to'&&/\\lim_\{[^}]*$/.test(left))){if(word==='int'&&/[)\]]\s*int$/.test(left)&&/\\forall|\\in\b|∀|∈/.test(left))continue;if(word==='to'&&!/\\lim_\{[^}]*$/.test(left))continue;const at=cursor-word.length;mathEditorReplace(input,at,cursor,latex,offset);return true;}

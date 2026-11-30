@@ -74,6 +74,13 @@ expressions=[];rebuildDefinitions();
 `;
 const operatorTyping=String.raw`
 check('D_ creates direction and function slots',type(['D','_','v','Tab','x'])==='D_{v}{x}');
+check('comp inserts both slots with no underscore',type([... 'compv','Tab','u'])==='\\operatorname{comp}_{v}{u}');
+check('proj inserts both slots with no underscore',type([... 'projv','Tab','u'])==='\\operatorname{proj}_{v}{u}');
+check('inf expands at once',type('inf')==='\\infty ');
+check('full infinity spelling still works',type('infinity')==='\\infty ');
+check('inf evaluates as infinity in a limit bound',type('inf','\\lim_{x\\to }','\\lim_{x\\to }'.length-1)==='\\lim_{x\\to \\infty }');
+check('longer identifiers can still be entered',type('information')==='information');
+check('no rewrite in a longer prefix',type('coinf')==='coinf');
 check('comp_ creates reference and target slots',type([... 'comp_v','Tab','u'])==='\\operatorname{comp}_{v}{u}');
 check('proj_ creates reference and target slots',type([... 'proj_v','Tab','u'])==='\\operatorname{proj}_{v}{u}');
 `;
