@@ -1295,7 +1295,22 @@ function vgBigOperators(source){
    const sign=s[j++];while(/\s/.test(s[j]||''))j++;let g;if(s[j]==='{')g=readGroup(s,j);else{const t=/^(?:\\[A-Za-z]+|[^\s])/.exec(s.slice(j));if(!t)throw Error('Enter calculus bound');g={value:t[0],end:j+t[0].length}};
    if(sign==='_')low=g.value;else high=g.value;j=g.end;while(/\s/.test(s[j]||''))j++;
   }
-  let end=j,depth=0;for(;end<s.length;end++){
+  let end=j,depth=0,fractionDifferential=null;for(;end<s.length;end++){
+   if(kind==='int'&&depth===0&&s[end]==='\\'){
+    const fraction=/^\\(?:frac|dfrac|tfrac)\s*(?=\{)/.exec(s.slice(end));
+    if(fraction){
+     const numerator=readGroup(s,end+fraction[0].length),denominatorStart=numerator.end+(s.slice(numerator.end).match(/^\s*/)[0].length);
+     const denominator=readGroup(s,denominatorStart);
+     const top=numerator.value.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
+     const differential=/d\s*([A-Za-z])\s*$/.exec(top);
+     if(differential&&denominator.value.trim()&&/^\s*(?:[+\-),\]}]|$)/.test(s.slice(denominator.end))){
+      const factor=top.slice(0,differential.index).trim()||'1';
+      fractionDifferential={axis:differential[1],body:s.slice(j,end)+'\\frac{'+factor+'}{'+denominator.value+'}'};
+      end=denominator.end;break;
+     }
+     end=denominator.end-1;continue;
+    }
+   }
    const angled=/^\\(?:left\s*)?\\?langle(?![A-Za-z])/.exec(s.slice(end)),closed=/^\\(?:right\s*)?\\?rangle(?![A-Za-z])/.exec(s.slice(end));
    if(angled){depth++;end+=angled[0].length-1;continue}if(closed){depth--;end+=closed[0].length-1;continue}
    const c=s[end];if('({[⟨'.includes(c))depth++;else if(')}]⟩'.includes(c)){if(depth===0)break;depth--}else if(c===','&&depth===0)break;
@@ -1305,14 +1320,14 @@ function vgBigOperators(source){
   let body=s.slice(j,end).trim();if(!body)throw Error('Enter the calculus expression');
   if(kind==='int'){
    const clean=body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d');
-   const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean);if(!d)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
-   body=clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
+   const d=/\s*d\s*(\\vec\s*\{[^{}]+\}|[A-Za-z])\s*$/.exec(clean),axis=fractionDifferential?.axis??d?.[1];if(!axis)throw Error('End the integral with dx, dt, ds, or d\\vec{r}');
+   body=fractionDifferential?.body??clean.slice(0,d.index).trim();if(!body)throw Error('Enter an integrand');
    if(low===null)throw Error('Enter the integral bounds');
    const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
    const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
-   if(vectorBound){out+=vgLineIntegralSource(low,high,body,d[1],externalDomain);i=end;continue}
+   if(vectorBound){out+=vgLineIntegralSource(low,high,body,axis,externalDomain);i=end;continue}
    if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
-   out+='integral('+vgBigOperators(body)+','+d[1]+','+vgBigOperators(low)+','+vgBigOperators(high)+')';
+   out+='integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')';
   }else if(kind==='lim'){
    const lim=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\\to|\\rightarrow|→|->)\s*(.+)$/.exec(low||'');if(!lim)throw Error('Use a limit subscript like x\\to0');const side=/\^\s*\{?([+-])\}?\s*$/.exec(lim[2]);const target=side?lim[2].slice(0,side.index):lim[2];out+=(side?(side[1]==='+'?'limitright':'limitleft'):'limit')+'('+vgBigOperators(body)+','+lim[1]+','+vgBigOperators(target)+')';
   }else{
@@ -2317,31 +2332,43 @@ function easyFractionRanges(text){
  }
  return out.sort((a,b)=>(a.end-a.start)-(b.end-b.start));
 }
-function easyLeftAtom(source,cursor){
- let end=cursor;
- while(end>0&&/\s/.test(source[end-1]))end--;
- if(end<=0)return {start:cursor,end:cursor,text:''};
- const pairs=easyMathPairs(source),last=end-1;
- const cmd=/\\[A-Za-z]+$/.exec(source.slice(0,end));if(cmd)return {start:cmd.index,end:cursor,text:source.slice(cmd.index,cursor)};
- let start=end;
- if(')}]'.includes(source[last])&&pairs.has(last)){
-  start=pairs.get(last);
-  // Capture the function and its brace group as a single atomic expression.
-  if(source[start]==='{'){
-   let i=start;while(i>0&&/[A-Za-z]/.test(source[i-1]))i--;
-   if(i>0&&source[i-1]==='\\')start=i-1;
-   else if(i<start)start=i;
+function easyLeftTerm(source,cursor){
+ const pairs=easyMathPairs(source),sized=easyMathSizedPairs(source);
+ // Bounds belong to the operator. Start the numerator at its integrand.
+ const boundEnds=new Set();
+ for(const m of source.slice(0,cursor).matchAll(/\\(?:int|sum|prod|lim)(?![A-Za-z])\s*(?:\\limits\s*)?/g)){
+  let end=m.index+m[0].length;
+  for(let k=0;k<2&&['_','^'].includes(source[end]);k++){
+   const bound=end+1+(source.slice(end+1).match(/^\s*/)[0].length);
+   if(source[bound]==='{'&&pairs.has(bound))end=pairs.get(bound)+1;
+   else{
+    const atom=/^(?:\\[A-Za-z]+|[^\s{}])/.exec(source.slice(bound));
+    if(!atom)break;
+    end=bound+atom[0].length;
+   }
+   while(/\s/.test(source[end]||''))end++;
   }
- }else if(/[A-Za-z0-9.]/.test(source[last])){
-  start=last;
-  // A single identifier stays one symbol; contiguous digits form one number.
-  if(/[0-9.]/.test(source[last]))while(start>0&&/[0-9.]/.test(source[start-1]))start--;
-  else if(source[last]==='h'&&source.slice(0,end).endsWith('\\'))start=last;
-  else if(start>0&&source[start-1]==='\\')start--;
- }else if(source[last]==='!'){
-  return easyLeftAtom(source,last);
- }else return {start:end,end,text:''};
- return {start,end,text:source.slice(start,end)};
+  boundEnds.add(end);
+ }
+ let start=cursor;
+ while(start>0&&!boundEnds.has(start)){
+  const i=start-1,ch=source[i];
+  const group=sized.find(p=>p.end===start);
+  if(group){start=group.start;continue;}
+  if(sized.some(p=>p.openEnd===start))break;
+  if(')}]'.includes(ch)&&pairs.has(i)){start=pairs.get(i);continue;}
+  if(/[A-Za-z]/.test(ch)){
+   const command=/\\[A-Za-z]+$/.exec(source.slice(0,start));
+   if(command){
+    if(/^\\(?:le|leq|ge|geq|ne|neq|in|notin|forall|to|rightarrow|pm|mp|langle|left|quad|qquad)$/.test(command[0]))break;
+    start=command.index;continue;
+   }
+  }
+  if(/[+\-=<>≤≥−±,;:({\[]/.test(ch)||')}]'.includes(ch))break;
+  start--;
+ }
+ while(start<cursor&&/\s/.test(source[start]))start++;
+ return {start,end:cursor,text:source.slice(start,cursor)};
 }
 function easyMathStructuralKey(input,key){
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
@@ -2527,7 +2554,7 @@ function mathEditorShortcut(input,event){
  }
  if(event.key==='/'){
   event.preventDefault();
-  const atom=a===b?easyLeftAtom(input.value,a):{start:a,end:b,text:input.value.slice(a,b)};
+  const atom=a===b?easyLeftTerm(input.value,a):{start:a,end:b,text:input.value.slice(a,b)};
   const tex='\\frac{'+atom.text+'}{}';
   const cursor=tex.length-1; // denominator starts immediately before its closing brace
   mathEditorReplace(input,atom.start,atom.end,tex,cursor);
@@ -3469,6 +3496,17 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const top=(k===1n&&f?'':String(k))+f;
     return (n<0n?'-':i?'+':'')+(d===1n?top:'\\frac{'+top+'}{'+d+'}');
    }).join('');
+   if(terms.length>1&&terms.every(([p,[n,d]])=>p!=='e'&&d===1n&&biAbs(n)<=20n)){
+    let numerator=1n,denominator=1n;
+    for(const [p,[n]] of terms){
+     const factor=BigInt(p)**biAbs(n);
+     if(n>0n)numerator*=factor;else denominator*=factor;
+    }
+    if(numerator>1n&&denominator>1n){
+     const compact='\\ln\\left(\\frac{'+numerator+'}{'+denominator+'}\\right)';
+     if(compact.length<body.length)return format(compact,approx);
+    }
+   }
    return format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
   }
   function ratioLogs(A,B){
