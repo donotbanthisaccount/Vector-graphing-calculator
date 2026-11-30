@@ -1,0 +1,57 @@
+// Run with node tests/vector-operators.cjs.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const core=scripts.find(s=>s.includes('function vgRewriteVectorSubscripts('));
+const math=core.slice(0,core.indexOf('function addExpr('));
+const exact=core.slice(core.indexOf('// Exact scalar arithmetic'),core.indexOf('function refreshValueRows('));
+const fmt=core.slice(core.indexOf('const numberSettings='),core.indexOf('function niceIncrement('));
+const editor=core.slice(core.indexOf('const easyMathCommands='),core.indexOf('const vgSelectedRows='));
+const w={};new Function('window',scripts[0])(w);
+const tests=String.raw`
+const E=(s,p={})=>evaluate(compiled(s),p);
+const near=(a,b)=>Math.abs(a-b)<1e-10;
+const same=(a,b)=>a.every((x,i)=>near(x,b[i]));
+expressions=[
+ {id:1,text:'u=<4,6>'},{id:2,text:'v=<3,4>'},
+ {id:3,text:'f(x,y)=x^2+3y'},{id:4,text:'h(x,y)=D_{v} f(x,y)'},
+ {id:5,text:'scalarcomp=comp(v,u)'}
+];
+rebuildDefinitions();
+assert(near(E('comp(v,u)'),36/5));
+assert(near(E('2+\\operatorname{comp}_{\\vec{v}}(\\vec{u})'),2+36/5));
+assert(near(E('scalarcomp'),36/5));
+assert.equal(inferKind('comp(<2,0>,<4,6>)'),'value');
+assert.equal(E('comp(<-2,0>,<4,6>)'),-4);
+for(const p of ['proj(v,u)','\\operatorname{proj}_{\\vec{v}}\\vec{u}','proj_{<3,4>}(u)']){
+ assert.equal(inferKind(p),'vector3');
+ assert(same(evalVector(p,{}),[108/25,144/25,0]),p);
+ assert(same(vgExactScalar({k:'exactvector',text:p}).approx,[108/25,144/25,0]));
+}
+assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
+assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
+assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));
+assert.throws(()=>evalVector('proj(<0,0>,<1,2>)',{}),/nonzero/);
+assert(same(evalVector('proj(<1e-80,0>,<4,6>)',{}),[4,0,0]));
+assert.equal(E('D_{<2,1>}(x^2+3y)',{x:4,y:1,z:0}),19);
+assert.equal(E('D_{\\vec{v}} f(x,y)',{x:4,y:1,z:0}),36);
+assert.equal(E('D_v f',{x:4,y:1,z:0}),36);
+assert.equal(E('D_{<0,0>}(x^2+3y)',{x:4,y:1,z:0}),0);
+assert.equal(E('D_{<0,0,2>}(z^2)',{x:0,y:0,z:3}),12);
+assert.equal(E('h(4,1)'),36);
+assert(near(E('directional(x^2+3*y,v)',{x:4,y:1,z:0}),36/5));
+assert.equal(inferKind('D_{<2,1>}(x^2+3y^2)'),'scalar2');
+assert.equal(E('D_{<x,0>}(x^2)',{x:3,y:0,z:0}),18);
+expressions[2].text='f(x,y)=2x^2+3y';rebuildDefinitions();
+assert.equal(E('D_v f',{x:4,y:1,z:0}),60);
+assert.doesNotThrow(()=>vectorNotationPlain('D_{}{}'));
+assert.doesNotThrow(()=>vectorNotationPlain('\\operatorname{proj}_{\\vec{v}}{}'));
+for(const {snippet,offset} of vgVectorOperatorTemplates){
+ assert(window.katex.renderToString(snippet,{throwOnError:true}));
+ const input={value:snippet,selectionStart:offset,selectionEnd:offset,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){}};
+ assert(easyMathStructuralKey(input,'Tab'));
+ assert.equal(input.selectionStart,snippet.length-1);
+}
+`;
+new Function('document','window','assert',math+'\n'+editor+'\n'+exact+'\n'+fmt+'\n'+tests)({getElementById:()=>({getContext:()=>({})})},w,assert);
+console.log('Vector component, projection, directional derivative and editor template checks passed.');
