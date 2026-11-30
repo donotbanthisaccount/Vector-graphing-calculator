@@ -503,7 +503,19 @@ body.dark-ui .graph-settings-menu .new-settings .opacity-settings{background:tra
 #addConstants:hover,#add:hover,#addBottom:hover{border-color:var(--accent)!important}#addConstants::before,#add::before,#addBottom::before,#addConstants::after,#add::after,#addBottom::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:1px}#addConstants::before,#add::before,#addBottom::before{width:12px;height:2px}#addConstants::after,#add::after,#addBottom::after{width:2px;height:12px}#addBottom{display:flex!important}
 html:has(body.dark-ui){color-scheme:dark}html:has(body.theme-light){color-scheme:light}
 body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expression-style select{color-scheme:dark;background:#101a2b!important;color:#edf2fb!important;border-color:#40516a!important}body.dark-ui select option{background:#101a2b!important;color:#edf2fb!important}body.theme-light select,body.theme-light select option{color-scheme:light;background:#fff;color:#24354c}select option:hover,select option:focus,select option:checked{background:#347bc7!important;color:#fff!important}
-.expression-style .vg-visibility-row{display:flex;align-items:center;gap:18px}.expression-style .vg-visibility-row label{flex:none}.expression-style .vg-size input[type=number]{width:62px;flex:none;text-align:right;padding:4px 6px}
+.expression-style .vg-size input[type=number]{width:62px;flex:none;text-align:right;padding:4px 6px}
+.expression-style .vg-visibility-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.expression-style .vg-style-toggle{border:1px solid #9aafc3;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;padding:3px 8px}
+.expression-style .vg-style-toggle[aria-pressed="true"]{background:#2674b7;color:#fff;border-color:#2674b7}
+.expression-style .vg-style-toggle[aria-pressed="mixed"]{border-style:dashed;border-color:#4f96d3}
+.expression-style .vg-style-toggle:hover{border-color:#4f96d3}
+.expression-style .vg-style-toggle:focus-visible{outline:2px solid #3299ff;outline-offset:1px}
+.expression-style .vg-size-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.expression-style .vg-size-row .vg-size{display:inline-flex;align-items:center;gap:6px;margin:0}
+.expression-style .vg-size-row .vg-size input[type=number]{width:52px}
+.expression-style .vg-opacity-row{grid-template-columns:max-content minmax(0,1fr) 37px;gap:8px}
+.expression-style .vg-opacity-row input[type=range]{margin-inline:0}
+
 </style></head>
 <body class="dark-ui">
 <div class="app">
@@ -2764,7 +2776,7 @@ function renderRows(focusId=null,constantMode=false){
   let number=document.createElement('span');number.className='expr-idx';number.textContent=index+1;if(index<9){number.classList.add('vg-key-number');number.title='Focus expression '+(index+1)+' ('+(index+1)+')';}
   let toggle=document.createElement('button');toggle.className='color-dot'+(entry.show?'':' is-hidden');toggle.title=entry.show?'Hide graph':'Show graph';toggle.setAttribute('aria-label',toggle.title);
   toggle.innerHTML='<span class="dot-fill"></span>';toggle.style.setProperty('--dot',entry.color);
-  const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.checked=entry.show;schedule();save()};
+  const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.setAttribute('aria-pressed',String(entry.show));schedule();save()};
  toggle.title='Style / visibility (double-click to toggle)';
  toggle.onclick=ev=>{ev.stopPropagation();if(ev.detail>=2)return;document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});const willOpen=stylePanel.hidden;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen)};
  toggle.ondblclick=ev=>{ev.stopPropagation();setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
@@ -2830,26 +2842,30 @@ function renderRows(focusId=null,constantMode=false){
   const stylePanel=document.createElement('div');stylePanel.className='expression-style';stylePanel.hidden=true;
  const title=document.createElement('div');title.className='style-heading';title.textContent='Expression appearance';
  const close=document.createElement('button');close.type='button';close.className='style-close';close.textContent='×';close.title='Close style settings';close.onclick=()=>{stylePanel.hidden=true;box.classList.remove('style-open')};title.append(close);stylePanel.append(title);
- const visibleLine=document.createElement('label');visibleLine.textContent='Show';
- const visible=document.createElement('input');visible.type='checkbox';visible.checked=entry.show;visible.onchange=()=>setRowVisible(visible.checked);entry.styleVisibility=visible;
- visibleLine.className='visibility-line';visibleLine.prepend(visible);
- const visibilityRow=document.createElement('div');visibilityRow.className='vg-visibility-row';visibilityRow.append(visibleLine);
- const labelLine=document.createElement('label');labelLine.className='visibility-line';const labelCheck=document.createElement('input');labelCheck.type='checkbox';labelCheck.checked=entry.labelVisible===true;labelLine.append(labelCheck,document.createTextNode('Label'));labelCheck.onchange=()=>{entry.labelVisible=labelCheck.checked;delete entry.extremaLabelOverrides;labelCheck.indeterminate=false;schedule();save()};entry.styleLabel=labelCheck;visibilityRow.append(labelLine);stylePanel.append(visibilityRow);
- const extremaLine=document.createElement('label');extremaLine.className='visibility-line';
- const extrema=document.createElement('input');extrema.type='checkbox';extremaLine.append(extrema,document.createTextNode('Extrema'));
- extremaLine.title='Show local maxima, minima and saddle points';
- extrema.onchange=()=>{entry.extrema=extrema.checked;schedule();save()};visibilityRow.append(extremaLine);
- const sizeLine=document.createElement('label');sizeLine.className='vg-size';sizeLine.textContent='Line weight';const sizeInput=document.createElement('input');sizeInput.type='number';sizeInput.min='.5';sizeInput.max='24';sizeInput.step='.5';sizeInput.onchange=()=>{const kind=resolvedKind(entry);if(kind==='point')entry.pointSize=vgClampSize(sizeInput.value,13,2,48);else entry.lineWeight=vgClampSize(sizeInput.value,vgDefaultWeight(kind),.5,24);syncStyle();schedule();save()};sizeLine.append(sizeInput);stylePanel.append(sizeLine);
+ const styleToggle=(text,click)=>{
+  const button=document.createElement('button');button.type='button';button.className='vg-style-toggle';
+  button.textContent=text;button.onclick=click;return button;
+ };
+ const visible=styleToggle('Show',()=>setRowVisible(!entry.show));entry.styleVisibility=visible;
+ const labelCheck=styleToggle('Label',()=>{
+  entry.labelVisible=!entry.labelVisible;delete entry.extremaLabelOverrides;vgSyncStyleLabel(entry);schedule();save();
+ });entry.styleLabel=labelCheck;
+ const extrema=styleToggle('Extrema',()=>{
+  entry.extrema=extrema.getAttribute('aria-pressed')!=='true';syncStyle();schedule();save();
+ });extrema.title='Show local maxima, minima and saddle points';
+ const visibilityRow=document.createElement('div');visibilityRow.className='vg-visibility-row';visibilityRow.append(visible,labelCheck,extrema);stylePanel.append(visibilityRow);
+ const sizeRow=document.createElement('div');sizeRow.className='vg-size-row';stylePanel.append(sizeRow);
+ const sizeLine=document.createElement('label');sizeLine.className='vg-size';sizeLine.textContent='Line weight';const sizeInput=document.createElement('input');sizeInput.type='number';sizeInput.min='.5';sizeInput.max='24';sizeInput.step='.5';sizeInput.onchange=()=>{const kind=resolvedKind(entry);if(kind==='point')entry.pointSize=vgClampSize(sizeInput.value,13,2,48);else entry.lineWeight=vgClampSize(sizeInput.value,vgDefaultWeight(kind),.5,24);syncStyle();schedule();save()};sizeLine.append(sizeInput);sizeRow.append(sizeLine);
  const extremaSizeLine=document.createElement('label');extremaSizeLine.className='vg-size';extremaSizeLine.textContent='Point size';
  const extremaSize=document.createElement('input');extremaSize.type='number';extremaSize.min='2';extremaSize.max='48';extremaSize.step='1';extremaSize.setAttribute('aria-label','Point size');
- extremaSize.onchange=()=>{entry.pointSize=vgClampSize(extremaSize.value,13,2,48);syncStyle();schedule();save()};extremaSizeLine.append(extremaSize);stylePanel.append(extremaSizeLine);
+ extremaSize.onchange=()=>{entry.pointSize=vgClampSize(extremaSize.value,13,2,48);syncStyle();schedule();save()};extremaSizeLine.append(extremaSize);sizeRow.append(extremaSizeLine);
  const anchorLine=document.createElement('label');anchorLine.className='visibility-line';const anchor=document.createElement('input');anchor.type='checkbox';anchor.checked=entry.anchorOnCurve!==false;anchorLine.append(anchor,document.createTextNode('Show on curve'));anchor.title='Uncheck to place the vector tail at O';anchor.onchange=()=>{entry.anchorOnCurve=anchor.checked;schedule();save()};stylePanel.append(anchorLine);
  const colorLine=document.createElement('label');colorLine.textContent='Color';
  const color=document.createElement('input');color.type='color';color.value=entry.color;color.oninput=()=>{entry.color=color.value;toggle.style.setProperty('--dot',entry.color);schedule();save()};colorLine.append(color);stylePanel.append(colorLine);
  const opacityLine=document.createElement('label');opacityLine.textContent='Opacity';
  const opacity=document.createElement('input');opacity.type='range';opacity.min='0';opacity.max='1';opacity.step='.01';opacity.value=entry.opacity??1;
  const opText=document.createElement('span');opText.className='range-value';opText.textContent=Math.round(opacity.value*100)+'%';
- opacity.oninput=()=>{entry.opacity=Number(opacity.value);opText.textContent=Math.round(entry.opacity*100)+'%';schedule();save()};opacityLine.className='style-range-line';opacity.setAttribute('aria-label','Opacity');opacityLine.append(opacity,opText);stylePanel.append(opacityLine);
+ opacity.oninput=()=>{entry.opacity=Number(opacity.value);opText.textContent=Math.round(entry.opacity*100)+'%';schedule();save()};opacityLine.className='style-range-line vg-opacity-row';opacity.setAttribute('aria-label','Opacity');opacityLine.append(opacity,opText);stylePanel.append(opacityLine);
  const densityLine=document.createElement('label');densityLine.className='style-range-line';densityLine.textContent='Vector density';const density=document.createElement('input');density.type='range';density.min='3';density.max='12';density.step='1';density.value=String(fieldEntryDensity(entry));density.setAttribute('aria-label','Vector density');const densityText=document.createElement('span');densityText.className='range-value';densityText.textContent=density.value;density.oninput=()=>{entry.fieldDensity=Number(density.value);densityText.textContent=density.value;schedule();save()};densityLine.append(density,densityText);stylePanel.append(densityLine);
  const fieldGroup=document.createElement('div');fieldGroup.className='style-divider';fieldGroup.title='Colors for positive and negative field values';stylePanel.append(fieldGroup);
  const negLine=document.createElement('label');negLine.textContent='Negative';const neg=document.createElement('input');neg.type='color';neg.value=entry.negativeColor||negativeColor;
@@ -2858,7 +2874,7 @@ function renderRows(focusId=null,constantMode=false){
  pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);stylePanel.append(posLine);
  const boundaryColorLine=document.createElement('label');boundaryColorLine.textContent='Exclusive boundary color';const boundaryColor=document.createElement('input');boundaryColor.type='color';boundaryColor.value=entry.boundaryColor||'#ffffff';boundaryColor.oninput=()=>{entry.boundaryColor=boundaryColor.value;schedule();save()};boundaryColorLine.append(boundaryColor);stylePanel.append(boundaryColorLine);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';extremaLine.hidden=!vgExtremaKinds.has(kind);extrema.checked=vgExtremaEnabled(entry,kind);labelLine.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);labelCheck.checked=entry.labelVisible===true;labelCheck.indeterminate=vgExtremaKinds.has(kind)&&!!entry.extremaLabelOverrides?.length;extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -4638,6 +4654,9 @@ function vgImplicitSegments(e,kind,is3){
 function drawImplicit2(e,kind='implicit2',is3=false){
  vgStrokeGraphSegments(e,vgImplicitSegments(e,kind,is3),2.4);
 }
+function vgSyncStyleLabel(entry){
+ if(entry.styleLabel)entry.styleLabel.setAttribute('aria-pressed',entry.extremaLabelOverrides?.length?'mixed':String(entry.labelVisible===true));
+}
 function vgPointOutline(e){return hoveredPointId===e.id?'#ffffff':'#000000'}
 function vgPointLabelEntry(hit){return [...expressions,...constants].find(e=>e.id===hit.id)||hit.entry}
 function drawPointMarker(e,is3){
@@ -5877,7 +5896,7 @@ function vgToggleExtremumLabel({entry,point}){
  if(index>=0)overrides.splice(index,1);
  else overrides.push({type:point.type,coord:point.coord.slice()});
  if(!overrides.length)delete entry.extremaLabelOverrides;
- if(entry.styleLabel)entry.styleLabel.indeterminate=overrides.length>0;
+ vgSyncStyleLabel(entry);
  save();schedule();
 }
 function drawExtrema(plottable){
@@ -6207,7 +6226,7 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
  if(extremum){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,extremum,moved:false};return;}
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button};});
-canvas.addEventListener('pointerup',()=>{if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;if(e.styleLabel)e.styleLabel.checked=e.labelVisible;save();schedule()}drag=null});
+canvas.addEventListener('pointerup',()=>{if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
 canvas.addEventListener('pointercancel',()=>drag=null);
 canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
