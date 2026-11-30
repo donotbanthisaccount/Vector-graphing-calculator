@@ -3585,7 +3585,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   if(settings.decimal||!exact){
    const n=exact?exact.approx:value;
    const formatted=Number.isFinite(n)?formatNumber(n):n===Infinity?'∞':n===-Infinity?'−∞':'Undefined';
-   lines.push({text:(exact&&exact.latex===formatted?'= ':'≈ ')+formatted});
+   // Compare the representations, not approximate floating-point equality.
+   // If the exact line already shows this same number, do not repeat it.
+   const identical=!!exact&&exact.latex===formatted;
+   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+formatted});
   }
   return lines;
  }
@@ -3600,7 +3603,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   if(exact?.undefined||!Array.isArray(value)||value.some(x=>!Number.isFinite(x)))return [{text:'Undefined'}];
   const lines=[];
   if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
-  if(settings.decimal||!exact)lines.push({text:'≈ ⟨'+(exact?exact.approx:value).map(formatNumber).join(', ')+'⟩'});
+  if(settings.decimal||!exact){
+   const components=(exact?exact.approx:value).map(formatNumber);
+   const identical=!!exact&&exact.latex==='\\left\\langle '+components.join(',\\;')+'\\right\\rangle';
+   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+'⟨'+components.join(', ')+'⟩'});
+  }
   return lines;
  }
  function vgRenderVectorResult(node,entry){
