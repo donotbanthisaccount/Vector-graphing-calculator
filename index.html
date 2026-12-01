@@ -155,7 +155,13 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .parameter-slider input.param-bound{width:100%}
 .parameter-slider input.param-value{width:61px;text-align:left}
 .parameter-slider label.parameter-period{justify-content:flex-start;gap:6px}
-.parameter-period .param-value{width:61px}
+.parameter-slider .parameter-actions>input.param-value{width:52px}
+.parameter-modes{margin-left:auto}
+.parameter-period{justify-self:end;display:grid;justify-items:stretch;gap:5px}
+.parameter-slider .parameter-period-label{justify-content:center}
+.parameter-period-fields{display:flex;align-items:center;gap:4px}
+.color-dot .constant-play-icon{color:var(--text);font-size:14px;line-height:1}
+.constant-tile .color-dot .constant-play-icon{font-size:11px}
 .opacity-settings{display:grid;gap:5px;border-radius:8px;background:#f5f8fc;padding:10px 12px}
 .opacity-settings[hidden]{display:none}
 .opacity-settings input[type=range],#frameTime{width:100%;accent-color:#3f8dd5;cursor:pointer}
@@ -3298,10 +3304,11 @@ function renderRows(focusId=null,constantMode=false){
   toggle.innerHTML='<span class="dot-fill"></span>';toggle.style.setProperty('--dot',entry.color);
   const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.setAttribute('aria-pressed',String(entry.show));schedule();save()};
  toggle.title='Style / visibility (double-click to toggle)';
+ let menuWasHidden=true;
  toggle.onclick=ev=>{
   ev.stopPropagation();if(ev.detail>=2)return;
   document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});
-  const willOpen=stylePanel.hidden;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen);
+  const willOpen=stylePanel.hidden;menuWasHidden=willOpen;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen);
   if(willOpen&&stylePanel.classList.contains('constant-controls')){
    const sidebar=$('sidebar').getBoundingClientRect();
    stylePanel.style.maxWidth=Math.max(0,sidebar.width-16)+'px';
@@ -3310,7 +3317,10 @@ function renderRows(focusId=null,constantMode=false){
    if(overflow>0)stylePanel.style.translate=-overflow+'px 0';
   }else{stylePanel.style.maxWidth='';stylePanel.style.translate='';}
  };
- toggle.ondblclick=ev=>{ev.stopPropagation();if(stylePanel.classList.contains('constant-controls'))return;setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
+ toggle.ondblclick=ev=>{ev.stopPropagation();if(stylePanel.classList.contains('constant-controls')){
+  if(stylePanel.hidden!==menuWasHidden)toggle.click();
+  toggleAnimation();return;
+ }setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
   let math=document.createElement('div');math.className='math-area';
   let view=document.createElement('div');view.className='math-view';view.tabIndex=0;view.setAttribute('role','button');view.setAttribute('aria-label','Edit expression '+(index+1));
   let editable=document.createElement('div');editable.className='math-edit';
@@ -3444,15 +3454,16 @@ function renderRows(focusId=null,constantMode=false){
   const modeOptions=[['bounce','⇄','Bounce'],['loop','↻','Loop'],['once','→','Play once'],['manual','↦','Manual']];
   let animationMode=modeOptions.some(([key])=>key===entry.animationMode)?entry.animationMode:'bounce';
   let animationPeriod=Number.isFinite(entry.animationPeriod)&&entry.animationPeriod>0?entry.animationPeriod:4;
-  const play=styleToggle('▶',()=>animationFrame?stopAnimation():startAnimation());
+  const toggleAnimation=()=>animationFrame?stopAnimation():startAnimation();
+  const play=styleToggle('▶',toggleAnimation);
   const modeButtons=modeOptions.map(([key,icon,label])=>{
    const button=styleToggle(icon,()=>{
     stopAnimation();animationMode=key;entry.animationMode=key;syncAnimation();save();
    });
    button.title=label;button.setAttribute('aria-label',label);modes.append(button);return [key,button];
   });
-  const periodRow=document.createElement('div');periodRow.className='parameter-actions parameter-period';
-  const periodLabel=document.createElement('label');periodLabel.className='parameter-period';periodLabel.textContent='Period';
+  const periodRow=document.createElement('div');periodRow.className='parameter-period';
+  const periodLabel=document.createElement('label');periodLabel.className='parameter-period-label';periodLabel.textContent='Period (seconds)';
   const period=field('param-value','Period in seconds');period.type='number';period.step='any';period.value=animationPeriod;
   const changePeriod=seconds=>{
    animationPeriod=seconds;entry.animationPeriod=seconds;period.value=seconds;period.setCustomValidity('');save();
@@ -3464,9 +3475,11 @@ function renderRows(focusId=null,constantMode=false){
    });
    button.title=label;button.setAttribute('aria-label',label);return button;
   };
-  periodLabel.append(period,document.createTextNode('s'));
-  periodRow.append(periodLabel,periodButton('«','Shorten period',.5),periodButton('»','Lengthen period',2));
-  animationActions.append(valueText,modes,play);slider.append(track,animationActions,periodRow);stylePanel.append(slider);
+  period.id='constant-period-'+entry.id;periodLabel.htmlFor=period.id;
+  const periodFields=document.createElement('div');periodFields.className='parameter-period-fields';
+  periodFields.append(periodButton('«','Shorten period',.5),period,periodButton('»','Lengthen period',2));
+  periodRow.append(periodLabel,periodFields);
+  animationActions.append(valueText,play,modes);slider.append(track,animationActions,periodRow);stylePanel.append(slider);
   let animationFrame=0,lastTimestamp,phase=0;
   const syncAnimation=()=>{
    for(const [key,button] of modeButtons)button.setAttribute('aria-pressed',String(key===animationMode));
@@ -3474,6 +3487,11 @@ function renderRows(focusId=null,constantMode=false){
    play.textContent=animationFrame?'Ⅱ':'▶';
    play.title=animationFrame?'Pause animation':'Play animation';
    play.setAttribute('aria-label',play.title);
+   if(toggle.firstElementChild.classList.contains('constant-play-icon')){
+    toggle.firstElementChild.textContent=play.textContent;
+    toggle.title=play.disabled?'Constant settings · Manual mode':'Constant settings · Double-click to '+(animationFrame?'pause':'play');
+    toggle.setAttribute('aria-label',toggle.title);
+   }
   };
   const stopAnimation=()=>{
    if(!animationFrame)return;
@@ -3518,6 +3536,9 @@ function renderRows(focusId=null,constantMode=false){
    heading.nodeValue=isConstant?'Constant settings':'Expression appearance';
    toggle.title=isConstant?'Constant settings':'Style / visibility (double-click to toggle)';
    toggle.setAttribute('aria-label',toggle.title);
+   const icon=toggle.firstElementChild;
+   icon.className=def?'constant-play-icon':'dot-fill';
+   if(def)syncAnimation();else icon.textContent='';
    slider.hidden=!def;if(!def)return;
    const val=Number(scalarVals[def.name]);if(!Number.isFinite(val))return;
    let lo=Number(entry.min??-10),hi=Number(entry.max??10);try{if(entry.minText)lo=numericExpression(entry.minText);if(entry.maxText)hi=numericExpression(entry.maxText)}catch{}if(lo>=hi)hi=lo+1;if(val<lo&&!entry.minText)lo=Math.floor(val-1);if(val>hi&&!entry.maxText)hi=Math.ceil(val+1);
