@@ -46,11 +46,14 @@ expressions[2].text='f(x,y)=2x^2+3y';rebuildDefinitions();
 assert.equal(E('D_v f',{x:4,y:1,z:0}),60);
 assert.doesNotThrow(()=>vectorNotationPlain('D_{}{}'));
 assert.doesNotThrow(()=>vectorNotationPlain('\\operatorname{proj}_{\\vec{v}}{}'));
-for(const {snippet,offset} of vgVectorOperatorTemplates){
+for(const {symbol,snippet,offset} of vgVectorOperatorTemplates){
  assert(window.katex.renderToString(snippet,{throwOnError:true}));
- const input={value:snippet,selectionStart:offset,selectionEnd:offset,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){}};
+ const input={value:snippet,selectionStart:offset,selectionEnd:offset,closest:()=>null,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){}};
  assert(easyMathStructuralKey(input,'Tab'));
- assert.equal(input.selectionStart,snippet.length-1);
+ if(symbol==='Dᵥ'){
+  assert.equal(input.value,'D_{\\hat{}}{}');
+  assert.equal(input.selectionStart,offset+'\\hat{'.length);
+ }else assert.equal(input.selectionStart,snippet.length-1);
 }
 `;
 new Function('document','window','assert',math+'\n'+editor+'\n'+exact+'\n'+fmt+'\n'+tests)({getElementById:()=>({getContext:()=>({})})},w,assert);

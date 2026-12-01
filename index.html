@@ -2355,8 +2355,16 @@ function vgIsScalarNameProduct(source){
 }
 function easyHatSuggestion(source,at){
  const pos=easyCursorSnap(source,at);
- // A bare differential symbol offers a derivative fraction without forcing it.
  const before=source.slice(0,pos);
+ // The direction slot offers a unit-vector accent even before a name is typed.
+ const direction=/(?<![A-Za-z0-9_\\])D_\{([A-Za-z]?)$/.exec(before);
+ if(direction&&source[pos]==='}'){
+  const base=direction[1],symbol=base==='i'?'\\imath':base==='j'?'\\jmath':base;
+  const latex='\\hat{'+symbol+'}';
+  return {start:pos-base.length,end:pos,accent:'hat',symbol:symbol||'\\square',latex,
+   offset:base?latex.length:latex.length-1,emptyAccent:!base};
+ }
+ // A bare differential symbol offers a derivative fraction without forcing it.
  const partial=/\\partial(?![A-Za-z])\s*$/.exec(before);
  const ordinary=/(?<![A-Za-z0-9_\\])d\s*$/.exec(before);
  const diffSymbol=partial||ordinary;
@@ -2704,11 +2712,22 @@ function vgRadicalExit(text,at,pairs){
  const before=text.slice(0,indexOpen??open);
  return /\\sqrt\s*$/.test(before)?at+1:at;
 }
+function easyAcceptHint(input){
+ const at=input.selectionStart??input.value.length;
+ if(input.selectionEnd!==at)return false;
+ const hint=easyHatSuggestion(input.value,at);
+ if(!hint)return false;
+ const offset=hint.offset??hint.latex.length;
+ mathEditorReplace(input,hint.start,hint.end,hint.latex,offset);
+ if(hint.emptyAccent)input._easyAccent={name:hint.accent,start:hint.start,cursor:hint.start+offset};
+ return true;
+}
 function easyMathStructuralKey(input,key){
  if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
  if(key==='Tab'){
+  if(easyAcceptHint(input))return true;
   const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
   const pairs=easyMathPairs(text);
   const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
@@ -2728,11 +2747,6 @@ function easyMathStructuralKey(input,key){
   if(at>q.open&&at<=q.close&&(key==='Tab'||key===towardArgument||key==='ArrowRight'&&at===q.close))target=q.argOpen+1;
   else if(at>q.argOpen&&at<=q.argClose&&key===towardScript)target=q.close;
   if(target!==undefined){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(target,target);input.dispatchEvent(new Event('mathcursor'));return true;}
- }
- // Tab commits an unobtrusive unit-vector suggestion, without forcing it.
- if(key==='Tab'){
-  const hint=easyHatSuggestion(text,at);
-  if(hint){mathEditorReplace(input,hint.start,hint.end,hint.latex,hint.offset??hint.latex.length);return true;}
  }
  const fractions=easyFractionRanges(text);
  const pairs=easyMathPairs(text);const limits=[];
@@ -3493,6 +3507,7 @@ function renderRows(focusId=null,constantMode=false){
    return vgEditTransaction(input,()=>{
    if(ev.isComposing)return;
    if(input._vgGrouping&&ev.key!=='Tab'&&ev.key!=='Escape')input._vgGrouping=null;
+   if(ev.key==='Tab'&&!easyCommandOpen&&!input._vgGrouping&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&input._vgGhost&&easyAcceptHint(input)){ev.preventDefault();refresh();return;}
    if(input._vgGhost){const g=input._vgGhost,a=input.selectionStart;if(a===g.start&&[')',']','}','>','|','ArrowRight','Tab'].includes(ev.key)){const close=input.value.slice(g.start,g.end).trim();if(ev.key==='ArrowRight'||ev.key==='Tab'||close===ev.key||ev.key==='>'&&close==='\\right\\rangle'||ev.key==='|'&&close==='\\right|'||ev.key==='}'&&(close==='\\}'||close==='\\right\\}')){ev.preventDefault();input._vgGhost=null;const end=ev.key===')'&&close===')'?vgUnaryClosePosition(input.value,g.start):g.end;input.setSelectionRange(end,end);refresh();return;}}if(a>g.end)input._vgGhost=null;}
 
    if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectTo(0,input.value.length);return;}
