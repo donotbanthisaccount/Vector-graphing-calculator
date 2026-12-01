@@ -922,7 +922,16 @@ function vgDoubleFactorial(n){
  }
  return result;
 }
-function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
+function vgReciprocalTrig(x,name){
+ const cosinePole=name==='tan'||name==='sec';
+ const denominator=cardinalTrig(x,cosinePole?'cos':'sin');
+ if(denominator===0)return NaN;
+ if(name==='tan')return Math.tan(x);
+ if(name==='cot')return 1/Math.tan(x);
+ return 1/denominator;
+}
+function vgPow(x,y){return y===0&&(x===0||Number.isNaN(x))?NaN:Math.pow(x,y);}
+function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:x=>vgReciprocalTrig(x,'tan'),asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,__absSlope:(x,d)=>x===0?(d===0?0:NaN):Math.sign(x)*d,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:vgPow,sec:x=>vgReciprocalTrig(x,'sec'),csc:x=>vgReciprocalTrig(x,'csc'),cot:x=>vgReciprocalTrig(x,'cot'),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
 const FUN=vgMathFunctions();
 const vgBuiltinArity=new Map(Object.entries(FUN).map(([name,fn])=>[name,fn.length]));
 const c=v=>({k:'n',v}), v=s=>({k:'v',s}), op=(s,a,b)=>({k:'o',s,a,b}), call=(s,...args)=>({k:'f',s,args});
@@ -958,15 +967,38 @@ function vgQuadrature(f,a,b){
 function vgSeries(f,lo,hi,product){
  if(!Number.isSafeInteger(lo)||!(Number.isSafeInteger(hi)||hi===Infinity))throw Error('Use integer bounds (or +∞ as the upper bound)');
  if(hi!==Infinity&&hi-lo>=200000)throw Error('Too many terms (limit 200,000)');
- let z=product?1:0,prev=z,prevDiff=NaN,stable=0,estimate=NaN,prevEstimate=NaN;
- for(let n=lo;n<=Math.min(hi,lo+199999);n++){const t=f(n);if(!Number.isFinite(t))throw Error('Undefined series term');z=product?z*t:z+t;if(!Number.isFinite(z))throw Error('Series overflow or divergence');
-  if(hi===Infinity&&n-lo>=63&&((n-lo+1)&(n-lo))===0){const diff=z-prev;const scale=Math.max(1,Math.abs(z));if(Math.abs(diff)<1e-9*scale)stable++;else stable=0;if(stable>=2)return z;
-   const ratio=diff/prevDiff;estimate=Number.isFinite(ratio)&&ratio>0&&ratio<.85?z+diff*ratio/(1-ratio):NaN;
-   if(Number.isFinite(estimate)&&Number.isFinite(prevEstimate)&&Math.abs(estimate-prevEstimate)<1e-8*Math.max(1,Math.abs(estimate))&&Math.abs(diff)<.001*scale)return estimate;
-   prevEstimate=estimate;prevDiff=diff;prev=z;
-  }
+ let z=product?1:0;
+ const count=Math.min(200000,hi-lo+1);
+ let prev=z,prevDiff=NaN,prevEstimate=NaN,stable=0;
+ let min=z,max=z,prevMin=NaN,prevMax=NaN,repeated=0;
+ for(let i=1;i<=count;i++){
+  const n=lo+(i-1);
+  if(!Number.isSafeInteger(n))throw Error('Series index exceeds the safe integer range');
+  const t=f(n);
+  if(!Number.isFinite(t))throw Error('Undefined series term');
+  z=product?z*t:z+t;
+  if(!Number.isFinite(z))throw Error('Series overflow or divergence');
+  if(hi!==Infinity)continue;
+  // Check the whole block of partial results. Even checkpoints alone can
+  // miss an oscillation whose period divides the checkpoint spacing.
+  min=Math.min(min,z);max=Math.max(max,z);
+  if(i<64||(i&(i-1))!==0)continue;
+  const diff=z-prev,scale=Math.max(1,Math.abs(z)),spread=max-min;
+  const repeats=diff===0&&spread>0&&min===prevMin&&max===prevMax;
+  stable=!repeats&&spread<1e-9*scale?stable+1:0;
+  if(stable>=2)return z;
+  const ratio=diff/prevDiff;
+  const estimate=ratio>0&&ratio<.85?z+diff*ratio/(1-ratio):NaN;
+  if(Number.isFinite(estimate)&&Number.isFinite(prevEstimate)&&Math.abs(estimate-prevEstimate)<1e-8*Math.max(1,Math.abs(estimate))&&spread<.001*scale&&spread<=2*Math.abs(diff))return estimate;
+  repeated=repeats?repeated+1:0;
+  prevEstimate=estimate;prevDiff=diff;prev=z;prevMin=min;prevMax=max;
+  min=max=z;
  }
- if(hi===Infinity)throw Error('Series did not converge within 200,000 terms');return z;
+ if(hi===Infinity){
+  if(repeated>=2&&min===prevMin&&max===prevMax&&z===prev)throw Error('Divergent');
+  throw Error('Series did not converge within 200,000 terms');
+ }
+ return z;
 }
 function vgLimit(f,target,side=0){
  const failure='Limit did not converge to a finite value numerically';
@@ -1362,7 +1394,7 @@ function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, t
   if(peek()==='^'){take('^');a=op('^',a,unary());}
   return a;
  }function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
-function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:Math.pow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
+function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:vgPow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
 // Only erase operands when their real-domain validity is known.
 function vgTotalReal(a){
  if(a.k==='n')return Number.isFinite(a.v);
@@ -1370,12 +1402,12 @@ function vgTotalReal(a){
  if(a.k==='o'){
   if(['+','-','*'].includes(a.s))return vgTotalReal(a.a)&&vgTotalReal(a.b);
   if(a.s==='/')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isFinite(a.b.v)&&a.b.v!==0;
-  if(a.s==='^')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isInteger(a.b.v)&&a.b.v>=0;
+  if(a.s==='^')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isInteger(a.b.v)&&a.b.v>0;
  }
  return a.k==='f'&&['sin','cos','abs','sign','floor','ceil','round','atan'].includes(a.s)&&a.args.length===1&&vgTotalReal(a.args[0]);
 }
-function simplify(a){if(a.k==='o'){let A=simplify(a.a),B=simplify(a.b),s=a.s;if(A.k==='n'&&B.k==='n'){let val=evaluate(op(s,A,B),{});if(Number.isFinite(val)&&!(s==='^'&&A.v===0&&B.v===0))return c(val)}const z=x=>x.k==='n'&&x.v===0,one=x=>x.k==='n'&&x.v===1;if(s==='+'&&z(A))return B;if(s==='+'&&z(B))return A;if(s==='-'&&z(B))return A;if(s==='-'&&z(A))return simplify(op('*',c(-1),B));if(s==='*'&&((z(A)&&vgTotalReal(B))||(z(B)&&vgTotalReal(A))))return c(0);if(s==='*'&&one(A))return B;if(s==='*'&&one(B))return A;if(s==='/'&&one(B))return A;if(s==='^'&&one(B))return A;if(s==='^'&&z(B)&&vgTotalReal(A))return c(1);if(s==='^'&&one(A)&&vgTotalReal(B))return c(1);return op(s,A,B)}if(a.k==='f')return call(a.s,...a.args.map(simplify));return a}
-function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0);if(a.k==='o'){let {s,a:A,b:B}=a,D=derive(A,w),E=derive(B,w);if(s==='+'||s==='-')return simplify(op(s,D,E));if(s==='*')return simplify(op('+',op('*',D,B),op('*',A,E)));if(s==='/')return simplify(op('/',op('-',op('*',D,B),op('*',A,E)),op('^',B,c(2))));if(s==='^'){if(B.k==='n'){if(B.v===0&&vgTotalReal(A))return c(0);if(B.v===1)return D;return simplify(op('*',op('*',B,op('^',A,c(B.v-1))),D));}return simplify(op('*',op('^',A,B),op('+',op('*',E,call('ln',A)),op('*',B,op('/',D,A)))))} }if(a.k==='f'){let A=a.args[0],D=derive(A,w),fn=a.s;
+function simplify(a){if(a.k==='o'){let A=simplify(a.a),B=simplify(a.b),s=a.s;if(A.k==='n'&&B.k==='n'){let val=evaluate(op(s,A,B),{});if(Number.isFinite(val))return c(val)}const z=x=>x.k==='n'&&x.v===0,one=x=>x.k==='n'&&x.v===1;if(s==='+'&&z(A))return B;if(s==='+'&&z(B))return A;if(s==='-'&&z(B))return A;if(s==='-'&&z(A))return simplify(op('*',c(-1),B));if(s==='*'&&((z(A)&&vgTotalReal(B))||(z(B)&&vgTotalReal(A))))return c(0);if(s==='*'&&one(A))return B;if(s==='*'&&one(B))return A;if(s==='/'&&one(B))return A;if(s==='^'&&one(B))return A;if(s==='^'&&one(A)&&vgTotalReal(B))return c(1);return op(s,A,B)}if(a.k==='f')return call(a.s,...a.args.map(simplify));return a}
+function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0);if(a.k==='o'){const {s,a:A}=a,B=s==='^'?simplify(a.b):a.b,D=derive(A,w),E=derive(B,w);if(s==='+'||s==='-')return simplify(op(s,D,E));if(s==='*')return simplify(op('+',op('*',D,B),op('*',A,E)));if(s==='/')return simplify(op('/',op('-',op('*',D,B),op('*',A,E)),op('^',B,c(2))));if(s==='^'){if(B.k==='n'){if(B.v===0)return simplify(op('*',c(0),op('^',A,B)));if(B.v===1)return D;return simplify(op('*',op('*',B,op('^',A,c(B.v-1))),D));}return simplify(op('*',op('^',A,B),op('+',op('*',E,call('ln',A)),op('*',B,op('/',D,A)))))} }if(a.k==='f'){let A=a.args[0],D=derive(A,w),fn=a.s;
  if(fn==='root'){
   const degree=a.args[1];if(!degree)throw Error('root expects two arguments');
   if(degree.k==='n'&&Number.isFinite(degree.v)&&degree.v!==0){
@@ -1384,7 +1416,8 @@ function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0)
   }
   return derive(op('^',A,op('/',c(1),degree)),w);
  }
- let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='abs'?call('sign',A):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
+ if(fn==='abs')return call('__absSlope',simplify(A),simplify(D));
+ let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
 function format(a){if(a.k==='n')return String(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
 const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9bff'];
 const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
@@ -1869,7 +1902,13 @@ function splitTopVector(s){
 }
 function vecAdd(a,b){return a.map((x,i)=>x+b[i])}
 function vecScale(a,k){return a.map(x=>x*k)}
-function vecNorm(a){const mag=Math.hypot(...a);if(!Number.isFinite(mag)||mag<1e-12)throw Error('Cannot normalize a zero vector');return a.map(x=>x/mag)}
+function vecNorm(a){
+ const scale=Math.max(...a.map(Math.abs));
+ if(scale===0)throw Error('Cannot normalize a zero vector');
+ if(!Number.isFinite(scale))throw Error('Cannot normalize a non-finite vector');
+ const scaled=a.map(x=>x/scale),mag=Math.hypot(...scaled);
+ return scaled.map(x=>x/mag);
+}
 function vecCross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
 function evalVector(text,coords,seen=new Set()){
  const calculus=vectorCalculusNotation(text);if(calculus)return evaluateVectorCalculus(calculus.kind,calculus.target,coords);
@@ -2223,7 +2262,7 @@ function vgPolynomialDegree(a,axes,fixed){
  if(a.s==='+'||a.s==='-')return Math.max(A,B);
  if(a.s==='*')return A+B;
  if(a.s==='/'){const d=B===0?evaluate(a.b,fixed):NaN;return Number.isFinite(d)&&d!==0?A:Infinity}
- if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0)return 0;if(n===1)return A}
+ if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
 function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
@@ -3420,7 +3459,7 @@ function renderRows(focusId=null,constantMode=false){
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
-   }catch(ex){if(!easyInProgress||/converge|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
+   }catch(ex){if(!easyInProgress||/converge|Divergent|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
   let geometryCache=null,dragAnchor=null;
   function geometry(){const size=getComputedStyle(live).fontSize;if(!geometryCache||geometryCache.source!==input.value||geometryCache.size!==size){geometryCache={source:input.value,size,points:easyProbePositions(live,input.value)}}return geometryCache.points}
   function positionAt(event){
@@ -4112,7 +4151,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(a.k==='o'){
     const x=symbolic(a.a),y=symbolic(a.b),A=x.approx,B=y.approx;
-    const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?Math.pow(A,B):NaN;
+    const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?vgPow(A,B):NaN;
     if(!Number.isFinite(z))fail();
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
@@ -4271,7 +4310,7 @@ function refreshValueRows(){
    else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
    else if(resolvedKind(e)==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
-   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
+   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
  }
 }
 function validateRow(e,err){
@@ -4979,12 +5018,13 @@ function drawInequality3(entry,arr){const region=vgRegion(entry.text);if(!region
 // Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
 // Each coarse interval has its own budget, so an expensive feature cannot
 // consume all samples and blank the rest of the viewport.
-function vgAdaptiveGraphSegments(sample,width,height){
+function vgAdaptiveGraphSegments(sample,width,height,breaks=[]){
  if(!(width>0&&height>0))return [];
  const n=Math.min(4096,Math.max(1,Math.ceil(width/4))),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
+ const edges=breaks.length?[...new Set([...breaks,...Array.from({length:n+1},(_,i)=>width*i/n)])].sort((a,b)=>a-b):null;
  let left=sample(0);
- for(let i=0;i<n;i++){
-  const a=width*i/n,b=width*(i+1)/n,cache=new Map([[a,left]]);
+ for(let i=0;i<(edges?edges.length-1:n);i++){
+  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n,cache=new Map([[a,left]]);
   left=sample(b);cache.set(b,left);
   const at=x=>{if(cache.has(x))return cache.get(x);if(cache.size>=limit)return null;const p=sample(x);cache.set(x,p);return p;};
   const inspect=(lo,hi,depth)=>{
@@ -5020,27 +5060,64 @@ function vgClipGraphSegment(a,b,height){
  const at=t=>t===0?a:t===1?b:[a[0]+(b[0]-a[0])*t,Math.max(lo,Math.min(hi,a[1]+d*t))];
  return [at(u),at(v)];
 }
+// Preserve isolated zeros of affine bases even when no regular sample lands on them.
+function vgZeroPowerRoots(ast){
+ const roots=new Set(),axes=['x','t'],at=x=>vgCoords(x,0,0,x),fixed=at(0);
+ function visit(node){
+  const power=node.k==='o'&&node.s==='^'?[node.a,node.b]:node.k==='f'&&node.s==='pow'?node.args:null;
+  if(power){
+   const [base,exponent]=power,vars=variableSet(exponent);
+   const candidate=zeroSetAST(base);
+   if(!axes.some(axis=>vars.has(axis))&&bounded(exponent,fixed)===0&&vgPolynomialDegree(candidate,axes,fixed)===1){
+    const intercept=evaluate(candidate,fixed),slope=evaluate(candidate,at(1))-intercept;
+    const root=-intercept/slope;
+    if(Number.isFinite(root)&&evaluate(base,at(root))===0)roots.add(root);
+   }
+  }
+  if(node.k==='o'){visit(node.a);visit(node.b);}
+  if(node.k==='f')node.args.forEach(visit);
+ }
+ visit(ast);
+ return roots;
+}
 function vgFunctionGraph(e,is3){
  const segments=[],ends=[];
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
- const sample=sx=>{const x=is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX(),y=bounded(ast,{x,y:0,z:0,t:x},1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
-  return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};};
+ const roots=new Map();
+ for(const x of vgZeroPowerRoots(ast)){
+  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*screenX();
+  if(sx>=0&&sx<=CW)roots.set(sx,x);
+ }
+ const sample=sx=>{
+  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX());
+  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
+  return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};
+ };
+ const addEnd=(sx,x,y,sy,strict)=>{
+  const q=is3?project3(x,y,0):[sx,sy];
+  if((is3?y>=ymin&&y<=ymax:sy>=-10&&sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+ };
+ for(const [sx,x] of roots){
+  if(!Number.isNaN(sample(sx).y))continue;
+  const left=sample(sx-.001),right=sample(sx+.001);
+  if(left.valid&&right.valid&&Math.abs(left.sy-right.sy)<.1)addEnd(sx,x,(left.y+right.y)/2,(left.sy+right.sy)/2,true);
+ }
  const emit=(a,b)=>{
   const clipped=is3?clipParametricSegment([a.x,a.y,0],[b.x,b.y,0],true):vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);
   if(clipped)segments.push(is3?clipped.map(p=>project3(...p)):clipped);
  };
- for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH)){
+ for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...roots.keys()])){
   if(a.valid&&b.valid){emit(a,b);continue;}
   if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
   let lo=a.sx,hi=b.sx;
   for(let k=0;k<24;k++){const m=(lo+hi)/2;if(sample(m).valid===a.valid)lo=m;else hi=m;}
   const mid=sample((lo+hi)/2);
   if(!Number.isFinite(mid.y)||!Number.isFinite(mid.sy))continue;
-  const q=is3?project3(mid.x,mid.y,0):[mid.sx,mid.sy],strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
+  const strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
   if(a.valid)emit(a,mid);else emit(mid,b);
-  if((is3?mid.y>=ymin&&mid.y<=ymax:mid.sy>=-10&&mid.sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+  addEnd(mid.sx,mid.x,mid.y,mid.sy,strict);
  }
  return {segments,ends};
 }
@@ -5318,7 +5395,7 @@ function failImplicitWorker(){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
@@ -5745,6 +5822,15 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
 // depth/color texture for correct front-to-back volume compositing.
 const gpuRenderer={canvas:null,gl:null,program:null,key:'',uniforms:null,error:'',depthUpload:null,depthWidth:0,depthHeight:0};
 function gpuNumber(n){if(!Number.isFinite(n))throw Error('Non-finite shader constant');if(n===0)return '0.0';let x=Number(n).toPrecision(10);return x.includes('.')||/[eE]/.test(x)?x:x+'.0'}
+function glslPower(base,exponent,constant){
+ const a='('+base+')',b='('+exponent+')',invalid='uintBitsToFloat(0x7fc00000u)';
+ const zero='(('+a+'==0.0||isnan('+a+'))?'+invalid+':1.0)';
+ if(constant===0)return zero;
+ // GLSL pow requires a nonnegative base. For integer powers restore its sign.
+ if(Number.isInteger(constant))return '(pow(abs('+a+'),'+b+')'+(Math.abs(constant)%2?'*sign('+a+')':'')+')';
+ const power='pow('+a+','+b+')';
+ return constant===undefined?'('+b+'==0.0?'+zero+':'+power+')':power;
+}
 function glslExpression(ast,params){
  if(ast.k==='n')return gpuNumber(ast.v);
  if(ast.k==='v'){
@@ -5760,28 +5846,33 @@ function glslExpression(ast,params){
  if(ast.k==='o'){
   const a=glslExpression(ast.a,params),b=glslExpression(ast.b,params);
   if(ast.s==='^'){
-    // GLSL pow is undefined for negative bases, even when exponent is a whole
-    // number. Real polynomial functions must work on both sides of zero.
-    const whole=ast.b.k==='n'&&Number.isInteger(ast.b.v);
-    if(whole)return '(pow(abs('+a+'),'+b+')'+(Math.abs(ast.b.v)%2?'*sign('+a+')':'')+')';
-    return 'pow('+a+','+b+')';
-   }
+   const exponent=simplify(ast.b);
+   return glslPower(a,b,exponent.k==='n'?exponent.v:undefined);
+  }
    return '('+a+ast.s+b+')';
  }
  if(ast.k==='f'){
   const x=ast.args.map(a=>glslExpression(a,params)),f=ast.s;
-  const unary=new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','exp','sqrt','abs','floor','ceil','sign','round','trunc']);
+  const unary=new Set(['sin','cos','asin','acos','atan','sinh','cosh','tanh','exp','sqrt','abs','floor','ceil','sign','round','trunc']);
   if(unary.has(f)){
    if(f==='trunc')return '(sign('+x[0]+')*floor(abs('+x[0]+')))';
    if(f==='round')return 'floor('+x[0]+'+0.5)';
    return f+'('+x.join(',')+')';
   }
+  if(f==='__absSlope'){
+   const a='('+x[0]+')',d='('+x[1]+')',invalid='uintBitsToFloat(0x7fc00000u)';
+   return '(isnan('+a+')?'+invalid+':'+a+'==0.0?('+d+'==0.0?0.0:'+invalid+'):sign('+a+')*'+d+')';
+  }
   if(f==='ln'||f==='log')return 'log('+x[0]+')';
   if(f==='log10')return '(log('+x[0]+')/log(10.0))';
   if(f==='logb')return '(('+x[0]+'>0.0 && '+x[1]+'>0.0 && '+x[1]+'!=1.0)?(log('+x[0]+')/log('+x[1]+')):uintBitsToFloat(0x7fc00000u))';
-  if(f==='sec')return '(1.0/cos('+x[0]+'))';
-  if(f==='csc')return '(1.0/sin('+x[0]+'))';
-  if(f==='cot')return '(cos('+x[0]+')/sin('+x[0]+'))';
+  if(['tan','sec','csc','cot'].includes(f)){
+   const arg='('+x[0]+')',halfPi='1.5707963267948966',q='round('+arg+'/'+halfPi+')';
+   const parity=f==='tan'||f==='sec'?'1.0':'0.0';
+   const pole='(abs('+q+')<=1000000.0&&mod('+q+',2.0)=='+parity+'&&'+arg+'=='+q+'*'+halfPi+')';
+   const term=f==='tan'?'tan('+arg+')':f==='sec'?'1.0/cos('+arg+')':f==='csc'?'1.0/sin('+arg+')':'cos('+arg+')/sin('+arg+')';
+   return '('+pole+'?uintBitsToFloat(0x7fc00000u):'+term+')';
+  }
   if(f==='asinh')return 'log('+x[0]+'+sqrt('+x[0]+'*'+x[0]+'+1.0))';
   if(f==='acosh')return 'log('+x[0]+'+sqrt('+x[0]+'-1.0)*sqrt('+x[0]+'+1.0))';
   if(f==='atanh')return '(0.5*log((1.0+'+x[0]+')/(1.0-'+x[0]+')))';
@@ -5789,7 +5880,10 @@ function glslExpression(ast,params){
   if(f==='clamp')return 'clamp('+x.join(',')+')';
   if(f==='mod')return 'mod(mod('+x[0]+',abs('+x[1]+'))+abs('+x[1]+'),abs('+x[1]+'))';
   if(f==='atan2')return 'atan('+x[0]+','+x[1]+')';
-  if(f==='pow')return 'pow('+x[0]+','+x[1]+')';
+  if(f==='pow'){
+   const exponent=simplify(ast.args[1]);
+   return glslPower(x[0],x[1],exponent.k==='n'?exponent.v:undefined);
+  }
   if(f==='hypot')return 'length(vec'+x.length+'('+x.join(',')+'))';
   if(f==='root'){
     if(x.length!==2)throw Error('root expects two arguments');
