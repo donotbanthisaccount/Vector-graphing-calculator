@@ -147,6 +147,7 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .expression-style.constant-controls > :not(.style-heading,.parameter-slider){display:none!important}
 .parameter-slider{display:grid;gap:9px;min-width:0}
 .parameter-slider[hidden]{display:none}
+.parameter-track[hidden]{display:none}
 .parameter-track{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px}
 .parameter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .parameter-modes{display:inline-flex;align-items:center;gap:2px}
@@ -3450,45 +3451,61 @@ function renderRows(focusId=null,constantMode=false){
   const animationActions=document.createElement('div');animationActions.className='parameter-actions';
   const modes=document.createElement('div');modes.className='parameter-modes';
   modes.setAttribute('role','group');modes.setAttribute('aria-label','Animation mode');
-  const modeOptions=[['bounce','⇄','Bounce'],['loop','↻','Loop'],['once','→','Play once'],['manual','↦','Manual']];
-  let animationMode=modeOptions.some(([key])=>key===entry.animationMode)?entry.animationMode:'bounce';
+  const modeOptions=[['bounce','⇄','Bounce'],['loop','⇉','Loop'],['once','→','Play once'],['continuous','↦','Continuous']];
+  let animationMode=entry.animationMode==='manual'?'continuous':modeOptions.some(([key])=>key===entry.animationMode)?entry.animationMode:'bounce';
   let animationPeriod=Number.isFinite(entry.animationPeriod)&&entry.animationPeriod>0?entry.animationPeriod:4;
+  let animationRate=Number.isFinite(entry.animationRate)?entry.animationRate:1;
   const toggleAnimation=()=>animationFrame?stopAnimation():startAnimation();
   const play=styleToggle('▶',toggleAnimation);
   const modeButtons=modeOptions.map(([key,icon,label])=>{
    const button=styleToggle(icon,()=>{
-    stopAnimation();animationMode=key;entry.animationMode=key;syncAnimation();save();
+    stopAnimation();animationMode=key;entry.animationMode=key;syncTiming();syncAnimation();save();
    });
    button.title=label;button.setAttribute('aria-label',label);modes.append(button);return [key,button];
   });
   const periodRow=document.createElement('div');periodRow.className='parameter-period';
   const periodLabel=document.createElement('label');periodLabel.className='parameter-period-label';periodLabel.textContent='Period (seconds)';
   const period=field('param-value','Period in seconds');period.type='number';period.step='any';period.value=animationPeriod;
-  const changePeriod=seconds=>{
-   animationPeriod=seconds;entry.animationPeriod=seconds;period.value=seconds;period.setCustomValidity('');save();
+  const changeTiming=value=>{
+   if(animationMode==='continuous'){animationRate=value;entry.animationRate=value;}
+   else{animationPeriod=value;entry.animationPeriod=value;}
+   period.value=value;period.setCustomValidity('');save();
   };
   const periodButton=(icon,label,factor)=>{
    const button=styleToggle(icon,()=>{
-    const seconds=Number((animationPeriod*factor).toPrecision(12));
-    if(Number.isFinite(seconds)&&seconds>0)changePeriod(seconds);
+    const continuous=animationMode==='continuous';
+    const value=Number(((continuous?animationRate:animationPeriod)*factor).toPrecision(12));
+    if(Number.isFinite(value)&&(continuous||value>0))changeTiming(value);
    });
    button.title=label;button.setAttribute('aria-label',label);return button;
   };
   period.id='constant-period-'+entry.id;periodLabel.htmlFor=period.id;
   const periodFields=document.createElement('div');periodFields.className='parameter-period-fields';
-  periodFields.append(periodButton('«','Shorten period',.5),period,periodButton('»','Lengthen period',2));
+  const decrease=periodButton('«','Shorten period',.5),increase=periodButton('»','Lengthen period',2);
+  periodFields.append(decrease,period,increase);
   periodRow.append(periodLabel,periodFields);
   animationActions.append(valueText,play,modes);slider.append(track,animationActions,periodRow);stylePanel.append(slider);
   let animationFrame=0,lastTimestamp,phase=0;
+  const syncTiming=()=>{
+   const continuous=animationMode==='continuous';
+   track.hidden=continuous;
+   periodLabel.textContent=continuous?'Rate':'Period (seconds)';
+   period.setAttribute('aria-label',continuous?'Rate':'Period in seconds');
+   period.title=continuous?'Change in value per second':'';
+   period.value=continuous?animationRate:animationPeriod;
+   period.setCustomValidity('');
+   for(const [button,label] of [[decrease,continuous?'Halve rate':'Shorten period'],[increase,continuous?'Double rate':'Lengthen period']]){
+    button.title=label;button.setAttribute('aria-label',label);
+   }
+  };
   const syncAnimation=()=>{
    for(const [key,button] of modeButtons)button.setAttribute('aria-pressed',String(key===animationMode));
-   play.disabled=animationMode==='manual';
    play.textContent=animationFrame?'Ⅱ':'▶';
    play.title=animationFrame?'Pause animation':'Play animation';
    play.setAttribute('aria-label',play.title);
    if(toggle.firstElementChild.classList.contains('constant-play-icon')){
     toggle.firstElementChild.textContent=play.textContent;
-    toggle.title=play.disabled?'Constant settings · Manual mode':'Constant settings · Double-click to '+(animationFrame?'pause':'play');
+    toggle.title='Constant settings · Double-click to '+(animationFrame?'pause':'play');
     toggle.setAttribute('aria-label',toggle.title);
    }
   };
@@ -3499,6 +3516,14 @@ function renderRows(focusId=null,constantMode=false){
   const tick=timestamp=>{
    if(!box.isConnected){animationFrame=0;return;}
    if(slider.hidden){stopAnimation();return;}
+   if(animationMode==='continuous'){
+    if(lastTimestamp!==undefined)phase+=(timestamp-lastTimestamp)/1000*animationRate;
+    if(!Number.isFinite(phase)){stopAnimation();return;}
+    lastTimestamp=timestamp;
+    const value=String(Number(phase.toPrecision(12)));
+    if(sourceDefinition(entry.text)?.rhs!==value)setValue(value);
+    animationFrame=requestAnimationFrame(tick);return;
+   }
    if(lastTimestamp!==undefined){
     const elapsed=(timestamp-lastTimestamp)/1000;
     phase=animationMode==='once'?Math.min(1,phase+elapsed/animationPeriod):(phase+(elapsed%animationPeriod)/animationPeriod)%1;
@@ -3512,21 +3537,25 @@ function renderRows(focusId=null,constantMode=false){
    animationFrame=requestAnimationFrame(tick);
   };
   const startAnimation=()=>{
-   if(slider.hidden||animationMode==='manual')return;
+   if(slider.hidden)return;
    const lo=Number(range.min),hi=Number(range.max);
    const progress=(Number(range.value)-lo)/(hi-lo);
    phase=animationMode==='bounce'?progress/2:progress>=1?0:progress;
+   if(animationMode==='continuous'){
+    phase=scalarVals[sourceDefinition(entry.text)?.name];
+    if(!Number.isFinite(phase))return;
+   }
    lastTimestamp=undefined;animationFrame=requestAnimationFrame(tick);syncAnimation();
   };
   period.oninput=()=>period.setCustomValidity('');
   period.onchange=()=>{
-   const seconds=period.valueAsNumber;
-   if(!(Number.isFinite(seconds)&&seconds>0)){
-    period.setCustomValidity('Enter a period greater than zero');period.reportValidity();return;
+   const value=period.valueAsNumber,continuous=animationMode==='continuous';
+   if(!Number.isFinite(value)||(!continuous&&value<=0)){
+    period.setCustomValidity(continuous?'Enter a finite rate':'Enter a period greater than zero');period.reportValidity();return;
    }
-   changePeriod(seconds);
+   changeTiming(value);
   };
-  syncAnimation();
+  syncTiming();syncAnimation();
   const refreshSlider=()=>{
    let kind;try{kind=resolvedKind(entry)}catch{kind=''}
    const def=kind==='parameter'?sourceDefinition(entry.text):null;
@@ -7121,9 +7150,9 @@ function validateProject(doc){
  const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
  const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
  for(const e of [...w.expressions,...w.constants]){
-  numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod']);
+  numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod','animationRate']);
   if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
-  if(e.animationMode!=null&&!['bounce','loop','once','manual'].includes(e.animationMode))throw Error('Invalid animation mode.');
+  if(e.animationMode!=null&&!['bounce','loop','once','continuous','manual'].includes(e.animationMode))throw Error('Invalid animation mode.');
   if(e.origin!=null){if(!obj(e.origin))throw Error('Invalid vector origin.');numbers(e.origin,['x','y','z']);if(!['x','y','z'].every(k=>Number.isFinite(e.origin[k])))throw Error('Invalid vector origin.');}
  }
  return w;
