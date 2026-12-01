@@ -144,18 +144,24 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 
 .syntax-guide{font-size:11px;color:#73869b}.syntax-guide summary{font-weight:650;color:#536f8b}.syntax-grid{display:grid;gap:11px;padding:9px 0}.syntax-grid div{display:flex;flex-wrap:wrap;gap:4px 7px}.syntax-grid strong{width:100%;color:#45617d}.syntax-grid code{display:inline-block;padding:4px 5px;border:1px solid #d8e4ef;background:#f6f9fd;border-radius:4px;color:#46678e;font-size:10px}.syntax-guide .key-hint{margin:5px 0 9px}
 /* VectorGraph 4: variable controls and denser math toolbar */
-.parameter-slider{display:flex;align-items:center;gap:7px;padding:6px 16px 9px 54px;border-top:1px solid #f0f3f7;min-width:0}
+.expression-style.constant-controls > :not(.style-heading,.parameter-slider){display:none!important}
+.parameter-slider{display:grid;gap:9px;min-width:0}
 .parameter-slider[hidden]{display:none}
-.param-range{flex:1;min-width:30px;accent-color:#468bd2;cursor:pointer}
-.param-bound{width:43px;min-width:37px;border:1px solid #d9e1eb;border-radius:5px;font-size:11px;padding:4px;color:#72859d;text-align:center;background:#fff}
-input.param-bound{background:#fff!important;color:#526984!important;border:1px solid #d6e0ea!important;}
-.param-value{font-size:11px;min-width:50px;text-align:right;color:#537ea6;font-weight:650;font-variant-numeric:tabular-nums}
+.parameter-track{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px}
+.parameter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.parameter-modes{display:inline-flex;align-items:center;gap:2px}
+.parameter-actions .vg-style-toggle,.parameter-period .vg-style-toggle{min-width:27px;height:29px;padding:2px 4px;font-size:16px;line-height:1}
+.parameter-slider input.param-bound,.parameter-slider input.param-value{box-sizing:border-box;min-width:0;height:31px;padding:4px 5px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--text);font:12px ui-monospace,monospace;text-align:center}
+.parameter-slider input.param-bound{width:100%}
+.parameter-slider input.param-value{width:61px;text-align:left}
+.parameter-slider label.parameter-period{justify-content:flex-start;gap:6px}
+.parameter-period .param-value{width:61px}
 .opacity-settings{display:grid;gap:5px;border-radius:8px;background:#f5f8fc;padding:10px 12px}
 .opacity-settings[hidden]{display:none}
 .opacity-settings input[type=range],#frameTime{width:100%;accent-color:#3f8dd5;cursor:pointer}
 .cloud-legend.opacity-mode .legend-bar{background:linear-gradient(90deg,rgba(0,0,0,0),rgba(70,133,213,.9))}
 .mathkeys{flex-wrap:wrap;max-height:105px;overflow:auto}
-@media(max-width:640px){.parameter-slider{padding-left:23px}.param-bound{width:35px}.param-value{min-width:40px}}
+
 /* Type selectors are removed: math expressions determine their own visualization. */
 .expr-controls{margin-left:62px;margin-top:0;min-height:16px}
 .typehint{font-size:10px;font-weight:500;color:#8498af}.value-result{font:14px ui-monospace,Consolas,monospace;color:#2674b7;padding:0px 14px 9px 62px}.value-result:empty{display:none}.vg-scalar-answer{min-height:20px;overflow-wrap:anywhere;padding:2px 0}.vg-scalar-answer .katex{font-size:1.05em}#expressions>.expr .vg-answer-toggles{display:flex;gap:2px;height:20px;flex:none;align-items:center}#expressions>.expr .vg-answer-toggles[hidden]{display:none!important}#expressions>.expr .vg-answer-toggle{box-sizing:border-box;height:20px;min-height:20px;padding:0 4px;border:1px solid #9aafc3;border-radius:4px;background:transparent;color:inherit;font:600 9px/18px system-ui,sans-serif;cursor:pointer;white-space:nowrap}#expressions>.expr .vg-answer-toggle[aria-pressed="true"]{background:#2674b7;color:white;border-color:#2674b7}#expressions>.expr .vg-answer-toggle:focus-visible{outline:2px solid #3299ff;outline-offset:1px}.axis-indicator{position:absolute;left:18px;bottom:60px;padding:7px 10px;background:#eaf3ffed;border:1px solid #bbd6f1;border-radius:6px;color:#245c93;font-size:12px;pointer-events:none}.axis-indicator[hidden]{display:none}
@@ -269,7 +275,7 @@ body.dark-ui .expr .math-live:hover,body.dark-ui .expr .math-live:focus{backgrou
 .constant-cell{margin:0;min-width:0}
 .constant-preview{min-height:28px;padding:2px 5px}
 .constant-cell:not(.is-editing) .constant-answer{display:none}
-.parameter-slider .param-value{min-width:55px;width:82px;text-align:center;border:1px solid #d6e1ed;border-radius:5px;background:white;padding:4px 3px;height:27px}
+
 .param-bound{width:47px}
 .slider-pair{display:flex;align-items:center;gap:9px;min-width:0;width:100%}
 .slider-pair input[type=range]{min-width:42px;flex:1;width:100%}
@@ -435,7 +441,7 @@ kbd,.vg-key-number{font:600 11px ui-monospace,Consolas,monospace;border:1px soli
 .toolbar{gap:7px;align-items:center}.toolbar .btn,#reopenSidebar{height:34px;min-height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 9px!important;line-height:1;font-size:12px;white-space:nowrap}#reopenSidebar{top:16px;left:17px;width:52px!important;background:#162237dc;border:1px solid #374761;color:#edf2fb}#reopenSidebar kbd,#collapseSidebar kbd{margin:0;line-height:1;min-width:17px;padding:2px 3px}#collapseSidebar{height:34px;min-height:34px;justify-content:center;gap:4px}.app.sidebar-closed .toolbar{left:76px;max-width:calc(100% - 84px)}
 .info{padding:7px 8px;min-width:0;max-width:240px}.info .dimension-head{margin:0;gap:5px;align-items:center;justify-content:flex-end}.info .dimension-toggle{padding:2px}.info .help-collapse,.info .help-restore,.info.collapsed .help-restore{width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1}.info:not(.collapsed) .help-restore[hidden],.info.collapsed .help-collapse{display:none!important}.info .help-head{margin-top:6px;display:block}.info.collapsed .help-head{display:none}.info p{margin-top:4px}
 .expression-section .expr{padding:5px 8px 5px 5px}.expression-section .expr-main{min-height:30px;align-items:center;grid-template-columns:27px 22px minmax(0,1fr) auto;gap:5px}.expr .math-area{min-height:0}.expr .math-view{min-height:28px;padding:3px 2px;line-height:1.35}.expr .color-dot{height:28px;width:22px}.expr .row-actions{flex-direction:row;gap:3px;align-items:center;justify-content:flex-end}.expr .row-actions .iconbtn{font-size:14px;line-height:1;padding:3px;min-width:16px;min-height:20px}.expr .extend3d{font-size:10px;min-width:0;margin:0;padding:3px 4px}.expr.editing .expr-main{align-items:start}.expr .value-result{padding:1px 8px 4px 55px}.expr .frame-anchor{font-size:9px;white-space:nowrap}.expr .frame-anchor[hidden]{display:none!important}
-.constants-section{padding:9px 14px}.constants-section .sectiontitle{margin-bottom:6px}#constants{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;align-items:start}.constant-tile{height:39px;min-height:39px;max-height:39px;border:1px solid #cad7e5!important;border-radius:6px!important;padding:2px 3px;margin:0;min-width:0;overflow:visible;position:relative}.constant-tile .expr-main{display:grid;grid-template-columns:13px minmax(0,1fr) 17px;gap:2px;align-items:center;height:33px;min-height:0}.constant-tile .expr-idx,.constant-tile .extend3d,.constant-tile .frame-anchor,.constant-tile .math-editor-modes,.constant-tile .latex-input,.constant-tile>.value-result,.constant-tile>.exprerror{display:none!important}.constant-tile .color-dot{width:13px;height:27px}.constant-tile .color-dot .dot-fill{width:8px;height:8px}.constant-tile .math-view,.constant-tile .math-live{font-size:14px;min-height:27px;max-height:30px;padding:3px 2px;line-height:1.25;overflow:auto;white-space:nowrap;scrollbar-width:none}.constant-tile .math-edit{padding:0;gap:0;background:transparent;border:0}.constant-tile .math-command-menu{position:absolute;left:0;top:100%;width:220px;max-height:180px;z-index:91}.constant-tile.editing,.constant-tile.style-open{z-index:20}.constant-tile .row-actions{display:flex;flex-direction:row;gap:0}.constant-tile .row-actions .iconbtn{font-size:13px;padding:2px;min-width:15px}.constant-tile .expression-style{left:0;top:100%;width:255px;max-width:85vw}.constant-tile .parameter-slider{padding:4px 0;display:flex;gap:4px}.constant-tile .parameter-slider[hidden]{display:none!important}.constant-tile .param-bound{width:34px}.constant-tile .param-value{width:55px;min-width:40px}.constant-tile .param-range{min-width:35px}.constant-tile .math-live:focus{outline:none}.constant-tile .math-editor-error{position:absolute;top:100%;left:0;z-index:50;background:#182235}.constant-tile .math-editor-error[hidden]{display:none!important}
+.constants-section{padding:9px 14px}.constants-section .sectiontitle{margin-bottom:6px}#constants{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;align-items:start}.constant-tile{height:39px;min-height:39px;max-height:39px;border:1px solid #cad7e5!important;border-radius:6px!important;padding:2px 3px;margin:0;min-width:0;overflow:visible;position:relative}.constant-tile .expr-main{display:grid;grid-template-columns:13px minmax(0,1fr) 17px;gap:2px;align-items:center;height:33px;min-height:0}.constant-tile .expr-idx,.constant-tile .extend3d,.constant-tile .frame-anchor,.constant-tile .math-editor-modes,.constant-tile .latex-input,.constant-tile>.value-result,.constant-tile>.exprerror{display:none!important}.constant-tile .color-dot{width:13px;height:27px}.constant-tile .color-dot .dot-fill{width:8px;height:8px}.constant-tile .math-view,.constant-tile .math-live{font-size:14px;min-height:27px;max-height:30px;padding:3px 2px;line-height:1.25;overflow:auto;white-space:nowrap;scrollbar-width:none}.constant-tile .math-edit{padding:0;gap:0;background:transparent;border:0}.constant-tile .math-command-menu{position:absolute;left:0;top:100%;width:220px;max-height:180px;z-index:91}.constant-tile.editing,.constant-tile.style-open{z-index:20}.constant-tile .row-actions{display:flex;flex-direction:row;gap:0}.constant-tile .row-actions .iconbtn{font-size:13px;padding:2px;min-width:15px}.constant-tile .expression-style{left:0;top:100%;width:285px;max-width:85vw}.constant-tile .math-live:focus{outline:none}.constant-tile .math-editor-error{position:absolute;top:100%;left:0;z-index:50;background:#182235}.constant-tile .math-editor-error[hidden]{display:none!important}
 body.dark-ui .constant-tile{border-color:#354761!important;background:#1b273b}.graph-settings-menu .quick-view-grid .vp-head output{display:none}.graph-settings-menu .quick-view-grid .vp-head .slider-text{width:58px;min-width:45px;padding:3px 4px;font-size:11px}.graph-settings-menu .quick-view-grid .slider-pair input[type=range]{width:100%;flex:1}.graph-settings-menu .quick-view-grid .viewport-settings{padding:6px 9px;gap:4px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{height:auto;min-height:0;justify-content:flex-end}.graph-settings-menu .viewport-settings:has(#heatOpacity){gap:2px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .vp-head{position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{position:absolute;right:10px;top:0}.graph-settings-menu .viewport-settings:has(#heatOpacity){position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{top:8px}
 @media(max-width:800px){#reopenSidebar{top:10px;left:10px}.app.sidebar-closed .toolbar{left:69px;max-width:calc(100% - 210px)}.info{max-width:190px;padding:5px}.info .dimension-head{gap:3px}.info .dimension-toggle button{padding:4px 6px}.toolbar .btn{height:34px}.info:not(.collapsed) .help-head{display:none}}
 /* v17.16: balanced expression rows, original readable math scale. */
@@ -3292,8 +3298,19 @@ function renderRows(focusId=null,constantMode=false){
   toggle.innerHTML='<span class="dot-fill"></span>';toggle.style.setProperty('--dot',entry.color);
   const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.setAttribute('aria-pressed',String(entry.show));schedule();save()};
  toggle.title='Style / visibility (double-click to toggle)';
- toggle.onclick=ev=>{ev.stopPropagation();if(ev.detail>=2)return;document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});const willOpen=stylePanel.hidden;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen)};
- toggle.ondblclick=ev=>{ev.stopPropagation();setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
+ toggle.onclick=ev=>{
+  ev.stopPropagation();if(ev.detail>=2)return;
+  document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});
+  const willOpen=stylePanel.hidden;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen);
+  if(willOpen&&stylePanel.classList.contains('constant-controls')){
+   const sidebar=$('sidebar').getBoundingClientRect();
+   stylePanel.style.maxWidth=Math.max(0,sidebar.width-16)+'px';
+   stylePanel.style.translate='';
+   const overflow=stylePanel.getBoundingClientRect().right-(sidebar.right-8);
+   if(overflow>0)stylePanel.style.translate=-overflow+'px 0';
+  }else{stylePanel.style.maxWidth='';stylePanel.style.translate='';}
+ };
+ toggle.ondblclick=ev=>{ev.stopPropagation();if(stylePanel.classList.contains('constant-controls'))return;setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
   let math=document.createElement('div');math.className='math-area';
   let view=document.createElement('div');view.className='math-view';view.tabIndex=0;view.setAttribute('role','button');view.setAttribute('aria-label','Edit expression '+(index+1));
   let editable=document.createElement('div');editable.className='math-edit';
@@ -3354,7 +3371,8 @@ function renderRows(focusId=null,constantMode=false){
   let del=document.createElement('button');del.className='iconbtn';del.textContent='×';del.title=constantMode?'Delete constant':'Delete expression';del.setAttribute('aria-label',del.title);
   del.onclick=()=>vgDeleteRows(constantMode,new Set([entry.id]));
   const stylePanel=document.createElement('div');stylePanel.className='expression-style';stylePanel.hidden=true;
- const title=document.createElement('div');title.className='style-heading';title.textContent='Expression appearance';
+ const title=document.createElement('div');title.className='style-heading';
+ const heading=document.createTextNode('Expression appearance');title.append(heading);
  const close=document.createElement('button');close.type='button';close.className='style-close';close.textContent='×';close.title='Close style settings';close.onclick=()=>{stylePanel.hidden=true;box.classList.remove('style-open')};title.append(close);stylePanel.append(title);
  const styleToggle=(text,click)=>{
   const button=document.createElement('button');button.type='button';button.className='vg-style-toggle';
@@ -3409,33 +3427,129 @@ function renderRows(focusId=null,constantMode=false){
   actions.append(rowAnchor,extend,answerToggles,del);line.append(number,toggle,math,actions);box.append(stylePanel);
   let result=document.createElement('div');result.className='value-result';result.setAttribute('aria-live','polite');
   let err=document.createElement('div');err.className='exprerror';
-  let slider=document.createElement('div');slider.className='parameter-slider';
-  let range=document.createElement('input');range.type='range';range.className='param-range';range.min=entry.min??-10;range.max=entry.max??10;range.step=entry.step??.1;
-  let valueText=document.createElement('input');valueText.type='text';valueText.className='param-value';valueText.setAttribute('aria-label','Parameter value or variable');valueText.title='Enter a value or constant expression (e.g. b or 2*pi)';
-  let min=document.createElement('input');min.type='text';min.className='param-bound';min.value=range.min;min.step='any';min.title='Slider minimum';
-  let max=document.createElement('input');max.type='text';max.className='param-bound';max.value=range.max;max.step='any';max.title='Slider maximum';
-  slider.append(min,range,max,valueText);if(constantMode)stylePanel.append(slider);
+  const slider=document.createElement('div');slider.className='parameter-slider';
+  const track=document.createElement('div');track.className='parameter-track';
+  const range=document.createElement('input');range.type='range';range.className='param-range';range.setAttribute('aria-label','Constant slider');
+  const field=(className,label)=>{
+   const input=document.createElement('input');input.type='text';input.className=className;
+   input.setAttribute('aria-label',label);return input;
+  };
+  const min=field('param-bound','Slider minimum'),max=field('param-bound','Slider maximum');
+  const valueText=field('param-value','Constant value');
+  valueText.title='Enter a value or constant expression (e.g. b or 2*pi)';
+  track.append(min,range,max);
+  const animationActions=document.createElement('div');animationActions.className='parameter-actions';
+  const modes=document.createElement('div');modes.className='parameter-modes';
+  modes.setAttribute('role','group');modes.setAttribute('aria-label','Animation mode');
+  const modeOptions=[['bounce','⇄','Bounce'],['loop','↻','Loop'],['once','→','Play once'],['manual','↦','Manual']];
+  let animationMode=modeOptions.some(([key])=>key===entry.animationMode)?entry.animationMode:'bounce';
+  let animationPeriod=Number.isFinite(entry.animationPeriod)&&entry.animationPeriod>0?entry.animationPeriod:4;
+  const play=styleToggle('▶',()=>animationFrame?stopAnimation():startAnimation());
+  const modeButtons=modeOptions.map(([key,icon,label])=>{
+   const button=styleToggle(icon,()=>{
+    stopAnimation();animationMode=key;entry.animationMode=key;syncAnimation();save();
+   });
+   button.title=label;button.setAttribute('aria-label',label);modes.append(button);return [key,button];
+  });
+  const periodRow=document.createElement('div');periodRow.className='parameter-actions parameter-period';
+  const periodLabel=document.createElement('label');periodLabel.className='parameter-period';periodLabel.textContent='Period';
+  const period=field('param-value','Period in seconds');period.type='number';period.step='any';period.value=animationPeriod;
+  const changePeriod=seconds=>{
+   animationPeriod=seconds;entry.animationPeriod=seconds;period.value=seconds;period.setCustomValidity('');save();
+  };
+  const periodButton=(icon,label,factor)=>{
+   const button=styleToggle(icon,()=>{
+    const seconds=Number((animationPeriod*factor).toPrecision(12));
+    if(Number.isFinite(seconds)&&seconds>0)changePeriod(seconds);
+   });
+   button.title=label;button.setAttribute('aria-label',label);return button;
+  };
+  periodLabel.append(period,document.createTextNode('s'));
+  periodRow.append(periodLabel,periodButton('«','Shorten period',.5),periodButton('»','Lengthen period',2));
+  animationActions.append(valueText,modes,play);slider.append(track,animationActions,periodRow);stylePanel.append(slider);
+  let animationFrame=0,lastTimestamp,phase=0;
+  const syncAnimation=()=>{
+   for(const [key,button] of modeButtons)button.setAttribute('aria-pressed',String(key===animationMode));
+   play.disabled=animationMode==='manual';
+   play.textContent=animationFrame?'Ⅱ':'▶';
+   play.title=animationFrame?'Pause animation':'Play animation';
+   play.setAttribute('aria-label',play.title);
+  };
+  const stopAnimation=()=>{
+   if(!animationFrame)return;
+   cancelAnimationFrame(animationFrame);animationFrame=0;syncAnimation();save();
+  };
+  const tick=timestamp=>{
+   if(!box.isConnected){animationFrame=0;return;}
+   if(slider.hidden){stopAnimation();return;}
+   if(lastTimestamp!==undefined){
+    const elapsed=(timestamp-lastTimestamp)/1000;
+    phase=animationMode==='once'?Math.min(1,phase+elapsed/animationPeriod):(phase+(elapsed%animationPeriod)/animationPeriod)%1;
+   }
+   lastTimestamp=timestamp;
+   const progress=animationMode==='bounce'?1-Math.abs(2*(phase%1)-1):animationMode==='loop'?phase%1:Math.min(1,phase);
+   const lo=Number(range.min),hi=Number(range.max),previous=range.value;
+   range.value=lo+progress*(hi-lo);
+   if(range.value!==previous)setValue(range.value);
+   if(animationMode==='once'&&phase>=1){stopAnimation();return;}
+   animationFrame=requestAnimationFrame(tick);
+  };
+  const startAnimation=()=>{
+   if(slider.hidden||animationMode==='manual')return;
+   const lo=Number(range.min),hi=Number(range.max);
+   const progress=(Number(range.value)-lo)/(hi-lo);
+   phase=animationMode==='bounce'?progress/2:progress>=1?0:progress;
+   lastTimestamp=undefined;animationFrame=requestAnimationFrame(tick);syncAnimation();
+  };
+  period.oninput=()=>period.setCustomValidity('');
+  period.onchange=()=>{
+   const seconds=period.valueAsNumber;
+   if(!(Number.isFinite(seconds)&&seconds>0)){
+    period.setCustomValidity('Enter a period greater than zero');period.reportValidity();return;
+   }
+   changePeriod(seconds);
+  };
+  syncAnimation();
   const refreshSlider=()=>{
    let kind;try{kind=resolvedKind(entry)}catch{kind=''}
    const def=kind==='parameter'?sourceDefinition(entry.text):null;
+   const isConstant=constantMode||!!def;
+   stylePanel.classList.toggle('constant-controls',isConstant);
+   heading.nodeValue=isConstant?'Constant settings':'Expression appearance';
+   toggle.title=isConstant?'Constant settings':'Style / visibility (double-click to toggle)';
+   toggle.setAttribute('aria-label',toggle.title);
    slider.hidden=!def;if(!def)return;
    const val=Number(scalarVals[def.name]);if(!Number.isFinite(val))return;
-   let lo=Number(entry.min??-10),hi=Number(entry.max??10);try{if(entry.minText)lo=numericExpression(entry.minText);if(entry.maxText)hi=numericExpression(entry.maxText)}catch{}if(lo>=hi)hi=lo+1;if(val<lo)lo=Math.floor(val-1);if(val>hi)hi=Math.ceil(val+1);
-   range.min=lo;range.max=hi;min.value=entry.minText??String(lo);max.value=entry.maxText??String(hi);range.step=entry.step??.1;
-   range.value=val;if(document.activeElement!==valueText)valueText.value=entry.valueText??formatNumber(val);
+   let lo=Number(entry.min??-10),hi=Number(entry.max??10);try{if(entry.minText)lo=numericExpression(entry.minText);if(entry.maxText)hi=numericExpression(entry.maxText)}catch{}if(lo>=hi)hi=lo+1;if(val<lo&&!entry.minText)lo=Math.floor(val-1);if(val>hi&&!entry.maxText)hi=Math.ceil(val+1);
+   range.min=lo;range.max=hi;range.step=entry.step??.1;range.value=val;
+   if(document.activeElement!==min)min.value=entry.minText??String(lo);
+   if(document.activeElement!==max)max.value=entry.maxText??String(hi);
+   if(document.activeElement!==valueText)valueText.value=def.rhs;
   };
-  range.oninput=()=>{
+  const setValue=text=>{
    const def=sourceDefinition(entry.text);if(!def)return;
-   entry.text=def.name+'='+Number(Number(range.value).toPrecision(8));input.value=entry.text;
-   rebuildDefinitions();refresh();refreshValueRows();refreshConstants();valueText.value=range.value;entry.valueText='';schedule();save();
+   const equals=topLevelEquality(entry.text);
+   entry.text=entry.text.slice(0,equals+1)+text;input.value=entry.text;
+   rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();
   };
+  range.oninput=()=>{stopAnimation();setValue(range.value);save();};
   const changeBound=(which,field)=>{
-   let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}field.setCustomValidity('');
-   entry[which]=val;entry[which+'Text']=field.value;let lo=entry.min??-10,hi=entry.max??10;if(lo>=hi){entry.min=lo;entry.max=lo+1}
+   let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}
+   if(which==='min'?val>=Number(range.max):val<=Number(range.min)){
+    field.setCustomValidity('The minimum must be less than the maximum');field.reportValidity();return;
+   }
+   entry[which]=val;entry[which+'Text']=field.value;
    refreshSlider();save();
   };
-  min.onchange=()=>changeBound('min',min);max.onchange=()=>changeBound('max',max);if(!constantMode)entry.updateSlider=refreshSlider;
-  valueText.onchange=()=>{let def=sourceDefinition(entry.text);if(!def)return;const text=valueText.value.trim();try{numericExpression(text);entry.text=def.name+'='+text;input.value=entry.text;entry.valueText=text;rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();save();}catch(ex){valueText.setCustomValidity(ex.message);valueText.reportValidity()}};
+  for(const editor of [min,max,valueText])editor.oninput=()=>editor.setCustomValidity('');
+  for(const editor of [min,max,valueText,period])editor.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();editor.blur();}};
+  min.onchange=()=>changeBound('min',min);max.onchange=()=>changeBound('max',max);
+  if(!constantMode)entry.updateSlider=refreshSlider;
+  valueText.onchange=()=>{
+   const text=valueText.value.trim();
+   try{numericExpression(text);stopAnimation();setValue(text);save();}
+   catch(ex){valueText.setCustomValidity(ex.message);valueText.reportValidity();}
+  };
 
   let refresh=()=>{
    const savedScroll=live.scrollLeft;
@@ -3560,6 +3674,7 @@ function renderRows(focusId=null,constantMode=false){
   view.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterExpressionEdit(box,input)}};
   input.onfocus=()=>{activeEditor=input;box.classList.add('editing')};
   input.oninput=()=>{if(box.dataset.editorMode==='latex')input._easyAuto=null;if(box.dataset.editorMode==='easy'&&!input._easyPaste&&mathEditorAutocommands(input))return;entry.text=input.value;
+   stopAnimation();
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
    rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
   input.onkeydown=e=>{
@@ -3571,7 +3686,7 @@ function renderRows(focusId=null,constantMode=false){
     else if(e.key==='Escape'){e.preventDefault();box.classList.remove('editing');input.blur()}
   };
   input.onblur=()=>{setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null}},110)};
-  box.append(line,result);if(!constantMode)box.append(slider);box.append(err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
+  box.append(line,result,err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
   if(focusId===entry.id)enterExpressionEdit(box,input);
  });
 }
@@ -6986,7 +7101,9 @@ function validateProject(doc){
  const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
  const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
  for(const e of [...w.expressions,...w.constants]){
-  numbers(e,['opacity','lineWeight','pointSize','fieldDensity']);
+  numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod']);
+  if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
+  if(e.animationMode!=null&&!['bounce','loop','once','manual'].includes(e.animationMode))throw Error('Invalid animation mode.');
   if(e.origin!=null){if(!obj(e.origin))throw Error('Invalid vector origin.');numbers(e.origin,['x','y','z']);if(!['x','y','z'].every(k=>Number.isFinite(e.origin[k])))throw Error('Invalid vector origin.');}
  }
  return w;
