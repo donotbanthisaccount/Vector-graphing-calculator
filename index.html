@@ -5501,60 +5501,13 @@ function vgVisibleLegendRange(entry,heatmap){
  vgLegendRanges.set(key,range);
  return range;
 }
-// A sign belongs in the volume key if it dominates the color on at least
-// one visible ray after front-to-back compositing. A value buried behind a
-// stronger foreground can still occur in the box without showing its hue.
-function vgVolumeLegendRange(entry){
- const range=vgVisibleLegendRange(entry,false);
- if(!range)return null;
- const [low,high]=range;
- if(low>=0)return [0,high];
- if(high<=0)return [low,0];
- const ast=checkVariables(compiled(entry.text)),bounds3=['x','y','z'].map(a=>bounds(a));
- const [negative,positive]=vgVolumeTransfer(ast,entry,bounds3);
- if(!negative||!positive)return range;
- const corners=bounds3[0].flatMap(x=>bounds3[1].flatMap(y=>bounds3[2].map(z=>project3(x,y,z))));
- const limits=[CW,CH].map((size,i)=>{
-  const values=corners.map(p=>p[i]);
-  return [Math.max(0,Math.min(...values)),Math.min(size,Math.max(...values))];
- });
- const alpha=entryAlpha(entry),steps=18,grid=20;
- let negativeVisible=false,positiveVisible=false;
- for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){
-  const [px,py]=[x,y].map((i,a)=>limits[a][0]+(limits[a][1]-limits[a][0])*(i+.5)/grid);
-  const ray=cameraRay(px,py),hit=rayCube(ray.o,ray.d);
-  if(!hit)continue;
-  const [near,far]=hit;
-  let transmittance=1,blue=0,red=0;
-  for(let i=0;i<steps&&transmittance>=.005;i++){
-   const t=near+(far-near)*(i+.5)/steps;
-   const coords=vgCoords(...ray.o.map((v,j)=>v+t*ray.d[j]));
-   if(!vgAllows(entry,coords))continue;
-   const value=bounded(ast,coords,1e20);
-   if(!Number.isFinite(value))continue;
-   const strength=Math.min(1,Math.abs(value)/(value<0?negative:positive));
-   if(strength<cloudThreshold)continue;
-   const opacity=1-Math.exp(-cloudOpacity*4.8*alpha*Math.sqrt(strength)/steps);
-   const weight=transmittance*opacity*(.35+.65*strength);
-   if(value<0)blue+=weight;else red+=weight;
-   transmittance*=1-opacity;
-  }
-  negativeVisible||=blue>1/255&&blue>=red;
-  positiveVisible||=red>1/255&&red>=blue;
-  if(negativeVisible&&positiveVisible)return range;
- }
- if(positiveVisible)return [0,high];
- if(negativeVisible)return [low,0];
- return range;
-}
 function updateCloudLegend(visible,plottable,heatmap=false){
  let box=$('cloudlegend');if(!box)return;
  box.hidden=!visible;if(!visible)return;
- box.title=heatmap?'':'Colors shown by the volume from this view';
  $('legendTitle').textContent=heatmap?'Scalar field':'Scalar volume';$('cloudlegend').classList.toggle('opacity-mode',!heatmap);
  const displayedFields=plottable.filter(({entry,kind})=>entryAlpha(entry)>0&&
   (heatmap?kind==='scalar2'||showZeroSlice&&kind==='cloud3':kind==='cloud3'));
- const ranges=displayedFields.flatMap(({entry})=>{try{const r=heatmap?vgVisibleLegendRange(entry,true):vgVolumeLegendRange(entry);return r?[r]:[];}catch{return [];}});
+ const ranges=displayedFields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
  if(!ranges.length){box.hidden=true;return;}
  const low=Math.min(...ranges.map(r=>r[0])),high=Math.max(...ranges.map(r=>r[1]));
  const palette=e=>{
@@ -5751,11 +5704,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
       const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
       if(strength<cloudThreshold)continue;
       const density=Math.sqrt(strength)*v.alpha,tone=v.colors[sign];
-      const tint=.35+.65*strength;
-      sigma+=density;
-      rr+=density*(255+(tone[0]-255)*tint);
-      gg+=density*(255+(tone[1]-255)*tint);
-      bb+=density*(255+(tone[2]-255)*tint);
+      sigma+=density;rr+=density*tone[0];gg+=density*tone[1];bb+=density*tone[2];
      }
      if(sigma<=1e-9)continue;
      // Each sample has optical thickness sigma*dt. Increasing sample count should
@@ -5888,8 +5837,7 @@ function installGPUProgram(volumes){
     if(!isnan(val${i})&&!isinf(val${i})&&scale>0.0){
       float strength=min(1.0,abs(val${i})/scale);
       if(strength>=uThreshold){float density=sqrt(strength);
-        vec3 tone=val${i}<0.0?uFieldNegative${i}:uFieldPositive${i};
-        sigma+=density*uFieldAlpha${i}; weighted+=density*uFieldAlpha${i}*mix(vec3(1.0),tone,0.35+0.65*strength);}
+        sigma+=density*uFieldAlpha${i}; weighted+=density*uFieldAlpha${i}*(val${i}<0.0?uFieldNegative${i}:uFieldPositive${i});}
     }
    }`).join('\n');
  const frag=`#version 300 es
