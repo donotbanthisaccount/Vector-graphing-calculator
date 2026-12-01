@@ -539,15 +539,16 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 .vg-graph-overlay .info p{clear:both;margin:3px 0 0;line-height:1.35}
 .vg-graph-overlay .cloud-legend{min-width:145px;padding:7px 9px}
 .vg-graph-overlay .legend-title{margin-bottom:5px}
+.vg-graph-overlay .legend-title[hidden]{display:none}
 .vg-graph-overlay .legend-scale{position:relative}
 .vg-graph-overlay #legendZero{position:absolute;transform:translateX(-50%)}
 .vg-graph-overlay .legend-fields[hidden],.vg-graph-overlay .legend-bar[hidden]{display:none}
 .vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-toggle,
 .vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-head kbd,
-.vg-graph-overlay.collapsed .legend-title,.vg-graph-overlay.collapsed .legend-scale,
-.vg-graph-overlay.collapsed .legend-field-row>span:first-child{display:none}
-.vg-graph-overlay.collapsed .legend-field-row{grid-template-columns:1fr}
-.vg-graph-overlay.collapsed .legend-fields{margin:0}
+.vg-graph-overlay.collapsed .legend-title,
+.vg-graph-overlay.collapsed .legend-bar,
+.vg-graph-overlay.collapsed .legend-fields{display:none}
+.vg-graph-overlay.collapsed .legend-scale{margin-top:0}
 </style></head>
 <body class="dark-ui">
 <div class="app">
@@ -5504,7 +5505,8 @@ function vgVisibleLegendRange(entry,heatmap){
 function updateCloudLegend(visible,plottable,heatmap=false){
  let box=$('cloudlegend');if(!box)return;
  box.hidden=!visible;if(!visible)return;
- $('legendTitle').textContent=heatmap?'Scalar field':'Scalar volume';$('cloudlegend').classList.toggle('opacity-mode',!heatmap);
+ const title=$('legendTitle');title.hidden=!heatmap;title.textContent=heatmap?'Scalar field':'';
+ box.classList.toggle('opacity-mode',!heatmap);
  const displayedFields=plottable.filter(({entry,kind})=>entryAlpha(entry)>0&&
   (heatmap?kind==='scalar2'||showZeroSlice&&kind==='cloud3':kind==='cloud3'));
  const ranges=displayedFields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
@@ -5531,7 +5533,7 @@ function updateCloudLegend(visible,plottable,heatmap=false){
   const e=displayedFields[0].entry;
   if(colorBar)colorBar.style.background=palette(e);
   if(displayedFields.length>1){
-   $('legendTitle').textContent=heatmap?'Scalar fields':'Scalar volumes';
+   if(heatmap)title.textContent='Scalar fields';
    for(const {entry:field} of displayedFields){
     const row=document.createElement('div');row.className='legend-field-row';
     const name=document.createElement('span');const expression=expressions.findIndex(e=>e.id===field.id);name.textContent='#'+(expression>=0?expression+1:constants.findIndex(e=>e.id===field.id)+1+'c');
