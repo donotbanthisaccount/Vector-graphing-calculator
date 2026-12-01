@@ -546,9 +546,9 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 .vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-toggle,
 .vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-head kbd,
 .vg-graph-overlay.collapsed .legend-title,
-.vg-graph-overlay.collapsed .legend-bar,
-.vg-graph-overlay.collapsed .legend-fields{display:none}
-.vg-graph-overlay.collapsed .legend-scale{margin-top:0}
+.vg-graph-overlay.collapsed .legend-field-row>span:first-child{display:none}
+.vg-graph-overlay.collapsed .legend-field-row{grid-template-columns:1fr}
+.vg-graph-overlay.collapsed .legend-fields{margin:0}
 </style></head>
 <body class="dark-ui">
 <div class="app">
