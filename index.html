@@ -5501,19 +5501,66 @@ function vgVisibleLegendRange(entry,heatmap){
  vgLegendRanges.set(key,range);
  return range;
 }
+// A sign belongs in the volume key if it dominates the color on at least
+// one visible ray after front-to-back compositing. A value buried behind a
+// stronger foreground can still occur in the box without showing its hue.
+function vgVolumeLegendRange(entry){
+ const range=vgVisibleLegendRange(entry,false);
+ if(!range)return null;
+ const [low,high]=range;
+ if(low>=0)return [0,high];
+ if(high<=0)return [low,0];
+ const ast=checkVariables(compiled(entry.text)),bounds3=['x','y','z'].map(a=>bounds(a));
+ const [negative,positive]=vgVolumeTransfer(ast,entry,bounds3);
+ if(!negative||!positive)return range;
+ const corners=bounds3[0].flatMap(x=>bounds3[1].flatMap(y=>bounds3[2].map(z=>project3(x,y,z))));
+ const limits=[CW,CH].map((size,i)=>{
+  const values=corners.map(p=>p[i]);
+  return [Math.max(0,Math.min(...values)),Math.min(size,Math.max(...values))];
+ });
+ const alpha=entryAlpha(entry),steps=18,grid=20;
+ let negativeVisible=false,positiveVisible=false;
+ for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){
+  const [px,py]=[x,y].map((i,a)=>limits[a][0]+(limits[a][1]-limits[a][0])*(i+.5)/grid);
+  const ray=cameraRay(px,py),hit=rayCube(ray.o,ray.d);
+  if(!hit)continue;
+  const [near,far]=hit;
+  let transmittance=1,blue=0,red=0;
+  for(let i=0;i<steps&&transmittance>=.005;i++){
+   const t=near+(far-near)*(i+.5)/steps;
+   const coords=vgCoords(...ray.o.map((v,j)=>v+t*ray.d[j]));
+   if(!vgAllows(entry,coords))continue;
+   const value=bounded(ast,coords,1e20);
+   if(!Number.isFinite(value))continue;
+   const strength=Math.min(1,Math.abs(value)/(value<0?negative:positive));
+   if(strength<cloudThreshold)continue;
+   const opacity=1-Math.exp(-cloudOpacity*4.8*alpha*Math.sqrt(strength)/steps);
+   const weight=transmittance*opacity*(.35+.65*strength);
+   if(value<0)blue+=weight;else red+=weight;
+   transmittance*=1-opacity;
+  }
+  negativeVisible||=blue>1/255&&blue>=red;
+  positiveVisible||=red>1/255&&red>=blue;
+  if(negativeVisible&&positiveVisible)return range;
+ }
+ if(positiveVisible)return [0,high];
+ if(negativeVisible)return [low,0];
+ return range;
+}
 function updateCloudLegend(visible,plottable,heatmap=false){
  let box=$('cloudlegend');if(!box)return;
  box.hidden=!visible;if(!visible)return;
+ box.title=heatmap?'':'Colors shown by the volume from this view';
  $('legendTitle').textContent=heatmap?'Scalar field':'Scalar volume';$('cloudlegend').classList.toggle('opacity-mode',!heatmap);
  const displayedFields=plottable.filter(({entry,kind})=>entryAlpha(entry)>0&&
   (heatmap?kind==='scalar2'||showZeroSlice&&kind==='cloud3':kind==='cloud3'));
- const ranges=displayedFields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
+ const ranges=displayedFields.flatMap(({entry})=>{try{const r=heatmap?vgVisibleLegendRange(entry,true):vgVolumeLegendRange(entry);return r?[r]:[];}catch{return [];}});
  if(!ranges.length){box.hidden=true;return;}
  const low=Math.min(...ranges.map(r=>r[0])),high=Math.max(...ranges.map(r=>r[1]));
  const palette=e=>{
   const neg=entryFieldColor(e,-1),pos=entryFieldColor(e,1),m=Math.max(Math.abs(low),Math.abs(high));
   if(!heatmap){
-   if(low===high)return low===0?'transparent':entryFieldColor(e,low);
+   if(low===0&&high===0)return 'transparent';
    if(low>=0)return `linear-gradient(90deg,transparent,${pos})`;
    if(high<=0)return `linear-gradient(90deg,${neg},transparent)`;
    return `linear-gradient(90deg,${neg},transparent ${100*(-low)/(high-low)}%,${pos})`;
@@ -5655,17 +5702,9 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
  if(includeLabels)for(const mask of vgAxisLabelMasks)geo.glyph(mask);
  return geo;
 }
-// Use the legend's visible endpoints for a single-sign gradient. Keep separate
-// robust scales around zero when both signs are present.
+// Scale each sign independently so an outlier or stronger opposite sign
+// cannot wash out a volume. The legend reports the visible extrema separately.
 function vgVolumeTransfer(ast,entry,box){
- const range=vgVisibleLegendRange(entry,false);
- if(!range)return [0,0,0,0];
- const [low,high]=range;
- if(low===high)return [Math.abs(low),Math.abs(low),0,0];
- if(low>=0||high<=0){
-  const width=high-low,base=low>=0?low:-high;
-  return [width,width,base,1];
- }
  const negative=[],positive=[];
  for(let z=0;z<7;z++)for(let y=0;y<7;y++)for(let x=0;x<7;x++){
   const p=vgCoords(...[x,y,z].map((i,axis)=>box[axis][0]+i*(box[axis][1]-box[axis][0])/6));
@@ -5675,14 +5714,13 @@ function vgVolumeTransfer(ast,entry,box){
  }
  const percentile=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.9)-1]||0;
  const neg=percentile(negative),pos=percentile(positive);
- return [neg||pos||-low,pos||neg||high,0,0];
+ return [neg||pos,pos||neg];
 }
 function drawVolumeSceneCPU(plottable,surfaceFrames){
  // Adaptive framebuffer keeps navigation responsive while still compositing real pixels.
  const ratio=Math.min(1,Math.sqrt(135000/(CW*CH))),W=Math.max(80,Math.round(CW*ratio)),H=Math.max(80,Math.round(CH*ratio));
  const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames),volumes=[];
  const xyzBounds=['x','y','z'].map(a=>bounds(a));
- const [hx,hy,hz]=['x','y','z'].map(a=>viewHalf(a));
  for(const {entry:e,kind} of plottable){
   if(kind!=='cloud3')continue;
   try{
@@ -5703,7 +5741,6 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
    if(limit>a){
     const Ns=Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns; // step is tied to volume extent, not clipped geometry depth
     const steps=Math.min(Ns,Math.ceil((limit-a)/dt));
-    const stepLength=dt*Math.hypot(ray.d[0]/hx,ray.d[1]/hy,ray.d[2]/hz)/2;
     for(let j=0;j<steps;j++){
      const t=a+(j+.5)*dt;if(t>limit)break;
      const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1],z=ray.o[2]+t*ray.d[2];
@@ -5711,15 +5748,19 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
      for(const v of volumes){
       const val=vgAllows(v.entry,vgCoords(x,y,z))?bounded(v.ast,{x,y,z,t:frameTime},1e20):NaN;
       if(!Number.isFinite(val))continue;
-      const sign=val<0?0:1,strength=Math.max(0,Math.min(1,(Math.abs(val)-v.scale[2])/v.scale[sign]));
+      const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
       if(strength<cloudThreshold)continue;
-      const density=(v.scale[3]?strength*.5:Math.sqrt(strength))*v.alpha,tone=v.colors[sign];
-      sigma+=density;rr+=density*tone[0];gg+=density*tone[1];bb+=density*tone[2];
+      const density=Math.sqrt(strength)*v.alpha,tone=v.colors[sign];
+      const tint=.35+.65*strength;
+      sigma+=density;
+      rr+=density*(255+(tone[0]-255)*tint);
+      gg+=density*(255+(tone[1]-255)*tint);
+      bb+=density*(255+(tone[2]-255)*tint);
      }
      if(sigma<=1e-9)continue;
      // Each sample has optical thickness sigma*dt. Increasing sample count should
      // reduce discretization error, not make an arbitrarily darker cloud.
-     const opticalDensity=cloudOpacity*4.8*sigma*stepLength,alpha=1-Math.exp(-opticalDensity),weight=T*alpha;
+     const opticalDensity=cloudOpacity*4.8*sigma*dt/Math.max(1e-9,b-a),alpha=1-Math.exp(-opticalDensity),weight=T*alpha;
      const red=weight*rr/sigma,green=weight*gg/sigma,blue=weight*bb/sigma;
      R+=red;G+=green;B+=blue;if(t<=geo.depth[id]){FR+=red;FG+=green;FB+=blue;frontAlpha+=weight;}T*=(1-alpha);
      if(T<.005)break;
@@ -5745,7 +5786,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
   pixels[i+3]=Math.round(outA*255);
  }
  ctx.putImageData(scene,0,0);
- return Math.max(0,...volumes.map(v=>Math.max(v.scale[0],v.scale[1])));
+ return Math.max(0,...volumes.flatMap(v=>v.scale));
 }
 
 // Real WebGL 2 fragment-shader ray marcher. The existing safe expression AST is
@@ -5845,9 +5886,10 @@ function installGPUProgram(volumes){
     float val${i}=${f};
     float scale=val${i}<0.0?uFieldScale${i}.x:uFieldScale${i}.y;
     if(!isnan(val${i})&&!isinf(val${i})&&scale>0.0){
-      float strength=clamp((abs(val${i})-uFieldScale${i}.z)/scale,0.0,1.0);
-      if(strength>=uThreshold){float density=uFieldScale${i}.w>0.0?strength*0.5:sqrt(strength);
-        sigma+=density*uFieldAlpha${i}; weighted+=density*uFieldAlpha${i}*(val${i}<0.0?uFieldNegative${i}:uFieldPositive${i});}
+      float strength=min(1.0,abs(val${i})/scale);
+      if(strength>=uThreshold){float density=sqrt(strength);
+        vec3 tone=val${i}<0.0?uFieldNegative${i}:uFieldPositive${i};
+        sigma+=density*uFieldAlpha${i}; weighted+=density*uFieldAlpha${i}*mix(vec3(1.0),tone,0.35+0.65*strength);}
     }
    }`).join('\n');
  const frag=`#version 300 es
@@ -5858,7 +5900,7 @@ function installGPUProgram(volumes){
  uniform vec2 uAngles;
  uniform float uUnit,uOpacity,uThreshold,uTime,uCameraDistance;
  uniform vec3 uNegative,uPositive;
- ${volumes.map((_,i)=>'uniform vec3 uFieldNegative'+i+',uFieldPositive'+i+';uniform float uFieldAlpha'+i+';uniform vec4 uFieldScale'+i+';').join('\n')}
+ ${volumes.map((_,i)=>'uniform vec3 uFieldNegative'+i+',uFieldPositive'+i+';uniform float uFieldAlpha'+i+';uniform vec2 uFieldScale'+i+';').join('\n')}
  uniform int uSteps;
  uniform sampler2D uDepthTex,uSceneTex;
  ${uniforms}
@@ -5888,7 +5930,6 @@ function installGPUProgram(volumes){
   if(hit){
    float last=farT;
    float dt=(farT-nearT)/float(max(uSteps,1));
-   float stepLength=dt*length(d/uHalf)*0.5;
    for(int j=0;j<128;j++){
     if(j>=uSteps)break;
     float travel=nearT+(float(j)+0.5)*dt;
@@ -5897,7 +5938,7 @@ function installGPUProgram(volumes){
     float sigma=0.0;vec3 weighted=vec3(0.0);
     ${code}
     if(sigma<=0.0000001)continue;
-    float alpha=1.0-exp(-uOpacity*4.8*sigma*stepLength);
+    float alpha=1.0-exp(-uOpacity*4.8*sigma*dt/max(1.0e-7,farT-nearT));
     float weight=T*alpha;vec3 contribution=weight*weighted/sigma;
     rgb+=contribution;if(travel<=geoDepth){frontRGB+=contribution;frontAlpha+=weight;}T*=(1.0-alpha);
     if(T<0.005)break;
@@ -5969,7 +6010,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  gl.uniform3fv(U['uFieldNegative'+i],hexRgb(entryFieldColor(volumes[i].entry,-1)).map(n=>n/255));
  gl.uniform3fv(U['uFieldPositive'+i],hexRgb(entryFieldColor(volumes[i].entry,1)).map(n=>n/255));
  gl.uniform1f(U['uFieldAlpha'+i],entryAlpha(volumes[i].entry));
- gl.uniform4fv(U['uFieldScale'+i],volumes[i].scale);
+ gl.uniform2fv(U['uFieldScale'+i],volumes[i].scale);
  }
  gl.uniform1i(U.uSteps,Math.min(128,Math.max(12,cloudDensity*2)));
  for(const [name,u] of g.params)gl.uniform1f(U[u],scalarVals[name]);
@@ -5977,7 +6018,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL 2 error 0x'+error.toString(16));
  if(resizeDepth){g.depthWidth=W;g.depthHeight=H;}
  ctx.save();ctx.clearRect(0,0,CW,CH);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.canvas,0,0,CW,CH);ctx.restore();
- return Math.max(0,...volumes.map(v=>Math.max(v.scale[0],v.scale[1])));
+ return Math.max(0,...volumes.flatMap(v=>v.scale));
 }
 function drawVolumeScene(plottable,surfaceFrames){
  const clouds=plottable.filter(q=>q.kind==='cloud3');
