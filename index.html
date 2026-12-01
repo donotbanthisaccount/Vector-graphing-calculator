@@ -565,7 +565,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <div class="sectiontitle"><h2>Expressions</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearExpressions" type="button" title="Clear expressions">Clear</button><button class="btn ghost" id="add" type="button" aria-label="Add expression" title="Add expression">↓</button></div></div>
 <div aria-label="Graph expressions" id="expressions"></div>
 <button class="btn add-row-bottom" id="addBottom" type="button" aria-label="Add expression" title="Add expression">↓</button>
-<details class="mathkeys-wrap examples" open><summary>Math keyboard</summary><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></details>
+<details class="mathkeys-wrap examples"><summary>Math keyboard</summary><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></details>
 <div class="examples vg-sidebar-tools"><div class="preset"><label class="fieldlabel" for="preset">Load a graph</label><select id="preset"><option value="">Choose an example…</option><option value="showcase">3D: Vector-field &amp; surface showcase</option><option value="basis">3D: i, j, k and normalized vectors</option><option value="frenet">3D: Frenet T̂, N̂, B̂ frame</option><option value="cloud">3D: f(x,y,z)=xyz · scalar cloud</option><option value="slice">2D: field heatmap and z=0 contour</option><option value="surface">3D: Ripple surface</option><option value="saddle">3D: Saddle + gradient</option><option value="helix">3D: Helix</option><option value="field">3D: Rotating vector field</option><option value="sine">2D: Sine and parabola</option><option value="circle">2D: Implicit circle</option><option value="param2">2D: Parametric curve</option></select></div></div>
 <div class="examples vg-sidebar-tools" id="projectTools"><div class="actions" style="margin:9px 0"><button class="btn" type="button" id="saveProject">↓ Save project</button><button class="btn" type="button" id="openProject">↑ Open project</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
 
@@ -582,7 +582,7 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 <div class="hidden" id="boundsBlock"><label>Integration bounds a → b (x)</label><div class="vec2"><input id="lower" step="any" type="number" value="0"/><input id="upper" step="any" type="number" value="2"/></div></div>
 <div class="hidden" id="boundsYBlock"><label>y bounds c → d</label><div class="vec2"><input id="lowerY" step="any" type="number" value="0"/><input id="upperY" step="any" type="number" value="2"/></div></div>
 <div class="actions"><button class="btn primary" id="compute">Compute</button><button class="btn" id="plotresult">Plot result</button></div><div class="calc-math-preview" id="calc-math-preview">∇f</div><div class="calcresult" id="calcresult">Choose an operation and press Compute.</div></div></details>
-<details class="section examples syntax-guide vg-tutorial" id="expressionTutorial"><summary>Expression tutorial · Tips &amp; tricks</summary>
+<details class="section examples syntax-guide vg-tutorial" id="expressionTutorial"><summary>Help</summary>
 <div class="vg-tutorial-content">
 <h3>1. Start typing mathematics</h3>
 <p>Click the <b>+</b> beside Expressions and type in Auto mode. The editor formats equations as you type. Try <code>y=2sin(x)</code> or <code>z=x^2+y^2</code> (3D). The graph type is inferred from your expression. A function of x and y gives a heatmap in 2D or a surface in 3D; a function of x, y and z gives a scalar volume in 3D.</p>
@@ -5512,6 +5512,12 @@ function updateCloudLegend(visible,plottable,heatmap=false){
  const low=Math.min(...ranges.map(r=>r[0])),high=Math.max(...ranges.map(r=>r[1]));
  const palette=e=>{
   const neg=entryFieldColor(e,-1),pos=entryFieldColor(e,1),m=Math.max(Math.abs(low),Math.abs(high));
+  if(!heatmap){
+   if(low===0&&high===0)return 'transparent';
+   if(low>=0)return `linear-gradient(90deg,transparent,${pos})`;
+   if(high<=0)return `linear-gradient(90deg,${neg},transparent)`;
+   return `linear-gradient(90deg,${neg},transparent ${100*(-low)/(high-low)}%,${pos})`;
+  }
   const shade=v=>{const rgb=hexRgb(v<0?neg:pos),a=m?Math.abs(v)/m:0;return 'rgb('+rgb.map(c=>Math.round(255+(c-255)*a)).join(',')+')';};
   const zero=low<0&&high>0?',#fff '+100*(-low)/(high-low)+'%':'';
   return `linear-gradient(90deg,${shade(low)}${zero},${shade(high)})`;
