@@ -254,10 +254,10 @@ body.dark-ui .expr .math-live:hover,body.dark-ui .expr .math-live:focus{backgrou
 .constant-cell:not(.is-editing) .constant-remove{display:none}
 
 /* v11 layout and mathematical input controls */
-.app{grid-template-columns:var(--sidebar-width,410px) minmax(0,1fr);position:relative}
+.app{grid-template-columns:min(100%,var(--sidebar-width,410px)) minmax(0,1fr);position:relative}
 .app.sidebar-closed{grid-template-columns:0px minmax(0,1fr)}
 .app.sidebar-closed .sidebar{visibility:hidden;pointer-events:none;overflow:hidden}
-.sidebar-resizer{position:absolute;left:calc(var(--sidebar-width,410px) - 4px);top:0;bottom:0;width:8px;cursor:col-resize;z-index:15;touch-action:none;background:transparent}
+.sidebar-resizer{position:absolute;left:min(calc(100% - 8px),calc(var(--sidebar-width,410px) - 4px));top:0;bottom:0;width:8px;cursor:col-resize;z-index:15;touch-action:none;background:transparent}
 .sidebar-resizer:hover,.sidebar-resizer:focus-visible{background:#337bc955}
 .app.sidebar-closed .sidebar-resizer{display:none}
 .sidebar-reopen{position:absolute;top:11px;left:11px;z-index:18;background:#fff;border:1px solid #d3dfea;color:#426b95;box-shadow:0 3px 10px #172c4718;border-radius:8px;font-size:18px;padding:5px 9px;cursor:pointer}
@@ -4320,7 +4320,7 @@ function save(){
 function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
- cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.min(900,Math.max(250,Number(s.sidebarWidth)||410));sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
+ cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
  fieldLengthMode=['actual','relative','constant'].includes(s.fieldLengthMode)?s.fieldLengthMode:'actual';
  fieldGridMode=['box','world'].includes(s.fieldGridMode)?s.fieldGridMode:'box';
  fieldDensity=fieldEntryDensity({fieldDensity:s.fieldDensity});for(const e of expressions)if(e.fieldDensity==null)e.fieldDensity=fieldDensity;delete settingBindings.fieldDensity;delete settingBindings.heatOpacity;
@@ -6687,12 +6687,24 @@ function setupSidebar(){
  const apply=()=>{app.style.setProperty('--sidebar-width',sidebarWidth+'px');app.classList.toggle('sidebar-closed',sidebarCollapsed);$('reopenSidebar').hidden=!sidebarCollapsed;resize();};
  $('collapseSidebar').onclick=()=>{sidebarCollapsed=true;apply();save()};
  $('reopenSidebar').onclick=()=>{sidebarCollapsed=false;apply();save()};
+ const currentWidth=()=>app.querySelector('.sidebar').getBoundingClientRect().width;
+ const setWidth=width=>{sidebarWidth=Math.min(app.clientWidth,Math.max(250,width));apply();};
  let startX=0,startWidth=sidebarWidth,resizing=false;
- resizeBar.addEventListener('pointerdown',e=>{resizing=true;startX=e.clientX;startWidth=sidebarWidth;resizeBar.setPointerCapture(e.pointerId);e.preventDefault()});
- resizeBar.addEventListener('pointermove',e=>{if(!resizing)return;sidebarWidth=Math.max(250,Math.min(950,startWidth+e.clientX-startX));sidebarCollapsed=false;apply()});
+ resizeBar.addEventListener('pointerdown',e=>{resizing=true;startX=e.clientX;startWidth=currentWidth();resizeBar.setPointerCapture(e.pointerId);e.preventDefault()});
+ resizeBar.addEventListener('pointermove',e=>{if(!resizing)return;
+  const atEdge=e.clientX>=app.getBoundingClientRect().right-resizeBar.offsetWidth/2;
+  setWidth(atEdge?app.clientWidth:startWidth+e.clientX-startX);});
  resizeBar.addEventListener('pointerup',()=>{if(!resizing)return;resizing=false;save()});
  resizeBar.addEventListener('pointercancel',()=>resizing=false);
- resizeBar.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){sidebarWidth=Math.max(250,Math.min(950,sidebarWidth+(e.key==='ArrowLeft'?-24:24)));sidebarCollapsed=false;apply();save();e.preventDefault()}});
+ resizeBar.addEventListener('keydown',e=>{
+  const width=currentWidth();
+  if(e.key==='ArrowLeft')setWidth(width-24);
+  else if(e.key==='ArrowRight')setWidth(width+24);
+  else if(e.key==='Home')setWidth(250);
+  else if(e.key==='End')setWidth(app.clientWidth);
+  else return;
+  save();e.preventDefault();
+ });
  apply();
 }
 
