@@ -3907,7 +3907,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const exactScale=(v,k)=>v.map(x=>mult(x,k));
   const exactNorm=v=>root(exactDot(v,v),2n);
   const exactUnit=v=>{const n=exactNorm(v);return v.map(x=>div(x,n))};
-  function exactVector(text,env=new Map()){
+  function exactVector(text,env=new Map(),allowProjectionRatio=false){
    tick();
    if(vectorSeen.size>40||String(text).length>20000)fail();
    const scalar=q=>evaluateExact(compiled(q),env);
@@ -3934,7 +3934,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(projected){
     const args=splitComponents(projected[1]);if(args.length!==2)fail();
     const base=exactVector(args[0],env),value=exactVector(args[1],env);
-    return signed(exactScale(base,div(exactDot(value,base),exactDot(base,base))));
+    const dot=exactDot(value,base),denominator=exactDot(base,base);
+    try{return signed(exactScale(base,div(dot,denominator)));}
+    catch(error){
+     if(!allowProjectionRatio||error!==vgExactUnsupported)throw error;
+     return {numerators:signed(exactScale(base,dot)),denominator};
+    }
    }
    const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
    if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
@@ -4047,11 +4052,32 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
+  // Clear fractional coefficients in both parts of an exact quotient.
+  const latexRatio=(numerator,denominator)=>{
+   if(!numerator.size)return '0';
+   const terms=[...numerator.values(),...denominator.values()];
+   let multiple=1n;
+   for(const {c:[,d]} of terms)multiple=limit(multiple/gcd(multiple,d)*d);
+   const common=terms.reduce((g,{c:[n,d]})=>gcd(g,n*(multiple/d)),0n);
+   const scale=Q(multiple,common);
+   return '\\frac{'+latex(mult(numerator,scale))+'}{'+latex(mult(denominator,scale))+'}';
+  };
   try{
    const approximate=a=>[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*Math.E**t.h*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
    if(ast?.k==='exactvector'){
-    const v=exactVector(ast.text),approx=v.map(approximate);
-    return {latex:'\\left\\langle '+v.map(latex).join(',\\;')+'\\right\\rangle',approx,undefined:false};
+    const vector=exactVector(ast.text,new Map(),true);
+    const {numerators,denominator}=vector;
+    let components,approx;
+    if(denominator){
+     const divisor=approximate(denominator);
+     if(!Number.isFinite(divisor)||divisor===0)fail();
+     components=numerators.map(n=>latexRatio(n,denominator));
+     approx=numerators.map(n=>approximate(n)/divisor);
+    }else{
+     components=vector.map(latex);
+     approx=vector.map(approximate);
+    }
+    return {latex:'\\left\\langle '+components.join(',\\;')+'\\right\\rangle',approx,undefined:false};
    }
    const a=evaluateExact(ast);
    if(angleRatio==='rational')return rational(a);

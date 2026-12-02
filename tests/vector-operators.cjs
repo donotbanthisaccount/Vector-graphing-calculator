@@ -28,6 +28,16 @@ for(const p of ['proj(v,u)','\\operatorname{proj}_{\\vec{v}}\\vec{u}','proj_{<3,
  assert(same(evalVector(p,{}),[108/25,144/25,0]),p);
  assert(same(vgExactScalar({k:'exactvector',text:p}).approx,[108/25,144/25,0]));
 }
+expressions.push({id:6,text:'\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),t/2\\rangle'});
+rebuildDefinitions();
+const helixProjection='\\operatorname{proj}_{\\vec{r}(\\pi/2)}\\vec{r}(\\pi/3)';
+const value=evalVector(helixProjection,{});
+const exactProjection=vgExactScalar({k:'exactvector',text:helixProjection});
+assert(exactProjection&&!exactProjection.undefined);
+assert(same(exactProjection.approx,value));
+assert.match(exactProjection.latex,/144\+\\pi\^\{2\}/);
+assert(window.katex.renderToString(exactProjection.latex,{throwOnError:true}));
+assert.equal(vgVectorResultLines(helixProjection,value,{exact:true,decimal:false})[0].latex,'='+exactProjection.latex);
 assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
 assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
 assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));
