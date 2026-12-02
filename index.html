@@ -4071,13 +4071,16 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
+  const rationalContent=terms=>{
+   let denominator=1n;
+   for(const {c:[,d]} of terms)denominator=limit(denominator/gcd(denominator,d)*d);
+   return rat(terms.reduce((g,{c:[n,d]})=>gcd(g,n*(denominator/d)),0n),denominator);
+  };
   // Extract common content from exact terms, including Laurent powers and radicals.
   const commonFactor=polynomials=>{
    const terms=polynomials.flatMap(a=>[...a.values()]);
    if(!terms.length)return null;
-   let denominator=1n;
-   for(const {c:[,d]} of terms)denominator=limit(denominator/gcd(denominator,d)*d);
-   const coefficient=rat(terms.reduce((g,{c:[n,d]})=>gcd(g,n*(denominator/d)),0n),denominator);
+   const coefficient=rationalContent(terms);
    const rad=[];
    for(const [prime,n,d] of terms[0].rad){
     let exponent=n,degree=d;
@@ -4123,6 +4126,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     return {latex:tuple(components),approx,undefined:false};
    }
    const a=evaluateExact(ast);
+   if(angleRatio==='rational-content'){
+    if(!a.size)return null;
+    const coefficient=rationalContent([...a.values()]);
+    const rest=div(a,map(coefficient));
+    return {coefficient,latex:latex(rest),approx:approximate(rest)};
+   }
    if(angleRatio==='rational')return rational(a);
    if(angleRatio==='monomial')return a.size===1?a.values().next().value:null;
    if(angleRatio)return piMultiple(a);
@@ -4549,9 +4558,18 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(!shared.length)return null;
    const product=factors=>factors.reduce((a,{node,reciprocal})=>reciprocal?div(a,node):mul(a,node),N(1));
-   const numerator=renderVectorScalar(product(shared.filter(item=>!item.reciprocal)));
-   const denominator=renderVectorScalar(product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false}))));
-   const prefix=(denominator.latex==='1'?'':'\\frac{1}{'+denominator.latex+'}')+(numerator.latex==='1'?'':wrap(numerator,3));
+   const splitContent=node=>{
+    const value=renderVectorScalar(node);
+    const split=vgExactCanonical(node,'rational-content');
+    return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
+   };
+   const top=splitContent(product(shared.filter(item=>!item.reciprocal)));
+   const bottom=splitContent(product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false}))));
+   const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
+   const divisor=bottom.value.latex;
+   const scale=divisor==='1'?(n===d?'':rationalLatex(n,d)):'\\frac{'+n+'}{'+(d===1n?divisor:String(d)+wrap(bottom.value,3))+'}';
+   const prefix=scale+(top.value.latex==='1'?'':wrap(top.value,3));
+
    if(!prefix)return null;
    const rest=products.map((factors,i)=>values[i].latex==='0'?N(0):product(factors));
    return {prefix,rest};

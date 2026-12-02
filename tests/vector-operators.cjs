@@ -38,6 +38,10 @@ assert(same(exactProjection.approx,value));
 assert.match(exactProjection.latex,/144\+\\pi\^\{2\}/);
 assert(window.katex.renderToString(exactProjection.latex,{throwOnError:true}));
 assert.equal(vgVectorResultLines(helixProjection,value,{exact:true,decimal:false})[0].latex,'='+exactProjection.latex);
+const reduced=vgExactScalar({k:'exactvector',text:helixProjection},true);
+assert.equal(reduced.latex,'\\frac{2}{3\\left(144+\\pi^{2}\\right)}\\left(108\\sqrt{3}+\\pi^{2}\\right)\\left\\langle 0,\\;3,\\;\\frac{\\pi}{4}\\right\\rangle');
+assert(same(reduced.approx,value));
+assert(window.katex.renderToString(reduced.latex,{throwOnError:true}));
 expressions.at(-1).text='\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),\\exp t\\rangle';
 rebuildDefinitions();
 for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0>,proj(r(pi/2),r(pi/3)))','proj(<ln(2),sqrt(e),1>,<1,2,3>)','cross(r(pi/2),r(pi/3))','\\hat{r(pi/2)}','<cos(pi/32),exp(pi/5),ln(2)>']){
