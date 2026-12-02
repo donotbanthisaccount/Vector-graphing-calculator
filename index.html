@@ -4456,6 +4456,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    mult:mul,div,sqrt:a=>call('sqrt',a),scalarValue:bindVectorScalar,argument:vectorArgument
   });
   const renderedRational=value=>/^-?(?:\d+|\\frac\{\d+\}\{\d+\})$/.test(value.latex)?compiled(value.latex):null;
+  const splitContent=(node,value)=>{
+   if(value.content)return value.content;
+   const split=vgExactCanonical(value.source??node,'rational-content');
+   return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
+  };
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
@@ -4494,8 +4499,26 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(left&&right){const exact=canon(op(a.s,left,right));if(exact)return exactFmt(exact);}
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
-    if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);const adjacent=renderedRational(x)&&/^\\(?:sin|cos)\\left/.test(y.latex);return format(wrap(x,2)+(adjacent?'':'\\cdot ')+wrap(y,2),z,2);}
-    if(a.s==='/'){if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
+    if(a.s==='*'){
+     if(x.latex==='0'||y.latex==='0')return format('0',0);
+     if(x.latex==='1')return y;if(y.latex==='1')return x;
+     const adjacent=left&&/^\\(?:sin|cos)\\left/.test(y.latex);
+     const result=x.latex==='-1'?format('-'+wrap(y,3),z,2):format(wrap(x,2)+(adjacent?'':'\\cdot ')+wrap(y,2),z,2);
+     const coefficient=left?rationalValue(left):right?rationalValue(right):null;
+     if(coefficient){
+      const other=left?y:x;
+      result.content={value:other.content?.value??other,coefficient:other.content?rmul(coefficient,other.content.coefficient):coefficient};
+     }
+     return result;
+    }
+    if(a.s==='/'){
+     if(y.latex==='1')return x;if(x.latex==='0')return x;
+     const top=splitContent(a.a,x),bottom=splitContent(a.b,y);
+     const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
+     const scaled=(coefficient,value)=>value.latex==='1'?String(coefficient):coefficient===1n?value.latex:String(coefficient)+wrap(value,3);
+     const numerator=scaled(biAbs(n),top.value),denominator=scaled(d,bottom.value),sign=n<0n?'-':'';
+     return denominator==='1'?format(sign+numerator,z,n<0n?2:top.value.prec):format(sign+'\\frac{'+numerator+'}{'+denominator+'}',z);
+    }
     if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
     fail();
    }
@@ -4600,13 +4623,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(!shared.length)return null;
    const product=factors=>factors.reduce((a,{node,reciprocal})=>reciprocal?div(a,node):mul(a,node),N(1));
-   const splitContent=node=>{
-    const value=renderVectorScalar(node);
-    const split=vgExactCanonical(value.source??node,'rational-content');
-    return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
-   };
-   const top=splitContent(product(shared.filter(item=>!item.reciprocal)));
-   const bottom=splitContent(product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false}))));
+   const numerator=product(shared.filter(item=>!item.reciprocal));
+   const denominator=product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false})));
+   const top=splitContent(numerator,renderVectorScalar(numerator));
+   const bottom=splitContent(denominator,renderVectorScalar(denominator));
    const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
    const divisor=bottom.value.latex;
    const scale=divisor==='1'?(n===d?'':rationalLatex(n,d)):'\\frac{'+n+'}{'+(d===1n?divisor:String(d)+wrap(bottom.value,3))+'}';

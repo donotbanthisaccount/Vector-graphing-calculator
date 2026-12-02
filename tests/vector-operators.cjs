@@ -43,6 +43,10 @@ assert.equal(reduced.latex,'\\frac{2}{3\\left(144+\\pi^{2}\\right)}\\left(108\\s
 assert(same(reduced.approx,value));
 assert(window.katex.renderToString(reduced.latex,{throwOnError:true}));
 const unitHelix='\\hat{r(1)}';
+const expandedUnit=vgExactScalar({k:'exactvector',text:unitHelix});
+assert.equal(expandedUnit.latex,'\\left\\langle \\frac{6\\cos\\left(1\\right)}{\\sqrt{37}},\\;\\frac{6\\sin\\left(1\\right)}{\\sqrt{37}},\\;\\frac{1}{\\sqrt{37}}\\right\\rangle');
+assert(same(expandedUnit.approx,evalVector(unitHelix,{})));
+assert(window.katex.renderToString(expandedUnit.latex,{throwOnError:true}));
 const factoredUnit=vgExactScalar({k:'exactvector',text:unitHelix},true);
 assert.equal(factoredUnit.latex,'\\frac{2}{\\sqrt{37}}\\left\\langle 3\\cos\\left(1\\right),\\;3\\sin\\left(1\\right),\\;\\frac{1}{2}\\right\\rangle');
 assert(same(factoredUnit.approx,evalVector(unitHelix,{})));
