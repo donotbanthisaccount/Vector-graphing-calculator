@@ -3745,6 +3745,81 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // Canonical terms = rational coefficient * product of prime radicals * pi^n * e^h.
  // Never recover a fraction by guessing from a floating-point result.
  const vgExactUnsupported=Symbol('unsupported exact expression'),vgExactUndefined=Symbol('undefined exact expression');
+ function vgExactVectorEvaluator({tick,fail,Q,zero,sum,mult,div,sqrt,scalarValue,argument=scalarValue,projectionRatio}){
+  const seen=new Set();
+  const dot=(a,b)=>a.reduce((out,v,i)=>sum(out,mult(v,b[i])),zero());
+  const crossProduct=(a,b)=>[sum(mult(a[1],b[2]),mult(a[2],b[1]),-1),sum(mult(a[2],b[0]),mult(a[0],b[2]),-1),sum(mult(a[0],b[1]),mult(a[1],b[0]),-1)];
+  const scale=(v,k)=>v.map(x=>mult(x,k));
+  const norm=v=>sqrt(dot(v,v));
+  const unitVector=v=>{const magnitude=norm(v);return v.map(x=>div(x,magnitude));};
+  function vector(text,env=new Map(),allowProjectionRatio=false){
+   tick();
+   if(seen.size>40||String(text).length>20000)fail();
+   const scalar=q=>scalarValue(compiled(q),env);
+   const def=sourceDefinition(text);
+   const calculus=vectorCalculusNotation(text);
+   if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return crossProduct(vector(p[0],env),vector(p[1],env));}
+   let s=vectorNotationPlain(def?def.rhs:text).trim();
+   if(def?.accent==='hat')s='UNIT('+s+')';
+   const combine=parts=>parts.reduce((a,p)=>a.map((v,i)=>sum(v,p[i])),[zero(),zero(),zero()]);
+   const top=splitTopVector(s);
+   if(top.length>1)return combine(top.map(p=>vector(p,env)));
+   let sign=1;while(s.startsWith('+')||s.startsWith('-')){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
+   const signed=v=>sign===1?v:scale(v,Q(-1));
+   if(s.startsWith('(')&&s.endsWith(')')){
+    let depth=0,wrap=true;for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;else if(s[i]===')'&&!--depth&&i!==s.length-1){wrap=false;break;}}
+    if(wrap)s=s.slice(1,-1).trim();
+   }
+   const cross=topVectorOperator(s,'cross');if(cross&&cross.every(vectorOperand))return signed(crossProduct(vector(cross[0],env),vector(cross[1],env)));
+   s=stripVectorEnvelope(s.replace(/\b(?:DOT|CROSS)\b/g,'*'));
+   const parts=splitComponents(s);
+   if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
+   const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>vector(p,env))));
+   const projected=/^proj\s*\((.*)\)$/.exec(s);
+   if(projected){
+    const args=splitComponents(projected[1]);if(args.length!==2)fail();
+    const base=vector(args[0],env),value=vector(args[1],env);
+    const numerator=dot(value,base),denominator=dot(base,base);
+    try{return signed(scale(base,div(numerator,denominator)));}
+    catch(error){
+     if(!allowProjectionRatio||!projectionRatio||error!==vgExactUnsupported)throw error;
+     return projectionRatio(signed(scale(base,numerator)),denominator);
+    }
+   }
+   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(unitVector(vector(unit[1],env)));
+   if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
+   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
+   if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
+   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
+   if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(scale(vector(implied[2],env),k));}catch{}}
+   let depth=0;
+   for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
+    if(ch==='*'&&depth===0){const left=s.slice(0,i).trim(),right=s.slice(i+1).trim();for(const [factor,operand] of [[left,right],[right,left]])try{return signed(scale(vector(operand,env),scalar(factor)));}catch{}}
+   }
+   const name=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
+   if(name){const known=vgVectorDefinition(name[1]);if(!known||seen.has(name[1]))fail();
+    const args=name[2]===undefined?[]:splitComponents(name[2]),formals=known.args||[];
+    if(args.length!==formals.length)fail();
+    const bindings=new Map(env);formals.forEach((k,i)=>bindings.set(k,argument(compiled(args[i]),env)));
+    seen.add(name[1]);try{const v=vector(known.rhs,bindings);return signed(known.accent==='hat'?unitVector(v):v);}finally{seen.delete(name[1]);}
+   }
+   fail();
+  }
+  return {vector,dot,norm,div};
+ }
+ function vgExactVectorOperation(a,math,argument,env){
+  const {vector,dot,norm,div}=math;
+  if(a.k==='dotvector')return dot(vector(a.target,env),vector(a.other,env));
+  if(a.k==='magnitude')return norm(vector(a.target,env));
+  const meta=a.k==='f'?vgExactVectorOps.get(a.s):null;
+  if(!meta)return null;
+  const bindings=new Map(env);
+  meta.axes.forEach((axis,i)=>bindings.set(axis,argument(a.args[i],env)));
+  const values=meta.operands.map(operand=>vector(operand,bindings));
+  if(meta.kind==='dot')return dot(values[0],values[1]);
+  if(meta.kind==='component')return div(dot(values[0],values[1]),norm(values[0]));
+  return norm(values[0]);
+ }
  function vgExactCanonical(ast,angleRatio=false){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
@@ -3901,65 +3976,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const start=fn==='acos'?0:fn==='atan'?-4:-5,end=fn==='acos'?10:fn==='atan'?4:5;
    for(let j=start;j<=end;j++){const angle=mult(Q(j,10),pi());if(equal(trig(name,angle),a))return angle;}fail();
   };
-  const seen=new Set(),vectorSeen=new Set();
-  const exactDot=(a,b)=>a.reduce((out,v,i)=>sum(out,mult(v,b[i])),zero());
-  const exactCross=(a,b)=>[sum(mult(a[1],b[2]),mult(a[2],b[1]),-1),sum(mult(a[2],b[0]),mult(a[0],b[2]),-1),sum(mult(a[0],b[1]),mult(a[1],b[0]),-1)];
-  const exactScale=(v,k)=>v.map(x=>mult(x,k));
-  const exactNorm=v=>root(exactDot(v,v),2n);
-  const exactUnit=v=>{const n=exactNorm(v);return v.map(x=>div(x,n))};
-  function exactVector(text,env=new Map(),allowProjectionRatio=false){
-   tick();
-   if(vectorSeen.size>40||String(text).length>20000)fail();
-   const scalar=q=>evaluateExact(compiled(q),env);
-   const def=sourceDefinition(text);
-   const calculus=vectorCalculusNotation(text);
-   if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return exactCross(exactVector(p[0],env),exactVector(p[1],env));}
-   let s=vectorNotationPlain(def?def.rhs:text).trim();
-   if(def?.accent==='hat')s='UNIT('+s+')';
-   const combine=parts=>parts.reduce((a,p)=>a.map((v,i)=>sum(v,p[i])),[zero(),zero(),zero()]);
-   const top=splitTopVector(s);
-   if(top.length>1)return combine(top.map(p=>exactVector(p,env)));
-   let sign=1;while(s.startsWith('+')||s.startsWith('-')){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
-   const signed=v=>sign===1?v:exactScale(v,Q(-1));
-   if(s.startsWith('(')&&s.endsWith(')')){
-    let depth=0,wrap=true;for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;else if(s[i]===')'&&!--depth&&i!==s.length-1){wrap=false;break;}}
-    if(wrap)s=s.slice(1,-1).trim();
-   }
-   const cross=topVectorOperator(s,'cross');if(cross&&cross.every(vectorOperand))return signed(exactCross(exactVector(cross[0],env),exactVector(cross[1],env)));
-   s=stripVectorEnvelope(s.replace(/\b(?:DOT|CROSS)\b/g,'*'));
-   const parts=splitComponents(s);
-   if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
-   const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>exactVector(p,env))));
-   const projected=/^proj\s*\((.*)\)$/.exec(s);
-   if(projected){
-    const args=splitComponents(projected[1]);if(args.length!==2)fail();
-    const base=exactVector(args[0],env),value=exactVector(args[1],env);
-    const dot=exactDot(value,base),denominator=exactDot(base,base);
-    try{return signed(exactScale(base,div(dot,denominator)));}
-    catch(error){
-     if(!allowProjectionRatio||error!==vgExactUnsupported)throw error;
-     return {numerators:signed(exactScale(base,dot)),denominator};
-    }
-   }
-   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
-   if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
-   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
-   if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
-   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
-   if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(exactScale(exactVector(implied[2],env),k));}catch{}}
-   let depth=0;
-   for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
-    if(ch==='*'&&depth===0){const left=s.slice(0,i).trim(),right=s.slice(i+1).trim();for(const [factor,vector] of [[left,right],[right,left]])try{return signed(exactScale(exactVector(vector,env),scalar(factor)));}catch{}}
-   }
-   const name=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
-   if(name){const known=vgVectorDefinition(name[1]);if(!known||vectorSeen.has(name[1]))fail();
-    const args=name[2]===undefined?[]:splitComponents(name[2]),formals=known.args||[];
-    if(args.length!==formals.length)fail();
-    const bindings=new Map(env);formals.forEach((k,i)=>bindings.set(k,scalar(args[i])));
-    vectorSeen.add(name[1]);try{const v=exactVector(known.rhs,bindings);return signed(known.accent==='hat'?exactUnit(v):v);}finally{vectorSeen.delete(name[1]);}
-   }
-   fail();
-  }
+  const seen=new Set();
+  const vectorMath=vgExactVectorEvaluator({
+   tick,fail,Q,zero,sum,mult,div,sqrt:a=>root(a,2n),scalarValue:evaluateExact,
+   projectionRatio:(numerators,denominator)=>({numerators,denominator})
+  });
   function evaluateExact(a,env=new Map()){
    tick();if(!a)fail();
    if(a.k==='n'){
@@ -3977,11 +3998,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const x=evaluateExact(a.a,env),y=evaluateExact(a.b,env);
     return a.s==='+'?sum(x,y):a.s==='-'?sum(x,y,-1):a.s==='*'?mult(x,y):a.s==='/'?div(x,y):a.s==='^'?pow(x,y):fail();
    }
-   if(a.k==='dotvector')return exactDot(exactVector(a.target,env),exactVector(a.other,env));
-   if(a.k==='magnitude')return exactNorm(exactVector(a.target,env));
+   const vectorResult=vgExactVectorOperation(a,vectorMath,evaluateExact,env);
+   if(vectorResult)return vectorResult;
    if(a.k==='f'){
-    const meta=vgExactVectorOps.get(a.s);
-    if(meta){const local=new Map(env);meta.axes.forEach((axis,i)=>local.set(axis,evaluateExact(a.args[i],env)));const v=meta.operands.map(p=>exactVector(p,local));return meta.kind==='dot'?exactDot(v[0],v[1]):meta.kind==='component'?div(exactDot(v[0],v[1]),exactNorm(v[0])):exactNorm(v[0]);}
     const args=a.args.map(x=>evaluateExact(x,env)),x=args[0];
     if(['sin','cos','tan','sec','csc','cot'].includes(a.s)&&args.length===1)return trig(a.s,x);
     if(['asin','acos','atan'].includes(a.s)&&args.length===1)return inverse(a.s,x);
@@ -4065,7 +4084,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   try{
    const approximate=a=>[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*Math.E**t.h*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
    if(ast?.k==='exactvector'){
-    const vector=exactVector(ast.text,new Map(),true);
+    const vector=vectorMath.vector(ast.text,new Map(),true);
     const {numerators,denominator}=vector;
     let components,approx;
     if(denominator){
@@ -4091,8 +4110,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // canonical algebra cannot reduce them. It never rationalizes a floating value.
  function vgExactScalar(ast){
   const canonical=vgExactCanonical(ast);
-  if(canonical||!ast||ast.k==='exactvector')return canonical;
-  let budget=320;
+  if(canonical||!ast)return canonical;
+  let budget=ast.k==='exactvector'?1600:320;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
   const tick=()=>{if(--budget<0)fail()};
@@ -4287,6 +4306,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      }
     }
     if(a.s==='*'){
+     const exponent=q=>isCall(q,'exp')?q.args[0]:isPower(q)&&q.a.k==='v'&&q.a.s==='e'?q.b:null;
+     const A=exponent(a.a),B=exponent(a.b);
+     if(A&&B)return symbolic(pow(E,add(A,B)));
      const factors=[];function flatten(q){if(q.k==='o'&&q.s==='*'){flatten(q.a);flatten(q.b);}else factors.push(q);}
      flatten(a);
      if(factors.length===3){
@@ -4328,10 +4350,44 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    return null;
   }
+  // Bind formal parameters to exact input expressions rather than sampled numbers.
+  function bindVectorScalar(a,env){
+   if(!env.size)return a;
+   tick();
+   if(a.k==='v')return env.get(a.s)??a;
+   if(a.k==='o')return op(a.s,bindVectorScalar(a.a,env),bindVectorScalar(a.b,env));
+   if(a.k==='f')return call(a.s,...a.args.map(q=>bindVectorScalar(q,env)));
+   if(a.k==='integral'){
+    const body=new Map(env);body.delete(a.variable);
+    return {...a,expr:bindVectorScalar(a.expr,body),low:bindVectorScalar(a.low,env),high:bindVectorScalar(a.high,env)};
+   }
+   return a;
+  }
+  // Nested vector operations share subexpressions. Bound the expanded size
+  // before passing them to the scalar formatter and its identity checks.
+  const vectorScalarSizes=new WeakMap();
+  function vectorScalarSize(a){
+   if(vectorScalarSizes.has(a))return vectorScalarSizes.get(a);
+   const children=a.k==='o'?[a.a,a.b]:a.k==='f'?a.args:a.k==='integral'?[a.expr,a.low,a.high]:[];
+   const size=children.reduce((n,child)=>n+vectorScalarSize(child),1);
+   if(size>1600)fail();
+   vectorScalarSizes.set(a,size);return size;
+  }
+  const renderVectorScalar=a=>{vectorScalarSize(a);return symbolic(a);};
+  const vectorArgument=(a,env)=>{
+   const bound=bindVectorScalar(a,env);
+   renderVectorScalar(bound);return bound;
+  };
+  const vectorMath=vgExactVectorEvaluator({
+   tick,fail,Q:N,zero:()=>N(0),sum:(a,b,sign)=>sign===-1?sub(a,b):add(a,b),
+   mult:mul,div,sqrt:a=>call('sqrt',a),scalarValue:bindVectorScalar,argument:vectorArgument
+  });
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
    const simplified=identities(a);if(simplified)return simplified;
+   const vectorResult=vgExactVectorOperation(a,vectorMath,vectorArgument);
+   if(vectorResult)return renderVectorScalar(vectorResult);
    if(a.k==='v'){
     const d=scalarDefs.get(a.s);if(!d||defining.has(a.s))fail();defining.add(a.s);
     try{return symbolic(compiled(d.rhs));}finally{defining.delete(a.s);}
@@ -4357,12 +4413,13 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(a.k==='o'){
     const x=symbolic(a.a),y=symbolic(a.b),A=x.approx,B=y.approx;
+    if(a.s==='/'&&y.latex==='0')bad();
     const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?vgPow(A,B):NaN;
     if(!Number.isFinite(z))fail();
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
     if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);return format(wrap(x,2)+'\\cdot '+wrap(y,2),z,2);}
-    if(a.s==='/'){if(y.latex==='0')bad();if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
+    if(a.s==='/'){if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
     if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
     fail();
    }
@@ -4440,6 +4497,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    return primitive(a.expr);
   }
   try{
+   if(ast.k==='exactvector'){
+    const components=vectorMath.vector(ast.text).map(renderVectorScalar);
+    return {latex:'\\left\\langle '+components.map(q=>q.latex).join(',\\;')+'\\right\\rangle',approx:components.map(q=>q.approx),undefined:false};
+   }
    const out=symbolic(ast);return {latex:out.latex,approx:out.approx,undefined:false};
   }catch(e){return e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null;}
  }

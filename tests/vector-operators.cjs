@@ -38,6 +38,22 @@ assert(same(exactProjection.approx,value));
 assert.match(exactProjection.latex,/144\+\\pi\^\{2\}/);
 assert(window.katex.renderToString(exactProjection.latex,{throwOnError:true}));
 assert.equal(vgVectorResultLines(helixProjection,value,{exact:true,decimal:false})[0].latex,'='+exactProjection.latex);
+expressions.at(-1).text='\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),\\exp t\\rangle';
+rebuildDefinitions();
+for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0>,proj(r(pi/2),r(pi/3)))','proj(<ln(2),sqrt(e),1>,<1,2,3>)','cross(r(pi/2),r(pi/3))','\\hat{r(pi/2)}','<cos(pi/32),exp(pi/5),ln(2)>']){
+ const numeric=evalVector(raw,{}),result=vgExactScalar({k:'exactvector',text:raw});
+ assert(result&&!result.undefined,raw);
+ assert(same(result.approx,numeric),raw);
+ assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
+ assert.equal(vgVectorResultLines(raw,numeric,{exact:true,decimal:false})[0].latex,'='+result.latex,raw);
+}
+for(const raw of ['comp(r(pi/2),r(pi/3))','|r(pi/2)|','r(pi/2) DOT r(pi/3)','comp(<ln(2),sqrt(e),1>,<1,2,3>)']){
+ const result=vgExactScalar(compiled(raw));
+ assert(result&&!result.undefined&&near(result.approx,E(raw)),raw);
+ assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
+}
+assert(vgExactScalar({k:'exactvector',text:'proj(<0,0,0>,r(pi/3))'})?.undefined);
+assert.equal(vgExactScalar({k:'exactvector',text:'proj(r(x),r(pi/3))'}),null);
 assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
 assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
 assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));

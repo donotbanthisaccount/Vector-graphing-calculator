@@ -45,7 +45,8 @@ check('both vector formats',both.length===2&&both[0].latex==='='+angle(['\\frac{
 check('exact vector only',vgVectorResultLines(raw,value,{exact:true,decimal:false}).length===1&&!!vgVectorResultLines(raw,value,{exact:true,decimal:false})[0].latex);
 check('decimal vector only',vgVectorResultLines(raw,value,{exact:false,decimal:true})[0].text.startsWith('≈ ⟨'));
 check('both vector toggles off',vgVectorResultLines(raw,value,{exact:false,decimal:false}).length===0);
-const fallback='<sin(1),0,0>';
+vector('<sin(1),ln(2),sqrt(e)>',['\\sin\\left(1\\right)','\\ln\\left(2\\right)','\\sqrt{e}']);
+const fallback='<sum(n,n,1,3),0,0>';
 check('unsupported vector safe fallback',vgExactScalar({k:'exactvector',text:fallback})===null&&vgVectorResultLines(fallback,evalVector(fallback,{}),{exact:true,decimal:false})[0].text.startsWith('≈ ⟨'));
 check('zero vector normalization undefined',vgExactScalar({k:'exactvector',text:'\\hat{<0,0,0>}'})?.undefined);
 check('variable vector not guessed',vgExactScalar({k:'exactvector',text:'<x,0,0>'})===null);
