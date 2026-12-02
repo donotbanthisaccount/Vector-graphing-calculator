@@ -42,6 +42,18 @@ const reduced=vgExactScalar({k:'exactvector',text:helixProjection},true);
 assert.equal(reduced.latex,'\\frac{2}{3\\left(144+\\pi^{2}\\right)}\\left(108\\sqrt{3}+\\pi^{2}\\right)\\left\\langle 0,\\;3,\\;\\frac{\\pi}{4}\\right\\rangle');
 assert(same(reduced.approx,value));
 assert(window.katex.renderToString(reduced.latex,{throwOnError:true}));
+const unitHelix='\\hat{r(1)}';
+const factoredUnit=vgExactScalar({k:'exactvector',text:unitHelix},true);
+assert.equal(factoredUnit.latex,'\\frac{2}{\\sqrt{37}}\\left\\langle 3\\cos\\left(1\\right),\\;3\\sin\\left(1\\right),\\;\\frac{1}{2}\\right\\rangle');
+assert(same(factoredUnit.approx,evalVector(unitHelix,{})));
+assert(window.katex.renderToString(factoredUnit.latex,{throwOnError:true}));
+for(const raw of ['(3*sin(1))^2+(3*cos(1))^2','9*cos(1)^2+9*sin(1)^2','(3*cos(1))*(3*cos(1))+(3*sin(1))*(3*sin(1))']){
+ assert.equal(vgExactScalar(compiled(raw)).latex,'9',raw);
+}
+for(const raw of ['4*sin(1)^2+9*cos(1)^2','9*sin(1)^2+9*cos(2)^2']){
+ const exact=vgExactScalar(compiled(raw));
+ assert.notEqual(exact.latex,'9',raw);assert(near(exact.approx,E(raw)),raw);
+}
 expressions.at(-1).text='\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),\\exp t\\rangle';
 rebuildDefinitions();
 for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0>,proj(r(pi/2),r(pi/3)))','proj(<ln(2),sqrt(e),1>,<1,2,3>)','cross(r(pi/2),r(pi/3))','\\hat{r(pi/2)}','<cos(pi/32),exp(pi/5),ln(2)>']){

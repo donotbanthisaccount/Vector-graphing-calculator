@@ -4344,22 +4344,46 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   function identities(a){
    // The expressions must have the same exact argument, not merely
    // approximately equal floating point values.
-   const square=q=>isPower(q)&&isInt(q.b,2)&&q.a.k==='f'&&q.a.args.length===1?q.a:null;
+   const flattenProduct=(q,out)=>{
+    if(q.k==='o'&&q.s==='*'){flattenProduct(q.a,out);flattenProduct(q.b,out);}
+    else out.push(q);
+   };
+   function weightedSquare(q){
+    if(q.k==='o'&&q.s==='+'&&q.a.k==='n'&&q.a.v===0)q=q.b;
+    const factors=[];flattenProduct(q,factors);
+    let coefficient=[1n,1n];const trig=[];
+    for(const factor of factors){
+     const squared=isPower(factor)&&isInt(factor.b,2);
+     const base=squared?factor.a:factor,pieces=[];
+     flattenProduct(base,pieces);
+     for(const piece of pieces){
+      if(piece.k==='f'&&['sin','cos','sinh','cosh'].includes(piece.s)&&piece.args.length===1){
+       trig.push(piece);if(squared)trig.push(piece);
+      }else{
+       const value=rationalValue(piece);if(!value)return null;
+       coefficient=rmul(coefficient,squared?rmul(value,value):value);
+      }
+     }
+    }
+    return trig.length===2&&same(trig[0],trig[1])?{trig:trig[0],coefficient}:null;
+   }
    if(a.k==='o'){
     if(a.s==='+'||a.s==='-'){
-     const A=square(a.a),B=square(a.b);
-     if(A&&B&&same(A.args[0],B.args[0])){
-      const circular=a.s==='+'&&[A.s,B.s].sort().join(',')==='cos,sin';
-      const hyperbolic=a.s==='-'&&A.s==='cosh'&&B.s==='sinh';
-      if(circular||hyperbolic){symbolic(A.args[0]);return format('1',1);}
+     const A=weightedSquare(a.a),B=A&&weightedSquare(a.b);
+     if(A&&B&&A.coefficient.every((n,i)=>n===B.coefficient[i])&&same(A.trig.args[0],B.trig.args[0])){
+      const circular=a.s==='+'&&[A.trig.s,B.trig.s].sort().join(',')==='cos,sin';
+      const hyperbolic=a.s==='-'&&A.trig.s==='cosh'&&B.trig.s==='sinh';
+      if(circular||hyperbolic){
+       symbolic(A.trig.args[0]);
+       const [n,d]=A.coefficient;return format(rationalLatex(n,d),Number(n)/Number(d));
+      }
      }
     }
     if(a.s==='*'){
      const exponent=q=>isCall(q,'exp')?q.args[0]:isPower(q)&&q.a.k==='v'&&q.a.s==='e'?q.b:null;
      const A=exponent(a.a),B=exponent(a.b);
      if(A&&B)return symbolic(pow(E,add(A,B)));
-     const factors=[];function flatten(q){if(q.k==='o'&&q.s==='*'){flatten(q.a);flatten(q.b);}else factors.push(q);}
-     flatten(a);
+     const factors=[];flattenProduct(a,factors);
      if(factors.length===3){
       const S=factors.find(q=>isCall(q,'sin')),C=factors.find(q=>isCall(q,'cos')),K=factors.find(q=>q!==S&&q!==C);
       if(S&&C&&K&&same(S.args[0],C.args[0])&&isInt(K,2))return symbolic(call('sin',mul(N(2),S.args[0])));
@@ -4431,6 +4455,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    tick,fail,Q:N,zero:()=>N(0),sum:(a,b,sign)=>sign===-1?sub(a,b):add(a,b),
    mult:mul,div,sqrt:a=>call('sqrt',a),scalarValue:bindVectorScalar,argument:vectorArgument
   });
+  const renderedRational=value=>/^-?(?:\d+|\\frac\{\d+\}\{\d+\})$/.test(value.latex)?compiled(value.latex):null;
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
@@ -4465,9 +4490,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(a.s==='/'&&y.latex==='0')bad();
     const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?vgPow(A,B):NaN;
     if(!Number.isFinite(z))fail();
+    const left=renderedRational(x),right=renderedRational(y);
+    if(left&&right){const exact=canon(op(a.s,left,right));if(exact)return exactFmt(exact);}
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
-    if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);return format(wrap(x,2)+'\\cdot '+wrap(y,2),z,2);}
+    if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);const adjacent=renderedRational(x)&&/^\\(?:sin|cos)\\left/.test(y.latex);return format(wrap(x,2)+(adjacent?'':'\\cdot ')+wrap(y,2),z,2);}
     if(a.s==='/'){if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
     if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
     fail();
@@ -4484,7 +4511,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     }
     if(name==='exp')return symbolic(pow(E,a.args[0]));
     if(name==='logb')return format('\\log_{'+args[1].latex+'}\\left('+x.latex+'\\right)',n);
-    if(name==='sqrt')return format('\\sqrt{'+x.latex+'}',n);
+    if(name==='sqrt'){
+     const radicand=renderedRational(x);
+     if(radicand){const source=call('sqrt',radicand),exact=canon(source);if(exact)return {...exactFmt(exact),source};}
+     return format('\\sqrt{'+x.latex+'}',n);
+    }
     if(name==='root')return format('\\sqrt['+args[1].latex+']{'+x.latex+'}',n);
     if(name==='abs')return format('\\left|'+x.latex+'\\right|',n);
     const fn=({asin:'arcsin',acos:'arccos',atan:'arctan',asinh:'operatorname{arsinh}',acosh:'operatorname{arcosh}',atanh:'operatorname{artanh}',log:'ln',log10:'log_{10}'})[name]||name;
@@ -4571,7 +4602,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const product=factors=>factors.reduce((a,{node,reciprocal})=>reciprocal?div(a,node):mul(a,node),N(1));
    const splitContent=node=>{
     const value=renderVectorScalar(node);
-    const split=vgExactCanonical(node,'rational-content');
+    const split=vgExactCanonical(value.source??node,'rational-content');
     return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
    };
    const top=splitContent(product(shared.filter(item=>!item.reciprocal)));
