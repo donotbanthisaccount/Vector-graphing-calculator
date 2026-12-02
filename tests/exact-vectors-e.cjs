@@ -20,8 +20,28 @@ for(const [raw,want] of [
  ['sqrt(e^2)','e'],['exp(2)','e^{2}'],['ln(e)','1'],['ln(e^3)','3'],
  ['exp(-2)*e^2','1'],['abs(-e)','e'],['(e+e*sqrt(2))/(e+e*sqrt(2))','1'],
  ['sin(pi/5)*e/e','\\frac{\\sqrt{10-2\\sqrt{5}}}{4}'],
- ['1e-4+e','\\frac{1+10000e}{10000}']
+ ['1E-4+e','\\frac{1+10000e}{10000}']
 ])scalar(raw,want);
+scalar('2e+2pi','2\\pi+2e');
+scalar('e^2+2e+1','1+2e+e^{2}');
+scalar('2e-2pi','-2\\pi+2e');
+scalar('2E+2pi','200\\pi');
+scalar('2e3+e','2000+e');
+for(const [source,want] of [
+ ['.5e+2',.5*Math.E+2],['-.5e-2',-.5*Math.E-2],['2e + 2\\pi',2*Math.E+2*Math.PI],
+ ['2E-2+e',.02+Math.E],['1.25E+3',1250],
+ ['\\sum_{n=1}^{2}2e+5',4*Math.E+5],['\\sum_{n=1}^{2}2E-2+5',5.04]
+]){
+ const ast=compiled(source),exact=vgExactScalar(ast);
+ check(source+' numeric',parity(evaluate(ast,{}),want));
+ if(exact)check(source+' exact numeric',parity(exact.approx,want));
+}
+for(const a of [1,2,5])for(const b of [1,3,7])for(const sign of ['+','-']){
+ const raw=a+'e'+sign+b+'pi',want=a*Math.E+(sign==='+'?1:-1)*b*Math.PI;
+ const exact=vgExactScalar(compiled(raw));
+ check(raw+' numeric parity',parity(evaluate(compiled(raw),{}),want));
+ check(raw+' exact answer round trip',parity(evaluate(compiled(exact.latex),{}),want));
+}
 check('fractional Euler power fallback',vgExactCanonical(compiled('sqrt(e)'))===null);
 check('sin(e) fallback',vgExactCanonical(compiled('sin(e)'))===null);
 check('undefined with e',vgExactScalar(compiled('e/0'))?.undefined);
@@ -33,6 +53,10 @@ vector('<1/2,2/3>',['\\frac{1}{2}','\\frac{2}{3}','0']);
 vector('A+B',['1','0','3e']);
 vector('2*A',['\\frac{2}{3}','2\\sqrt{2}','2e']);
 vector('e*\\hat{i}+2e*\\hat{j}',['e','2e','0']);
+vector('2e\\hat{i}+2\\hat{j}',['2e','2','0']);
+vector('2E-2\\hat{i}+2\\hat{j}',['\\frac{1}{50}','2','0']);
+check('generated scientific notation parses as a numeric literal',evaluate(compiled(vgNumberText(2e-12)),{})===2e-12);
+
 vector('cross(C,D)',['0','0','1']);
 vector('C CROSS D',['0','0','1']);
 vector('\\hat{C}',['\\frac{\\sqrt{2}}{2}','\\frac{\\sqrt{2}}{2}','0']);

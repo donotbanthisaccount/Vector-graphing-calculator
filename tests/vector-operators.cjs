@@ -69,7 +69,7 @@ assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
 assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
 assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));
 assert.throws(()=>evalVector('proj(<0,0>,<1,2>)',{}),/nonzero/);
-assert(same(evalVector('proj(<1e-80,0>,<4,6>)',{}),[4,0,0]));
+assert(same(evalVector('proj(<1E-80,0>,<4,6>)',{}),[4,0,0]));
 assert.equal(E('D_{<2,1>}(x^2+3y)',{x:4,y:1,z:0}),19);
 assert.equal(E('D_{\\vec{v}} f(x,y)',{x:4,y:1,z:0}),36);
 assert.equal(E('D_v f',{x:4,y:1,z:0}),36);

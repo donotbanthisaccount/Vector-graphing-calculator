@@ -604,6 +604,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dl class="vg-tutorial-keys">
 <dt><code>/</code> · <code>^</code> · <code>_</code></dt><dd>Fraction, exponent, subscript. At the end of a completed exponent or trig argument, +, − and comparison operators exit the slot. Use parentheses to keep an operation inside it. Fractions and roots keep their normal structural editing.</dd>
 <dt><code>sqrt</code> · <code>cbrt</code></dt><dd>Square and cube roots.</dd>
+<dt><code>e</code> · <code>1E-4</code></dt><dd>Use lowercase e for Euler’s constant and uppercase E for scientific notation with a signed exponent.</dd>
 <dt><code>pi</code> · <code>infinity</code></dt><dd>π and ∞. Type Greek names or use the command menu; use <code>\xi</code> for ξ.</dd>
 <dt><code>\</code></dt><dd>Open the command menu. Manual mode accepts raw LaTeX; Auto displays formatted mathematics.</dd>
 <dt><kbd>Tab</kbd> · <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accept a pulsing suggestion or move between fraction and calculus slots. Left/right move within or out of structures.</dd>
@@ -1267,6 +1268,10 @@ function rebuildDefinitions(){
  }
 }
 
+// A signed scientific exponent uses E so a number followed by e and + or -
+// can be parsed as multiplication by Euler's constant.
+const vgNumberLiteral=/^(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+|e\d+)?/;
+function vgNumberText(n){return String(n).replace('e','E');}
 function tokenize(input){
  // Split adjacent known symbols while preserving declared parameter and function names.
  const knownIdentifiers=new Set(['x','y','z','t','pi','tau','phi','e','infinity',...Object.keys(FUN),...CALC_NAMES,...scalarDefs.keys(),...userFunctions.keys(),...Object.values(greekByGlyph)]);
@@ -1274,14 +1279,16 @@ function tokenize(input){
  for(let i=0;i<input.length;){
   if(/\s/.test(input[i])){i++;continue;}
   const frag=input.slice(i);
-  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
+  const literal=vgNumberLiteral.exec(frag)?.[0];
+  if(literal){raw.push({t:'n',v:Number(literal),literal});i+=literal.length;continue;}
+  const m=/^(?:([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
   if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);
   // Split numeric shorthand before the identifier lexer consumes the digits.
   const fn=/^(ln|log|exp)(?=\d|\.\d)/.exec(frag);
-  if(fn&&!knownIdentifiers.has(m[2])){
+  if(fn&&!knownIdentifiers.has(m[1])){
    raw.push({t:'name',v:fn[1]});i+=fn[1].length;continue;
   }
-  raw.push(m[1]?{t:'n',v:Number(m[1]),literal:m[1]}:m[2]?{t:'name',v:m[2]}:{t:m[3],v:m[3]});
+  raw.push(m[1]?{t:'name',v:m[1]}:{t:m[2],v:m[2]});
   i+=m[0].length;
  }
  const splitIdentifier=name=>{
@@ -1431,7 +1438,7 @@ function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0)
  }
  if(fn==='abs')return call('__absSlope',simplify(A),simplify(D));
  let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
-function format(a){if(a.k==='n')return String(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
+function format(a){if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
 const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9bff'];
 const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
 
@@ -1544,7 +1551,7 @@ function vgOperatorBody(s,start,externalDomain){
    else if(!/^\\(?:[,;! ]|quad|qquad|displaystyle|textstyle)$/.test(command))needsOperand=false;
    end+=command.length;continue;
   }
-  const number=/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(end));
+  const number=vgNumberLiteral.exec(s.slice(end));
   if(number){end+=number[0].length;needsOperand=false;continue;}
   needsOperand='+-−*/^×÷·'.includes(ch);
   end++;
@@ -1906,7 +1913,11 @@ function splitTopVector(s){
  let depth=0,start=0,parts=[],prev='';
  for(let i=0;i<s.length;i++){
   let ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
-  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!(/[eE]$/.test(prev)&&/\d(?:\.\d*)?[eE]\s*$/.test(s.slice(start,i))&&/^\d/.test(s.slice(i+1)))&&!/[+\-*/^,(]/.test(prev)){
+  if(depth===0&&/[\d.]/.test(ch)&&!/[A-Za-z_0-9.]/.test(s[i-1]||'')){
+   const literal=vgNumberLiteral.exec(s.slice(i))?.[0];
+   if(literal){prev=literal.at(-1);i+=literal.length-1;continue;}
+  }
+  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!/[+\-*/^,(]/.test(prev)){
    parts.push(s.slice(start,i));start=i;
   }
   if(!/\s/.test(ch))prev=ch;
@@ -1969,7 +1980,7 @@ function evalVector(text,coords,seen=new Set()){
    const v=asts.map(ast=>{for(let i=0;i<order;i++)ast=simplify(derive(ast,formal));return evaluate(ast,scope)});
    if(v.every(Number.isFinite))return vecScale(v,sign);
   }catch{}
-  const point=q=>{const v=evalVector(name+'('+q+')',coords,seen);return unitName?vecNorm(v):v};
+  const point=q=>{const v=evalVector(name+'('+vgNumberText(q)+')',coords,seen);return unitName?vecNorm(v):v};
   const h=(order===1?1e-4:order===2?1e-3:2e-3)*Math.max(1,Math.min(10,Math.abs(t))),a=point(t-2*h),b=point(t-h),m=point(t),d=point(t+h),e=point(t+2*h);
   const v=m.map((v,i)=>order===1?(a[i]-8*b[i]+8*d[i]-e[i])/(12*h):order===2?(-a[i]+16*b[i]-30*v+16*d[i]-e[i])/(12*h*h):(e[i]-2*d[i]+2*b[i]-a[i])/(2*h*h*h));
   return vecScale(v,sign);
@@ -3521,7 +3532,7 @@ function renderRows(focusId=null,constantMode=false){
     if(lastTimestamp!==undefined)phase+=(timestamp-lastTimestamp)/1000*animationRate;
     if(!Number.isFinite(phase)){stopAnimation();return;}
     lastTimestamp=timestamp;
-    const value=String(Number(phase.toPrecision(12)));
+    const value=vgNumberText(Number(phase.toPrecision(12)));
     if(sourceDefinition(entry.text)?.rhs!==value)setValue(value);
     animationFrame=requestAnimationFrame(tick);return;
    }
@@ -3533,7 +3544,7 @@ function renderRows(focusId=null,constantMode=false){
    const progress=animationMode==='bounce'?1-Math.abs(2*(phase%1)-1):animationMode==='loop'?phase%1:Math.min(1,phase);
    const lo=Number(range.min),hi=Number(range.max),previous=range.value;
    range.value=lo+progress*(hi-lo);
-   if(range.value!==previous)setValue(range.value);
+   if(range.value!==previous)setValue(vgNumberText(Number(range.value)));
    if(animationMode==='once'&&phase>=1){stopAnimation();return;}
    animationFrame=requestAnimationFrame(tick);
   };
@@ -3582,7 +3593,7 @@ function renderRows(focusId=null,constantMode=false){
    entry.text=entry.text.slice(0,equals+1)+text;input.value=entry.text;
    rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();
   };
-  range.oninput=()=>{stopAnimation();setValue(range.value);save();};
+  range.oninput=()=>{stopAnimation();setValue(vgNumberText(Number(range.value)));save();};
   const changeBound=(which,field)=>{
    let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}
    if(which==='min'?val>=Number(range.max):val<=Number(range.min)){
@@ -4811,7 +4822,7 @@ function formatNumber(input){
  const decimals=numberSettings.decimals,abs=Math.abs(n),limit=Math.pow(10,-decimals);
  // Ordinary numbers never exceed the chosen decimal place limit. Use
  // scientific notation for very small or very large numbers instead.
- if(abs<limit||abs>=1e6){return n.toExponential(numberSettings.scientific).replace(/\.?0+(e[+-]?\d+)$/,'$1').replace('e+','e+');}
+ if(abs<limit||abs>=1e6){return n.toExponential(numberSettings.scientific).replace(/\.?0+(e[+-]?\d+)$/,'$1').replace('e','E');}
  const fixed=n.toFixed(decimals),rounded=fixed.includes('.')?fixed.replace(/\.?0+$/,''):fixed;
  return rounded==='-0'?'0':rounded;
 }
@@ -7064,7 +7075,7 @@ function compute(){let box=$('calcresult'),o=$('op').value,p=scope(),res='',plot
 
 function astLatex(a){
  if(!a)return '';
- if(a.k==='n')return String(Number(a.v.toPrecision(9)));
+ if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(9)));
  if(a.k==='v')return a.s==='pi'?'\\pi':a.s;
  if(a.k==='f')return '\\'+(a.s==='log10'?'log':a.s)+'\\left('+a.args.map(astLatex).join(',')+'\\right)';
  let A=astLatex(a.a),B=astLatex(a.b);
@@ -7246,7 +7257,7 @@ function movePoint(hit,dx,dy){
   }
  }
  hit.point.coord=coord.slice();
- const fmtCoord=n=>Number(n.toPrecision(8)),parts=coord.slice(0,point.dimension).map(fmtCoord);
+ const fmtCoord=n=>vgNumberText(Number(n.toPrecision(8))),parts=coord.slice(0,point.dimension).map(fmtCoord);
  entry.text=(point.label?point.label+'=':'')+'('+parts.join(',')+')';
  rebuildDefinitions();
  const box=($('expressions').querySelector('[data-id="'+entry.id+'"]')||$('constants').querySelector('[data-id="'+entry.id+'"]'));
