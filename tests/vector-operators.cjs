@@ -79,6 +79,18 @@ for(const raw of ['comp(r(pi/2),r(pi/3))','|r(pi/2)|','r(pi/2) DOT r(pi/3)','com
  assert(result&&!result.undefined&&near(result.approx,E(raw)),raw);
  assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
 }
+expressions.push({id:7,text:'\\vec{q}(t)=\\langle \\sin t\\cos t,\\frac{1}{\\ln t},\\sqrt[3]{t^2+t}\\rangle'});
+rebuildDefinitions();
+const screenshot='\\hat{q(2)}',number=evalVector(screenshot,{});
+const compact=vgExactScalar({k:'exactvector',text:screenshot},true);
+assert.match(compact.latex,/\\sin\^\{2\}\\left\(2\\right\)\\cos\^\{2\}/);
+assert.match(compact.latex,/\\frac\{1\}\{\\ln\^\{2\}/);
+assert(!compact.latex.includes('\\cdot'),compact.latex);
+assert(same(compact.approx,number));
+assert(window.katex.renderToString(compact.latex,{throwOnError:true}));
+const sharedPower=vgExactScalar({k:'exactvector',text:'<sin(2)^2/ln(2),sin(2)^3/ln(2),0>'},true);
+assert.equal(sharedPower.latex,'\\frac{1}{\\ln\\left(2\\right)}\\sin^{2}\\left(2\\right)\\left\\langle 1,\\;\\sin\\left(2\\right),\\;0\\right\\rangle');
+assert(same(sharedPower.approx,evalVector('<sin(2)^2/ln(2),sin(2)^3/ln(2),0>',{})));
 assert(vgExactScalar({k:'exactvector',text:'proj(<0,0,0>,r(pi/3))'})?.undefined);
 assert.equal(vgExactScalar({k:'exactvector',text:'proj(r(x),r(pi/3))'}),null);
 assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));

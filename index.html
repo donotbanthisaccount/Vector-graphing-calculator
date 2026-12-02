@@ -1325,7 +1325,7 @@ function tokenize(input){
    const token=tokens[j],arg=tokens[j+1];
    if(token.t==='name'&&bareUnary.has(token.v)){
     // A superscript on the function name raises its result to a power.
-    if(bareTrig.has(token.v)&&arg?.t==='^'){
+    if((bareTrig.has(token.v)||token.v==='ln')&&arg?.t==='^'){
      let k=j+2,start=k;
      if(tokens[k]?.t==='('){const end=groupEnd(tokens,k);if(end<0)throw Error('Unclosed trigonometric exponent');k=end+1;}
      else {if(tokens[k]?.t==='-')k++;if(!scalarAtom(tokens[k]))throw Error('Enter a trigonometric exponent');k++;}
@@ -2187,6 +2187,87 @@ function checkVariables(ast){
  for(let variable of variableSet(ast))if(!['x','y','z','t'].includes(variable)&&!scalarDefs.has(variable))throw Error('Unknown variable "'+variable+'". Define it with '+variable+'=1.');
  return ast;
 }
+// Only rewrite identities that preserve their domain for a free angle.
+function vgTrigIdentity(a){
+ if(a.k!=='o')return null;
+ const unary=(q,name)=>q.k==='f'&&q.s===name&&q.args.length===1;
+ const number=(q,n)=>q.k==='n'&&q.v===n&&q.literal!==undefined;
+ const literal=n=>({...c(n),literal:String(n)});
+ const same=(q,r)=>JSON.stringify(q)===JSON.stringify(r);
+ const square=(q,name)=>q.k==='o'&&q.s==='^'&&number(q.b,2)&&unary(q.a,name)?q.a.args[0]:
+  q.k==='o'&&q.s==='*'&&unary(q.a,name)&&unary(q.b,name)&&same(q.a.args[0],q.b.args[0])?q.a.args[0]:null;
+ const power=(fn,x)=>op('^',call(fn,x),literal(2));
+ const {a:left,b:right,s:operator}=a;
+ if(operator==='/'){
+  if(unary(left,'sin')&&unary(right,'cos')&&same(left.args[0],right.args[0]))return call('tan',left.args[0]);
+  if(unary(left,'cos')&&unary(right,'sin')&&same(left.args[0],right.args[0]))return call('cot',left.args[0]);
+ }
+ if(operator==='*'){
+  const factors=[];
+  function collect(q){
+   if(factors.length>3)return;
+   if(q.k==='o'&&q.s==='*'){collect(q.a);collect(q.b);}
+   else factors.push(q);
+  }
+  collect(a);
+  if(factors.length===3&&factors.some(q=>number(q,2))){
+   const sine=factors.find(q=>unary(q,'sin')),cosine=factors.find(q=>unary(q,'cos'));
+   if(sine&&cosine&&same(sine.args[0],cosine.args[0]))return call('sin',op('*',literal(2),sine.args[0]));
+  }
+ }
+ if(operator!=='+'&&operator!=='-')return null;
+ const ls=square(left,'sin'),lc=square(left,'cos'),rs=square(right,'sin'),rc=square(right,'cos');
+ if((ls&&rc&&same(ls,rc))||(lc&&rs&&same(lc,rs))){
+  const angle=ls??lc;
+  if(operator==='-'){
+   const doubled=call('cos',op('*',literal(2),angle));
+   return ls?op('*',literal(-1),doubled):doubled;
+  }
+  if((angle.k==='v'&&angle.s!=='infinity')||vgTotalReal(angle))return literal(1);
+ }
+ if(operator==='-'&&number(left,1)){
+  if(rs)return power('cos',rs);
+  if(rc)return power('sin',rc);
+ }
+ if(operator==='+'&&(number(left,1)||number(right,1))){
+  const term=number(left,1)?right:left,tan=square(term,'tan'),cot=square(term,'cot');
+  if(tan)return power('sec',tan);
+  if(cot)return power('csc',cot);
+ }
+ function product(q,first,second){
+  if(q.k!=='o'||q.s!=='*')return null;
+  const [x,y]=unary(q.a,first)?[q.a,q.b]:[q.b,q.a];
+  return unary(x,first)&&unary(y,second)?[x.args[0],y.args[0]]:null;
+ }
+ const sc=product(left,'sin','cos'),cs=product(right,'cos','sin');
+ if(sc&&cs&&same(sc[0],cs[0])&&same(sc[1],cs[1]))return call('sin',op(operator,sc[0],sc[1]));
+ const cc=product(left,'cos','cos')??(operator==='+'?product(right,'cos','cos'):null);
+ const ss=product(right,'sin','sin')??(operator==='+'?product(left,'sin','sin'):null);
+ if(cc&&ss&&((same(cc[0],ss[0])&&same(cc[1],ss[1]))||(same(cc[0],ss[1])&&same(cc[1],ss[0])))){
+  return call('cos',op(operator==='+'?'-':'+',cc[0],cc[1]));
+ }
+ return null;
+}
+const vgTrigPreviewCache=new WeakMap();
+function vgTrigPreview(ast){
+ if(vgTrigPreviewCache.has(ast))return vgTrigPreviewCache.get(ast);
+ let remaining=320;
+ function visit(node){
+  if(--remaining<0)return node;
+  if(node.k==='o'){
+   const left=visit(node.a),right=visit(node.b);
+   const current=left===node.a&&right===node.b?node:op(node.s,left,right);
+   return vgTrigIdentity(current)??current;
+  }
+  if(node.k==='f'){
+   const args=node.args.map(visit);
+   if(args.some((arg,i)=>arg!==node.args[i]))return call(node.s,...args);
+  }
+  return node;
+ }
+ const result=visit(ast),preview=result===ast?null:result;
+ vgTrigPreviewCache.set(ast,preview);return preview;
+}
 function inferKind(text){
  const split=vgSplitDomain(text),raw=split.base;if(split.domain)vgPredicate(split.domain);const region=vgRegion(text);if(region){if(region.axes.has('t'))throw Error('t requires a parametric curve; use x, y or z for a spatial inequality.');return region.axes.has('z')?'inequality3':'inequality2';}if(!raw)return 'func2';
  // Calculus expressions may contain vector bounds/integrands yet return a scalar.
@@ -2246,8 +2327,10 @@ function inferKind(text){
   if(lhs==='z'&&!rhsVars.has('z'))return 'surface';
   return vars.has('z')?'implicit3':'implicit2';
  }
- const vars=variableSet(checkVariables(parse(s)));
- if(parse(s).k==='matrix'||parse(s).k==='jacobian')return 'matrix';
+ const ast=parse(s),vars=variableSet(ast);
+ if(!split.domain&&[...vars].some(name=>!isAxis(name)&&!scalarDefs.has(name))&&vgTrigPreview(ast))return 'symbolic';
+ checkVariables(ast);
+ if(ast.k==='matrix'||ast.k==='jacobian')return 'matrix';
  if(vars.has('z'))return 'cloud3';
  if(vars.has('y'))return 'scalar2';
  if(vars.has('x')||vars.has('t'))return 'func2';
@@ -3648,6 +3731,7 @@ function renderRows(focusId=null,constantMode=false){
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
+    if(kind==='symbolic'||['func2','scalar2','cloud3'].includes(kind))vgRenderTrigPreview(result,entry);
    }catch(ex){if(!easyInProgress||/converge|Divergent|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
   let geometryCache=null,dragAnchor=null;
   function geometry(){const size=getComputedStyle(live).fontSize;if(!geometryCache||geometryCache.source!==input.value||geometryCache.size!==size){geometryCache={source:input.value,size,points:easyProbePositions(live,input.value)}}return geometryCache.points}
@@ -4334,7 +4418,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      if(compact.length<body.length)return format(compact,approx);
     }
    }
-   return format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
+   const result=format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
+   if(terms.length===1){
+    const [[prime,[n,d]]]=terms;
+    if(prime!=='e'&&n===1n&&d===1n)result.functionCall={name:'ln',arg:prime};
+   }
+   return result;
   }
   function ratioLogs(A,B){
    if(!A||!B||!B.size)return null;
@@ -4371,11 +4460,17 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(a.s==='+'||a.s==='-'){
      const A=weightedSquare(a.a),B=A&&weightedSquare(a.b);
      if(A&&B&&A.coefficient.every((n,i)=>n===B.coefficient[i])&&same(A.trig.args[0],B.trig.args[0])){
-      const circular=a.s==='+'&&[A.trig.s,B.trig.s].sort().join(',')==='cos,sin';
+      const complement=[A.trig.s,B.trig.s].sort().join(',')==='cos,sin';
       const hyperbolic=a.s==='-'&&A.trig.s==='cosh'&&B.trig.s==='sinh';
-      if(circular||hyperbolic){
+      const [n,d]=A.coefficient;
+      if(complement&&a.s==='-'){
+       const angle=A.trig.args[0],sign=A.trig.s==='sin'?-1n:1n;
+       const scale=div(compiled(String(sign*n)),compiled(String(d)));
+       return symbolic(mul(scale,call('cos',mul(N(2),angle))));
+      }
+      if(complement&&a.s==='+'||hyperbolic){
        symbolic(A.trig.args[0]);
-       const [n,d]=A.coefficient;return format(rationalLatex(n,d),Number(n)/Number(d));
+       return format(rationalLatex(n,d),Number(n)/Number(d));
       }
      }
     }
@@ -4417,6 +4512,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      if(k)return format(rationalLatex(...k),Number(k[0])/Number(k[1]));
     }
    }
+   const rewritten=vgTrigIdentity(a);
+   if(rewritten&&rewritten.k!=='n')return symbolic(rewritten);
    // Only try log collection on expressions containing logarithms.
    if(isLog(a)||a.k==='o'&&JSON.stringify(a).includes('"s":"ln"')||a.k==='o'&&JSON.stringify(a).includes('"s":"log"')){
     const m=logExpression(a);if(m)return renderLog(m);
@@ -4461,6 +4558,35 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const split=vgExactCanonical(value.source??node,'rational-content');
    return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
   };
+  function productPowers(a){
+   const powers=new Map();let repeated=false,withinLimit=true;
+   function collect(q,count){
+    if(!withinLimit)return;
+    if(q.k==='o'&&(q.s==='*'||q.s==='/')){
+     collect(q.a,count);collect(q.b,q.s==='/'?-count:count);
+    }else if(isPower(q)&&q.b.k==='n'&&q.b.literal!==undefined&&Number.isInteger(q.b.v)&&q.b.v>0&&q.b.v<=128){
+     collect(q.a,count*q.b.v);
+    }else if(!(q.k==='n'&&q.literal==='1')){
+     const key=JSON.stringify(q),previous=powers.get(key);
+     if(previous)repeated=true;
+     const total=(previous?.count??0)+count;
+     if(!Number.isSafeInteger(total)||Math.abs(total)>128){withinLimit=false;return;}
+     powers.set(key,{node:q,count:total});
+    }
+   }
+   vectorScalarSize(a);collect(a,1);
+   return withinLimit?{powers,repeated}:null;
+  }
+  function rebuildProduct(factors){
+   let numerator,denominator;
+   for(const {node,count} of factors){
+    if(!count)continue;
+    const term=Math.abs(count)===1?node:pow(node,N(Math.abs(count)));
+    if(count>0)numerator=numerator?mul(numerator,term):term;
+    else denominator=denominator?mul(denominator,term):term;
+   }
+   return denominator?div(numerator??N(1),denominator):numerator??N(1);
+  }
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
@@ -4499,10 +4625,15 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(left&&right){const exact=canon(op(a.s,left,right));if(exact)return exactFmt(exact);}
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
+    if(a.s==='*'||a.s==='/'){
+     // Both original operands are defined before any cancellation.
+     const grouped=productPowers(a);
+     if(grouped?.repeated)return symbolic(rebuildProduct(grouped.powers.values()));
+    }
     if(a.s==='*'){
      if(x.latex==='0'||y.latex==='0')return format('0',0);
      if(x.latex==='1')return y;if(y.latex==='1')return x;
-     const adjacent=left&&/^\\(?:sin|cos)\\left/.test(y.latex);
+     const adjacent=y.functionCall;
      const result=x.latex==='-1'?format('-'+wrap(y,3),z,2):format(wrap(x,2)+(adjacent?'':'\\cdot ')+wrap(y,2),z,2);
      const coefficient=left?rationalValue(left):right?rationalValue(right):null;
      if(coefficient){
@@ -4519,7 +4650,16 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      const numerator=scaled(biAbs(n),top.value),denominator=scaled(d,bottom.value),sign=n<0n?'-':'';
      return denominator==='1'?format(sign+numerator,z,n<0n?2:top.value.prec):format(sign+'\\frac{'+numerator+'}{'+denominator+'}',z);
     }
-    if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
+    if(a.s==='^'){
+     if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);
+     if(x.functionCall&&/^\d+$/.test(y.latex)){
+      const {name,arg,exponent=1n}=x.functionCall;
+      const power=exponent*BigInt(y.latex);
+      return {...format('\\'+name+'^{'+power+'}\\left('+arg+'\\right)',z),functionCall:{name,arg,exponent:power}};
+     }
+     const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';
+     return format(base+'^{'+y.latex+'}',z,3);
+    }
     fail();
    }
    if(a.k==='f'){
@@ -4542,7 +4682,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(name==='root')return format('\\sqrt['+args[1].latex+']{'+x.latex+'}',n);
     if(name==='abs')return format('\\left|'+x.latex+'\\right|',n);
     const fn=({asin:'arcsin',acos:'arccos',atan:'arctan',asinh:'operatorname{arsinh}',acosh:'operatorname{arcosh}',atanh:'operatorname{artanh}',log:'ln',log10:'log_{10}'})[name]||name;
-    return format('\\'+fn+'\\left('+x.latex+'\\right)',n);
+    const result=format('\\'+fn+'\\left('+x.latex+'\\right)',n);
+    if(['sin','cos','tan','sec','csc','cot','ln'].includes(fn))result.functionCall={name:fn,arg:x.latex};
+    return result;
    }
    fail();
   }
@@ -4601,30 +4743,23 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
   // Pull identical product and quotient terms out of every nonzero component.
   function commonProducts(parts,values){
-   const products=parts.map((a,i)=>{
-    const factors=[];
-    function collect(q,reciprocal=false){
-     if(q.k==='o'&&(q.s==='*'||q.s==='/')){
-      collect(q.a,reciprocal);collect(q.b,q.s==='/'?!reciprocal:reciprocal);
-     }else if(!(q.k==='n'&&q.literal==='1')){
-      factors.push({node:q,reciprocal,key:(reciprocal?'/':'*')+JSON.stringify(q)});
-     }
-    }
-    if(values[i].latex!=='0')collect(a);
-    return factors;
-   });
-   const nonzero=products.filter((_,i)=>values[i].latex!=='0');
+   const products=parts.map((a,i)=>values[i].latex==='0'?null:productPowers(a)?.powers);
+   if(products.includes(undefined))return null;
+   const nonzero=products.filter(Boolean);
    if(!nonzero.length)return null;
    const shared=[];
-   for(const item of nonzero[0].slice()){
-    const indices=nonzero.map(list=>list.findIndex(candidate=>candidate.key===item.key));
-    if(indices.some(i=>i<0))continue;
-    nonzero.forEach((list,i)=>list.splice(indices[i],1));shared.push(item);
+   for(const [key,{node,count}] of nonzero[0]){
+    if(!count)continue;
+    const sign=Math.sign(count);
+    const common=Math.min(...nonzero.map(factors=>Math.max(0,sign*(factors.get(key)?.count??0))));
+    if(!common)continue;
+    const used=sign*common;
+    for(const factors of nonzero)factors.get(key).count-=used;
+    shared.push({node,count:used});
    }
    if(!shared.length)return null;
-   const product=factors=>factors.reduce((a,{node,reciprocal})=>reciprocal?div(a,node):mul(a,node),N(1));
-   const numerator=product(shared.filter(item=>!item.reciprocal));
-   const denominator=product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false})));
+   const numerator=rebuildProduct(shared.filter(item=>item.count>0));
+   const denominator=rebuildProduct(shared.filter(item=>item.count<0).map(item=>({...item,count:-item.count})));
    const top=splitContent(numerator,renderVectorScalar(numerator));
    const bottom=splitContent(denominator,renderVectorScalar(denominator));
    const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
@@ -4633,7 +4768,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const prefix=scale+(top.value.latex==='1'?'':wrap(top.value,3));
 
    if(!prefix)return null;
-   const rest=products.map((factors,i)=>values[i].latex==='0'?N(0):product(factors));
+   const rest=products.map(factors=>factors?rebuildProduct(factors.values()):N(0));
    return {prefix,rest};
   }
   let unfactored=canonical;
@@ -4735,15 +4870,23 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
  }
 
+function vgRenderTrigPreview(node,entry){
+ const {base,domain}=vgSplitDomain(entry.text);
+ if(domain||topLevelEquality(base)>=0)return;
+ const preview=vgTrigPreview(compiled(base));
+ if(!preview)return;
+ const answer=document.createElement('div');answer.className='vg-scalar-answer';
+ typeset(answer,'='+astLatex(preview));node.append(answer);
+}
 function refreshValueRows(){
  for(const e of expressions){if(e.updateSlider)e.updateSlider();}
  for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
-  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
-   else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
-   else if(resolvedKind(e)==='matrix'){
+  try{const kind=resolvedKind(e);if(kind==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
+   else if(['vector3','vector2'].includes(kind))vgRenderVectorResult(r,e);
+   else if(kind==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
-   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
+   }else{r.textContent='';if(['symbolic','func2','scalar2','cloud3'].includes(kind))vgRenderTrigPreview(r,e);}}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
  }
 }
 function validateRow(e,err){
@@ -4757,7 +4900,7 @@ function validateRow(e,err){
   }else if(kind==='vdef'||kind.startsWith('vector')||kind.startsWith('field')||kind.startsWith('curve')){
    const vec=evalVector(e.text,{x:1,y:2,z:3,t:frameTime});if(vec.some(n=>!Number.isFinite(n)))throw Error('Vector is undefined');
   }else if(kind==='inequality2'||kind==='inequality3'){vgRegion(e.text);
-  }else if(kind!=='definition'&&kind!=='matrix'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')vgEvaluateScalarAnswer(ast);}
+  }else if(kind!=='definition'&&kind!=='matrix'&&kind!=='symbolic'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')vgEvaluateScalarAnswer(ast);}
   err.style.display='none';return true;
  }catch(ex){err.textContent=ex.message;err.style.display='block';return false}
 }
@@ -7127,12 +7270,15 @@ function compute(){let box=$('calcresult'),o=$('op').value,p=scope(),res='',plot
 function astLatex(a){
  if(!a)return '';
  if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(9)));
- if(a.k==='v')return a.s==='pi'?'\\pi':a.s;
+ if(a.k==='v')return Object.hasOwn(greekSymbols,a.s)?greekSymbols[a.s]:a.s;
  if(a.k==='f')return '\\'+(a.s==='log10'?'log':a.s)+'\\left('+a.args.map(astLatex).join(',')+'\\right)';
  let A=astLatex(a.a),B=astLatex(a.b);
  if(a.s==='^')return '\\left('+A+'\\right)^{'+B+'}';
  if(a.s==='/')return '\\frac{'+A+'}{'+B+'}';
- if(a.s==='*')return A+'\\cdot '+B;
+ if(a.s==='*'){
+  if(a.a.k==='n'&&['v','f'].includes(a.b.k))return (a.a.v===1?'':a.a.v===-1?'-':A)+B;
+  return A+'\\cdot '+B;
+ }
  return '\\left('+A+(a.s==='+'?'+':'-')+B+'\\right)';
 }
 function calcMathFormula(o,dx,dy,dz,derivs){

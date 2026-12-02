@@ -27,6 +27,20 @@ const examples=[
  ['ln(12)','2\\ln\\left(2\\right)+\\ln\\left(3\\right)'],
  ['ln(exp(3/2))','\\frac{3}{2}'],['exp(ln(5))','5'],['logb(1/8,2)','-3'],
  ['sin(3)^2+cos(3)^2','1'],['2sin(2)cos(2)','\\sin\\left(4\\right)'],
+ ['sin(1)^2-cos(1)^2','-\\cos\\left(2\\right)'],
+ ['cos(1)^2-sin(1)^2','\\cos\\left(2\\right)'],
+ ['sin(1)*cos(2)+cos(1)*sin(2)','\\sin\\left(3\\right)'],
+ ['cos(1)*cos(2)+sin(2)*sin(1)','\\cos\\left(-1\\right)'],
+ ['sin(2)/cos(2)','\\tan\\left(2\\right)'],
+ ['1-sin(2)^2','\\cos^{2}\\left(2\\right)'],
+ ['1+tan(1)^2','\\sec^{2}\\left(1\\right)'],
+ ['sin(2)*cos(2)*sin(2)*cos(2)','\\sin^{2}\\left(2\\right)\\cos^{2}\\left(2\\right)'],
+ ['(1/ln(2))*(1/ln(2))','\\frac{1}{\\ln^{2}\\left(2\\right)}'],
+ ['sin(2)^2*sin(2)^3/sin(2)','\\sin^{4}\\left(2\\right)'],
+ ['sin(1)*sin(2)','\\sin\\left(1\\right)\\sin\\left(2\\right)'],
+ ['sin(1)*sin(2)+cos(1)*cos(2)','\\cos\\left(-1\\right)'],
+ ['(sin(2)^2)^2','\\sin^{4}\\left(2\\right)'],
+ ['(ln(2)/cos(2))*(ln(2)/cos(2))','\\frac{\\ln^{2}\\left(2\\right)}{\\cos^{2}\\left(2\\right)}'],
  ['cosh(3/2)^2-sinh(3/2)^2','1'],
  ['asin(sin(2*pi/3))','\\frac{\\pi}{3}'],['asin(sin(7*pi/6))','-\\frac{\\pi}{6}'],
  ['acos(cos(7*pi/6))','\\frac{5\\pi}{6}'],['atan(tan(3*pi/4))','-\\frac{\\pi}{4}'],
@@ -45,6 +59,25 @@ for(const d of [17,34,68,136])for(const k of [-1,1,2,3,5,7,d-1,d+1])for(const fn
  check(raw+' KaTeX',!!window.katex.renderToString(r.latex,{throwOnError:true}));
 }
 for(const raw of ['ln(-2)','ln(0)','sqrt(1-2sqrt(2))','atan(tan(pi/2))']){const a=compiled(raw),r=vgExactScalar(a);check(raw+' no finite exact',!r||r.undefined);}
+const free='\\sin^{2}{\\theta }-\\cos^{2}{\\theta }';
+check('free trig angle produces a symbolic result',inferKind(free)==='symbolic');
+for(const raw of [free,'sin(x)^2-cos(x)^2','1-sin(x)^2','2sin(x)cos(x)','sin(x)cos(1)+cos(x)sin(1)','cos(x)cos(1)-sin(x)sin(1)','sin(x)^2+cos(x)^2','1+tan(x)^2','1+cot(x)^2']){
+ const ast=compiled(raw),preview=vgTrigPreview(ast);
+ check(raw+' offers a symbolic simplification',preview);
+ for(const x of [-2,-.3,.1,1.2,6])check(raw+' equivalence at '+x,parity(evaluate(preview,{x,theta:x}),evaluate(ast,{x,theta:x})));
+}
+check('tangent ratio keeps its pole',Number.isNaN(evaluate(vgTrigPreview(compiled('sin(x)/cos(x)')),{x:Math.PI/2})));
+check('graph variables keep their graph',inferKind('sin(x)^2-cos(x)^2')==='func2');
+check('unrelated unknown variable remains an error',(()=>{try{inferKind('theta+1');return false;}catch{return true;}})());
+check('preview retains holes in sums of squares with a singular argument',vgTrigPreview(compiled('sin(1/x)^2+cos(1/x)^2'))===null);
+for(const raw of ['sin(pi)/sin(pi)','(1/ln(1))*(1/ln(1))','1+tan(pi/2)^2']){
+ const result=vgExactScalar(compiled(raw));
+ check(raw+' preserves undefined domain',!result||result.undefined);
+}
+for(const [raw] of examples){
+ const ast=compiled(raw),result=vgExactScalar(ast);
+ check(raw+' exact output round trip '+result.latex,parity(evaluate(compiled(result.latex),{}),evaluate(ast,{})));
+}
 check('unsupported angle remains symbolic',vgExactScalar(compiled('sin(pi/7)'))?.latex.startsWith('\\sin'));
 check('different arguments not collapsed',vgExactScalar(compiled('sin(3)^2+cos(4)^2'))?.latex!=='1');
 check('unsupported variable does not cancel',vgExactScalar(compiled('sin(x)^2+cos(x)^2'))===null);
