@@ -38,7 +38,8 @@ for(const raw of ['<1/2,0,1>','<1/3,sqrt(2),e>','<99999/100000,0,1>','<1000001,0
 }
 check('undefined still one line',eq(scalar('1/0',both),[{text:'Undefined'}]));
 check('unsupported scalar stays approximation',scalar('integral(sin(x^2),x,0,1)',both)[0].text.startsWith('≈ '));
-check('unsupported vector stays approximation',vector('<sin(1),0,0>',both)[0].text.startsWith('≈ '));
+check('symbolic vector keeps both formats',vector('<sin(1),0,0>',both).length===2);
+check('unsupported vector stays approximation',vector('<sum(n,n,1,3),0,0>',both)[0].text.startsWith('≈ '));
 numberSettings.decimals=0;
 check('rounded noninteger is not deduplicated',scalar('3/2',both).length===2);
 check('rounded vector is not deduplicated',vector('<3/2,0,1>',both).length===2);

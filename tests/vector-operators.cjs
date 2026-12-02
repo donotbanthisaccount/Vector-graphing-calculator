@@ -28,6 +28,32 @@ for(const p of ['proj(v,u)','\\operatorname{proj}_{\\vec{v}}\\vec{u}','proj_{<3,
  assert(same(evalVector(p,{}),[108/25,144/25,0]),p);
  assert(same(vgExactScalar({k:'exactvector',text:p}).approx,[108/25,144/25,0]));
 }
+expressions.push({id:6,text:'\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),t/2\\rangle'});
+rebuildDefinitions();
+const helixProjection='\\operatorname{proj}_{\\vec{r}(\\pi/2)}\\vec{r}(\\pi/3)';
+const value=evalVector(helixProjection,{});
+const exactProjection=vgExactScalar({k:'exactvector',text:helixProjection});
+assert(exactProjection&&!exactProjection.undefined);
+assert(same(exactProjection.approx,value));
+assert.match(exactProjection.latex,/144\+\\pi\^\{2\}/);
+assert(window.katex.renderToString(exactProjection.latex,{throwOnError:true}));
+assert.equal(vgVectorResultLines(helixProjection,value,{exact:true,decimal:false})[0].latex,'='+exactProjection.latex);
+expressions.at(-1).text='\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),\\exp t\\rangle';
+rebuildDefinitions();
+for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0>,proj(r(pi/2),r(pi/3)))','proj(<ln(2),sqrt(e),1>,<1,2,3>)','cross(r(pi/2),r(pi/3))','\\hat{r(pi/2)}','<cos(pi/32),exp(pi/5),ln(2)>']){
+ const numeric=evalVector(raw,{}),result=vgExactScalar({k:'exactvector',text:raw});
+ assert(result&&!result.undefined,raw);
+ assert(same(result.approx,numeric),raw);
+ assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
+ assert.equal(vgVectorResultLines(raw,numeric,{exact:true,decimal:false})[0].latex,'='+result.latex,raw);
+}
+for(const raw of ['comp(r(pi/2),r(pi/3))','|r(pi/2)|','r(pi/2) DOT r(pi/3)','comp(<ln(2),sqrt(e),1>,<1,2,3>)']){
+ const result=vgExactScalar(compiled(raw));
+ assert(result&&!result.undefined&&near(result.approx,E(raw)),raw);
+ assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
+}
+assert(vgExactScalar({k:'exactvector',text:'proj(<0,0,0>,r(pi/3))'})?.undefined);
+assert.equal(vgExactScalar({k:'exactvector',text:'proj(r(x),r(pi/3))'}),null);
 assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
 assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
 assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));
@@ -46,11 +72,14 @@ expressions[2].text='f(x,y)=2x^2+3y';rebuildDefinitions();
 assert.equal(E('D_v f',{x:4,y:1,z:0}),60);
 assert.doesNotThrow(()=>vectorNotationPlain('D_{}{}'));
 assert.doesNotThrow(()=>vectorNotationPlain('\\operatorname{proj}_{\\vec{v}}{}'));
-for(const {snippet,offset} of vgVectorOperatorTemplates){
+for(const {symbol,snippet,offset} of vgVectorOperatorTemplates){
  assert(window.katex.renderToString(snippet,{throwOnError:true}));
- const input={value:snippet,selectionStart:offset,selectionEnd:offset,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){}};
+ const input={value:snippet,selectionStart:offset,selectionEnd:offset,closest:()=>null,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},dispatchEvent(){}};
  assert(easyMathStructuralKey(input,'Tab'));
- assert.equal(input.selectionStart,snippet.length-1);
+ if(symbol==='Dᵥ'){
+  assert.equal(input.value,'D_{\\hat{}}{}');
+  assert.equal(input.selectionStart,offset+'\\hat{'.length);
+ }else assert.equal(input.selectionStart,snippet.length-1);
 }
 `;
 new Function('document','window','assert',math+'\n'+editor+'\n'+exact+'\n'+fmt+'\n'+tests)({getElementById:()=>({getContext:()=>({})})},w,assert);

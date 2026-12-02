@@ -8,7 +8,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 // Include the IIFE prefix's strict mode and globals, like the other tests.
 const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
-const graph=take('function vgAdaptiveGraphSegments(', '// Integer powers and quotients');
+const graph=take('function vgAdaptiveGraphSegments(', '// Refine a sign-changing edge');
 const validation=take('function validateProject(', "$('saveProject').onclick=");
 const reorder=take('function vgReorderExpressions(','function vgConnectRowHandle(');
 const legend=take('function vgSampleLegendRange(','function vgVisibleLegendRange(');
@@ -18,7 +18,8 @@ const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
 let domainBounds=[-10,10];
 const plotBounds=()=>domainBounds;
 const bounds=()=>domainBounds;
-const project2=(x,y)=>[CW/2+x*40,CH/2-y*40],project3=(x,y,z)=>[CW/2+x*40,CH/2-y*40,z];
+const screenX=()=>40;
+const project2=(x,y)=>[CW/2+(x-pan.x)*screenX(),CH/2-y*40],project3=(x,y,z)=>[CW/2+x*40,CH/2-y*40,z];
 function scopeSample(fn,valid=()=>true){return sx=>{const y=fn(sx);return {sx,sy:y,y,x:sx,valid:Number.isFinite(y)&&valid(sx)}}}
 const peak=vgAdaptiveGraphSegments(scopeSample(x=>300-200*Math.exp(-Math.pow((x-101)/.8,2))),200,600);
 check('narrow peak is resolved',peak.some(s=>s.some(p=>p.sy<110)));
@@ -61,6 +62,16 @@ const planarSine=vgFunctionGraph(tuple('y=sinx'),true);
 check('sine renders as a curve on z=0',planarSine.segments.length>0&&planarSine.segments.every(segment=>segment.every(p=>p[2]===0)));
 const planarPole=vgFunctionGraph(tuple('y=1/x'),true);
 check('planar curve does not cross the pole',!planarPole.segments.some(([a,b])=>a[0]<CW/2&&b[0]>CW/2));
+for(const panX of [0,.03425]){
+ pan.x=panX;
+ const holeX=CW/2-panX*screenX(),graph=vgFunctionGraph(tuple('y=x^0'),false);
+ check('zero-power graph has one open hole',graph.ends.length===1&&graph.ends[0].strict&&Math.abs(graph.ends[0].q[0]-holeX)<1e-9&&graph.ends[0].q[1]===260);
+ check('zero-power graph has segments on both sides',graph.segments.some(([a,b])=>b[0]<holeX)&&graph.segments.some(([a,b])=>a[0]>holeX));
+ check('zero-power graph does not bridge hole',!graph.segments.some(([a,b])=>a[0]<holeX&&b[0]>holeX));
+}
+pan.x=0;
+const planarHole=vgFunctionGraph(tuple('y=x^0'),true);
+check('zero-power graph has open hole in 3D',planarHole.ends.length===1&&planarHole.ends[0].strict&&planarHole.ends[0].q[0]===CW/2);
 domainBounds=[1,10];
 check('plane outside the plot box is clipped',vgFunctionGraph(tuple('y=sinx'),true).segments.length===0);
 domainBounds=[-10,10];

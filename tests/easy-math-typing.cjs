@@ -73,7 +73,14 @@ check('declared name with digits is preserved',evaluate(compiled('ln2+ln3'),{})=
 expressions=[];rebuildDefinitions();
 `;
 const operatorTyping=String.raw`
-check('D_ creates direction and function slots',type(['D','_','v','Tab','x'])==='D_{v}{x}');
+check('direction suggests a hat before typing',mathCursorMarkup('D_{}{}',3).includes('{\\textcolor{#010203}{\\square}}'));
+check('direction suggests a hat after a plain letter',mathCursorMarkup('D_{v}{}',4).includes('{\\textcolor{#010203}{v}}'));
+check('direction accepts the hat before entering its letter',type(['D','_','Tab','i','Tab','x'])==='D_{\\hat{\\imath}}{x}');
+check('direction accepts the hat before moving to the function',type(['D','_','v','Tab','Tab','x'])==='D_{\\hat{v}}{x}');
+check('direction allows a plain subscript via the caret keys',type(['D','_','v','ArrowRight','x'])==='D_{v}{x}');
+check('Tab accepts a hat before leaving a closing parenthesis',type(['Tab'],'(i)',2)==='(\\hat{\\imath})');
+check('Tab accepts a hat before leaving a trig exponent',type(['Tab'],'\\sin^{i}{}',7)==='\\sin^{\\hat{\\imath}}{}');
+check('Tab accepts a hat in the component reference before entering the target',type([...'compi','Tab','Tab','u'])==='\\operatorname{comp}_{\\hat{\\imath}}{u}');
 check('comp inserts both slots with no underscore',type([... 'compv','Tab','u'])==='\\operatorname{comp}_{v}{u}');
 check('proj inserts both slots with no underscore',type([... 'projv','Tab','u'])==='\\operatorname{proj}_{v}{u}');
 check('inf expands at once',type('inf')==='\\infty ');

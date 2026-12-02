@@ -144,18 +144,30 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 
 .syntax-guide{font-size:11px;color:#73869b}.syntax-guide summary{font-weight:650;color:#536f8b}.syntax-grid{display:grid;gap:11px;padding:9px 0}.syntax-grid div{display:flex;flex-wrap:wrap;gap:4px 7px}.syntax-grid strong{width:100%;color:#45617d}.syntax-grid code{display:inline-block;padding:4px 5px;border:1px solid #d8e4ef;background:#f6f9fd;border-radius:4px;color:#46678e;font-size:10px}.syntax-guide .key-hint{margin:5px 0 9px}
 /* VectorGraph 4: variable controls and denser math toolbar */
-.parameter-slider{display:flex;align-items:center;gap:7px;padding:6px 16px 9px 54px;border-top:1px solid #f0f3f7;min-width:0}
+.expression-style.constant-controls > :not(.style-heading,.parameter-slider){display:none!important}
+.parameter-slider{display:grid;gap:9px;min-width:0}
 .parameter-slider[hidden]{display:none}
-.param-range{flex:1;min-width:30px;accent-color:#468bd2;cursor:pointer}
-.param-bound{width:43px;min-width:37px;border:1px solid #d9e1eb;border-radius:5px;font-size:11px;padding:4px;color:#72859d;text-align:center;background:#fff}
-input.param-bound{background:#fff!important;color:#526984!important;border:1px solid #d6e0ea!important;}
-.param-value{font-size:11px;min-width:50px;text-align:right;color:#537ea6;font-weight:650;font-variant-numeric:tabular-nums}
+.parameter-track[hidden]{display:none}
+.parameter-track{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px}
+.parameter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.parameter-modes{display:inline-flex;align-items:center;gap:2px}
+.parameter-actions .vg-style-toggle,.parameter-period .vg-style-toggle{min-width:27px;height:29px;padding:2px 4px;font-size:16px;line-height:1}
+.parameter-slider input.param-bound,.parameter-slider input.param-value{box-sizing:border-box;min-width:0;height:31px;padding:4px 5px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--text);font:12px ui-monospace,monospace;text-align:center}
+.parameter-slider input.param-bound{width:100%}
+.parameter-slider input.param-value{width:61px;text-align:left}
+.parameter-slider .parameter-actions>input.param-value{width:52px}
+.parameter-modes{margin-left:auto}
+.parameter-period{justify-self:start;display:grid;justify-items:stretch;gap:5px}
+.parameter-slider .parameter-period-label{justify-content:flex-start}
+.parameter-period-fields{display:flex;align-items:center;gap:4px}
+.color-dot .constant-play-icon{color:var(--text);font-size:14px;line-height:1}
+.constant-tile .color-dot .constant-play-icon{font-size:11px}
 .opacity-settings{display:grid;gap:5px;border-radius:8px;background:#f5f8fc;padding:10px 12px}
 .opacity-settings[hidden]{display:none}
 .opacity-settings input[type=range],#frameTime{width:100%;accent-color:#3f8dd5;cursor:pointer}
 .cloud-legend.opacity-mode .legend-bar{background:linear-gradient(90deg,rgba(0,0,0,0),rgba(70,133,213,.9))}
 .mathkeys{flex-wrap:wrap;max-height:105px;overflow:auto}
-@media(max-width:640px){.parameter-slider{padding-left:23px}.param-bound{width:35px}.param-value{min-width:40px}}
+
 /* Type selectors are removed: math expressions determine their own visualization. */
 .expr-controls{margin-left:62px;margin-top:0;min-height:16px}
 .typehint{font-size:10px;font-weight:500;color:#8498af}.value-result{font:14px ui-monospace,Consolas,monospace;color:#2674b7;padding:0px 14px 9px 62px}.value-result:empty{display:none}.vg-scalar-answer{min-height:20px;overflow-wrap:anywhere;padding:2px 0}.vg-scalar-answer .katex{font-size:1.05em}#expressions>.expr .vg-answer-toggles{display:flex;gap:2px;height:20px;flex:none;align-items:center}#expressions>.expr .vg-answer-toggles[hidden]{display:none!important}#expressions>.expr .vg-answer-toggle{box-sizing:border-box;height:20px;min-height:20px;padding:0 4px;border:1px solid #9aafc3;border-radius:4px;background:transparent;color:inherit;font:600 9px/18px system-ui,sans-serif;cursor:pointer;white-space:nowrap}#expressions>.expr .vg-answer-toggle[aria-pressed="true"]{background:#2674b7;color:white;border-color:#2674b7}#expressions>.expr .vg-answer-toggle:focus-visible{outline:2px solid #3299ff;outline-offset:1px}.axis-indicator{position:absolute;left:18px;bottom:60px;padding:7px 10px;background:#eaf3ffed;border:1px solid #bbd6f1;border-radius:6px;color:#245c93;font-size:12px;pointer-events:none}.axis-indicator[hidden]{display:none}
@@ -269,7 +281,7 @@ body.dark-ui .expr .math-live:hover,body.dark-ui .expr .math-live:focus{backgrou
 .constant-cell{margin:0;min-width:0}
 .constant-preview{min-height:28px;padding:2px 5px}
 .constant-cell:not(.is-editing) .constant-answer{display:none}
-.parameter-slider .param-value{min-width:55px;width:82px;text-align:center;border:1px solid #d6e1ed;border-radius:5px;background:white;padding:4px 3px;height:27px}
+
 .param-bound{width:47px}
 .slider-pair{display:flex;align-items:center;gap:9px;min-width:0;width:100%}
 .slider-pair input[type=range]{min-width:42px;flex:1;width:100%}
@@ -435,7 +447,7 @@ kbd,.vg-key-number{font:600 11px ui-monospace,Consolas,monospace;border:1px soli
 .toolbar{gap:7px;align-items:center}.toolbar .btn,#reopenSidebar{height:34px;min-height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 9px!important;line-height:1;font-size:12px;white-space:nowrap}#reopenSidebar{top:16px;left:17px;width:52px!important;background:#162237dc;border:1px solid #374761;color:#edf2fb}#reopenSidebar kbd,#collapseSidebar kbd{margin:0;line-height:1;min-width:17px;padding:2px 3px}#collapseSidebar{height:34px;min-height:34px;justify-content:center;gap:4px}.app.sidebar-closed .toolbar{left:76px;max-width:calc(100% - 84px)}
 .info{padding:7px 8px;min-width:0;max-width:240px}.info .dimension-head{margin:0;gap:5px;align-items:center;justify-content:flex-end}.info .dimension-toggle{padding:2px}.info .help-collapse,.info .help-restore,.info.collapsed .help-restore{width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1}.info:not(.collapsed) .help-restore[hidden],.info.collapsed .help-collapse{display:none!important}.info .help-head{margin-top:6px;display:block}.info.collapsed .help-head{display:none}.info p{margin-top:4px}
 .expression-section .expr{padding:5px 8px 5px 5px}.expression-section .expr-main{min-height:30px;align-items:center;grid-template-columns:27px 22px minmax(0,1fr) auto;gap:5px}.expr .math-area{min-height:0}.expr .math-view{min-height:28px;padding:3px 2px;line-height:1.35}.expr .color-dot{height:28px;width:22px}.expr .row-actions{flex-direction:row;gap:3px;align-items:center;justify-content:flex-end}.expr .row-actions .iconbtn{font-size:14px;line-height:1;padding:3px;min-width:16px;min-height:20px}.expr .extend3d{font-size:10px;min-width:0;margin:0;padding:3px 4px}.expr.editing .expr-main{align-items:start}.expr .value-result{padding:1px 8px 4px 55px}.expr .frame-anchor{font-size:9px;white-space:nowrap}.expr .frame-anchor[hidden]{display:none!important}
-.constants-section{padding:9px 14px}.constants-section .sectiontitle{margin-bottom:6px}#constants{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;align-items:start}.constant-tile{height:39px;min-height:39px;max-height:39px;border:1px solid #cad7e5!important;border-radius:6px!important;padding:2px 3px;margin:0;min-width:0;overflow:visible;position:relative}.constant-tile .expr-main{display:grid;grid-template-columns:13px minmax(0,1fr) 17px;gap:2px;align-items:center;height:33px;min-height:0}.constant-tile .expr-idx,.constant-tile .extend3d,.constant-tile .frame-anchor,.constant-tile .math-editor-modes,.constant-tile .latex-input,.constant-tile>.value-result,.constant-tile>.exprerror{display:none!important}.constant-tile .color-dot{width:13px;height:27px}.constant-tile .color-dot .dot-fill{width:8px;height:8px}.constant-tile .math-view,.constant-tile .math-live{font-size:14px;min-height:27px;max-height:30px;padding:3px 2px;line-height:1.25;overflow:auto;white-space:nowrap;scrollbar-width:none}.constant-tile .math-edit{padding:0;gap:0;background:transparent;border:0}.constant-tile .math-command-menu{position:absolute;left:0;top:100%;width:220px;max-height:180px;z-index:91}.constant-tile.editing,.constant-tile.style-open{z-index:20}.constant-tile .row-actions{display:flex;flex-direction:row;gap:0}.constant-tile .row-actions .iconbtn{font-size:13px;padding:2px;min-width:15px}.constant-tile .expression-style{left:0;top:100%;width:255px;max-width:85vw}.constant-tile .parameter-slider{padding:4px 0;display:flex;gap:4px}.constant-tile .parameter-slider[hidden]{display:none!important}.constant-tile .param-bound{width:34px}.constant-tile .param-value{width:55px;min-width:40px}.constant-tile .param-range{min-width:35px}.constant-tile .math-live:focus{outline:none}.constant-tile .math-editor-error{position:absolute;top:100%;left:0;z-index:50;background:#182235}.constant-tile .math-editor-error[hidden]{display:none!important}
+.constants-section{padding:9px 14px}.constants-section .sectiontitle{margin-bottom:6px}#constants{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;align-items:start}.constant-tile{height:39px;min-height:39px;max-height:39px;border:1px solid #cad7e5!important;border-radius:6px!important;padding:2px 3px;margin:0;min-width:0;overflow:visible;position:relative}.constant-tile .expr-main{display:grid;grid-template-columns:13px minmax(0,1fr) 17px;gap:2px;align-items:center;height:33px;min-height:0}.constant-tile .expr-idx,.constant-tile .extend3d,.constant-tile .frame-anchor,.constant-tile .math-editor-modes,.constant-tile .latex-input,.constant-tile>.value-result,.constant-tile>.exprerror{display:none!important}.constant-tile .color-dot{width:13px;height:27px}.constant-tile .color-dot .dot-fill{width:8px;height:8px}.constant-tile .math-view,.constant-tile .math-live{font-size:14px;min-height:27px;max-height:30px;padding:3px 2px;line-height:1.25;overflow:auto;white-space:nowrap;scrollbar-width:none}.constant-tile .math-edit{padding:0;gap:0;background:transparent;border:0}.constant-tile .math-command-menu{position:absolute;left:0;top:100%;width:220px;max-height:180px;z-index:91}.constant-tile.editing,.constant-tile.style-open{z-index:20}.constant-tile .row-actions{display:flex;flex-direction:row;gap:0}.constant-tile .row-actions .iconbtn{font-size:13px;padding:2px;min-width:15px}.constant-tile .expression-style{left:0;top:100%;width:285px;max-width:85vw}.constant-tile .math-live:focus{outline:none}.constant-tile .math-editor-error{position:absolute;top:100%;left:0;z-index:50;background:#182235}.constant-tile .math-editor-error[hidden]{display:none!important}
 body.dark-ui .constant-tile{border-color:#354761!important;background:#1b273b}.graph-settings-menu .quick-view-grid .vp-head output{display:none}.graph-settings-menu .quick-view-grid .vp-head .slider-text{width:58px;min-width:45px;padding:3px 4px;font-size:11px}.graph-settings-menu .quick-view-grid .slider-pair input[type=range]{width:100%;flex:1}.graph-settings-menu .quick-view-grid .viewport-settings{padding:6px 9px;gap:4px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{height:auto;min-height:0;justify-content:flex-end}.graph-settings-menu .viewport-settings:has(#heatOpacity){gap:2px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .vp-head{position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{position:absolute;right:10px;top:0}.graph-settings-menu .viewport-settings:has(#heatOpacity){position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{top:8px}
 @media(max-width:800px){#reopenSidebar{top:10px;left:10px}.app.sidebar-closed .toolbar{left:69px;max-width:calc(100% - 210px)}.info{max-width:190px;padding:5px}.info .dimension-head{gap:3px}.info .dimension-toggle button{padding:4px 6px}.toolbar .btn{height:34px}.info:not(.collapsed) .help-head{display:none}}
 /* v17.16: balanced expression rows, original readable math scale. */
@@ -517,8 +529,9 @@ body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expre
 
 
 .expression-style .vg-size-row .vg-size{justify-content:flex-start;flex:0 0 auto;white-space:nowrap}
-.expression-style .vg-size-row .vg-size input[type=number]{width:43px;appearance:textfield;padding-inline:3px}
-.expression-style .vg-size-row input::-webkit-inner-spin-button,.expression-style .vg-size-row input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.expression-style .vg-size-row .vg-size input[type=number]{width:43px;padding-inline:3px}
+input[type=number]{appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .expression-style .vg-field-colors{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;height:auto;background:none;border-top:1px solid var(--line);padding-top:8px}
 .expression-style .vg-field-colors label{gap:5px;margin:0}
 .expression-style .vg-field-colors input[type=color]{width:40px}
@@ -922,7 +935,16 @@ function vgDoubleFactorial(n){
  }
  return result;
 }
-function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:Math.pow,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
+function vgReciprocalTrig(x,name){
+ const cosinePole=name==='tan'||name==='sec';
+ const denominator=cardinalTrig(x,cosinePole?'cos':'sin');
+ if(denominator===0)return NaN;
+ if(name==='tan')return Math.tan(x);
+ if(name==='cot')return 1/Math.tan(x);
+ return 1/denominator;
+}
+function vgPow(x,y){return y===0&&(x===0||Number.isNaN(x))?NaN:Math.pow(x,y);}
+function vgMathFunctions(){return {sin:x=>cardinalTrig(x,'sin'),cos:x=>cardinalTrig(x,'cos'),tan:x=>vgReciprocalTrig(x,'tan'),asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,abs:Math.abs,__absSlope:(x,d)=>x===0?(d===0?0:NaN):Math.sign(x)*d,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,atan2:Math.atan2,min:Math.min,max:Math.max,pow:vgPow,sec:x=>vgReciprocalTrig(x,'sec'),csc:x=>vgReciprocalTrig(x,'csc'),cot:x=>vgReciprocalTrig(x,'cot'),mod:(a,b)=>((a%b)+Math.abs(b))%Math.abs(b),clamp:(v,a,b)=>Math.min(Math.max(v,a),b),hypot:Math.hypot,logb:(x,b)=>x>0&&b>0&&b!==1?Math.log(x)/Math.log(b):NaN,root:vgRealRoot,factorial:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r},doublefactorial:vgDoubleFactorial,sinc:x=>x===0?1:Math.sin(x)/x};}
 const FUN=vgMathFunctions();
 const vgBuiltinArity=new Map(Object.entries(FUN).map(([name,fn])=>[name,fn.length]));
 const c=v=>({k:'n',v}), v=s=>({k:'v',s}), op=(s,a,b)=>({k:'o',s,a,b}), call=(s,...args)=>({k:'f',s,args});
@@ -958,15 +980,38 @@ function vgQuadrature(f,a,b){
 function vgSeries(f,lo,hi,product){
  if(!Number.isSafeInteger(lo)||!(Number.isSafeInteger(hi)||hi===Infinity))throw Error('Use integer bounds (or +∞ as the upper bound)');
  if(hi!==Infinity&&hi-lo>=200000)throw Error('Too many terms (limit 200,000)');
- let z=product?1:0,prev=z,prevDiff=NaN,stable=0,estimate=NaN,prevEstimate=NaN;
- for(let n=lo;n<=Math.min(hi,lo+199999);n++){const t=f(n);if(!Number.isFinite(t))throw Error('Undefined series term');z=product?z*t:z+t;if(!Number.isFinite(z))throw Error('Series overflow or divergence');
-  if(hi===Infinity&&n-lo>=63&&((n-lo+1)&(n-lo))===0){const diff=z-prev;const scale=Math.max(1,Math.abs(z));if(Math.abs(diff)<1e-9*scale)stable++;else stable=0;if(stable>=2)return z;
-   const ratio=diff/prevDiff;estimate=Number.isFinite(ratio)&&ratio>0&&ratio<.85?z+diff*ratio/(1-ratio):NaN;
-   if(Number.isFinite(estimate)&&Number.isFinite(prevEstimate)&&Math.abs(estimate-prevEstimate)<1e-8*Math.max(1,Math.abs(estimate))&&Math.abs(diff)<.001*scale)return estimate;
-   prevEstimate=estimate;prevDiff=diff;prev=z;
-  }
+ let z=product?1:0;
+ const count=Math.min(200000,hi-lo+1);
+ let prev=z,prevDiff=NaN,prevEstimate=NaN,stable=0;
+ let min=z,max=z,prevMin=NaN,prevMax=NaN,repeated=0;
+ for(let i=1;i<=count;i++){
+  const n=lo+(i-1);
+  if(!Number.isSafeInteger(n))throw Error('Series index exceeds the safe integer range');
+  const t=f(n);
+  if(!Number.isFinite(t))throw Error('Undefined series term');
+  z=product?z*t:z+t;
+  if(!Number.isFinite(z))throw Error('Series overflow or divergence');
+  if(hi!==Infinity)continue;
+  // Check the whole block of partial results. Even checkpoints alone can
+  // miss an oscillation whose period divides the checkpoint spacing.
+  min=Math.min(min,z);max=Math.max(max,z);
+  if(i<64||(i&(i-1))!==0)continue;
+  const diff=z-prev,scale=Math.max(1,Math.abs(z)),spread=max-min;
+  const repeats=diff===0&&spread>0&&min===prevMin&&max===prevMax;
+  stable=!repeats&&spread<1e-9*scale?stable+1:0;
+  if(stable>=2)return z;
+  const ratio=diff/prevDiff;
+  const estimate=ratio>0&&ratio<.85?z+diff*ratio/(1-ratio):NaN;
+  if(Number.isFinite(estimate)&&Number.isFinite(prevEstimate)&&Math.abs(estimate-prevEstimate)<1e-8*Math.max(1,Math.abs(estimate))&&spread<.001*scale&&spread<=2*Math.abs(diff))return estimate;
+  repeated=repeats?repeated+1:0;
+  prevEstimate=estimate;prevDiff=diff;prev=z;prevMin=min;prevMax=max;
+  min=max=z;
  }
- if(hi===Infinity)throw Error('Series did not converge within 200,000 terms');return z;
+ if(hi===Infinity){
+  if(repeated>=2&&min===prevMin&&max===prevMax&&z===prev)throw Error('Divergent');
+  throw Error('Series did not converge within 200,000 terms');
+ }
+ return z;
 }
 function vgLimit(f,target,side=0){
  const failure='Limit did not converge to a finite value numerically';
@@ -1362,7 +1407,7 @@ function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, t
   if(peek()==='^'){take('^');a=op('^',a,unary());}
   return a;
  }function unary(){if(peek()==='-'){take('-');return op('*',{...c(-1),literal:'-1'},unary())}if(peek()==='+'){take('+');return unary()}return power()}function mul(){let a=unary();while(peek()==='*'||peek()==='/'){let s=t[i.n++].t;a=op(s,a,unary())}return a}function expr(){let a=mul();while(peek()==='+'||peek()==='-'){let s=t[i.n++].t;a=op(s,a,mul())}return a}const ast=expr();if(peek()!=='end')throw Error('Unexpected token: '+peek());return ast}
-function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:Math.pow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
+function evaluate(a,p){switch(a.k){case'n':return a.v;case'v':return Object.prototype.hasOwnProperty.call(p,a.s)?p[a.s]:Object.prototype.hasOwnProperty.call(scalarVals,a.s)?scalarVals[a.s]:a.s==='infinity'?Infinity:a.s==='pi'?Math.PI:a.s==='e'?Math.E:a.s==='tau'?2*Math.PI:a.s==='phi'?(1+Math.sqrt(5))/2:NaN;case'o':{let x=evaluate(a.a,p),y=evaluate(a.b,p);return a.s==='+'?x+y:a.s==='-'?x-y:a.s==='*'?x*y:a.s==='/'?x/y:vgPow(x,y)}case'f':return FUN[a.s](...a.args.map(n=>evaluate(n,p)));case'divergence':case'integral':case'sum':case'product':case'limit':case'matrix':case'jacobian':case'dotvector':case'magnitude':case'directional':case'doubleintegral':return evaluateScalarCalculus(a,p)}}
 // Only erase operands when their real-domain validity is known.
 function vgTotalReal(a){
  if(a.k==='n')return Number.isFinite(a.v);
@@ -1370,12 +1415,12 @@ function vgTotalReal(a){
  if(a.k==='o'){
   if(['+','-','*'].includes(a.s))return vgTotalReal(a.a)&&vgTotalReal(a.b);
   if(a.s==='/')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isFinite(a.b.v)&&a.b.v!==0;
-  if(a.s==='^')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isInteger(a.b.v)&&a.b.v>=0;
+  if(a.s==='^')return vgTotalReal(a.a)&&a.b.k==='n'&&Number.isInteger(a.b.v)&&a.b.v>0;
  }
  return a.k==='f'&&['sin','cos','abs','sign','floor','ceil','round','atan'].includes(a.s)&&a.args.length===1&&vgTotalReal(a.args[0]);
 }
-function simplify(a){if(a.k==='o'){let A=simplify(a.a),B=simplify(a.b),s=a.s;if(A.k==='n'&&B.k==='n'){let val=evaluate(op(s,A,B),{});if(Number.isFinite(val)&&!(s==='^'&&A.v===0&&B.v===0))return c(val)}const z=x=>x.k==='n'&&x.v===0,one=x=>x.k==='n'&&x.v===1;if(s==='+'&&z(A))return B;if(s==='+'&&z(B))return A;if(s==='-'&&z(B))return A;if(s==='-'&&z(A))return simplify(op('*',c(-1),B));if(s==='*'&&((z(A)&&vgTotalReal(B))||(z(B)&&vgTotalReal(A))))return c(0);if(s==='*'&&one(A))return B;if(s==='*'&&one(B))return A;if(s==='/'&&one(B))return A;if(s==='^'&&one(B))return A;if(s==='^'&&z(B)&&vgTotalReal(A))return c(1);if(s==='^'&&one(A)&&vgTotalReal(B))return c(1);return op(s,A,B)}if(a.k==='f')return call(a.s,...a.args.map(simplify));return a}
-function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0);if(a.k==='o'){let {s,a:A,b:B}=a,D=derive(A,w),E=derive(B,w);if(s==='+'||s==='-')return simplify(op(s,D,E));if(s==='*')return simplify(op('+',op('*',D,B),op('*',A,E)));if(s==='/')return simplify(op('/',op('-',op('*',D,B),op('*',A,E)),op('^',B,c(2))));if(s==='^'){if(B.k==='n'){if(B.v===0&&vgTotalReal(A))return c(0);if(B.v===1)return D;return simplify(op('*',op('*',B,op('^',A,c(B.v-1))),D));}return simplify(op('*',op('^',A,B),op('+',op('*',E,call('ln',A)),op('*',B,op('/',D,A)))))} }if(a.k==='f'){let A=a.args[0],D=derive(A,w),fn=a.s;
+function simplify(a){if(a.k==='o'){let A=simplify(a.a),B=simplify(a.b),s=a.s;if(A.k==='n'&&B.k==='n'){let val=evaluate(op(s,A,B),{});if(Number.isFinite(val))return c(val)}const z=x=>x.k==='n'&&x.v===0,one=x=>x.k==='n'&&x.v===1;if(s==='+'&&z(A))return B;if(s==='+'&&z(B))return A;if(s==='-'&&z(B))return A;if(s==='-'&&z(A))return simplify(op('*',c(-1),B));if(s==='*'&&((z(A)&&vgTotalReal(B))||(z(B)&&vgTotalReal(A))))return c(0);if(s==='*'&&one(A))return B;if(s==='*'&&one(B))return A;if(s==='/'&&one(B))return A;if(s==='^'&&one(B))return A;if(s==='^'&&one(A)&&vgTotalReal(B))return c(1);return op(s,A,B)}if(a.k==='f')return call(a.s,...a.args.map(simplify));return a}
+function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0);if(a.k==='o'){const {s,a:A}=a,B=s==='^'?simplify(a.b):a.b,D=derive(A,w),E=derive(B,w);if(s==='+'||s==='-')return simplify(op(s,D,E));if(s==='*')return simplify(op('+',op('*',D,B),op('*',A,E)));if(s==='/')return simplify(op('/',op('-',op('*',D,B),op('*',A,E)),op('^',B,c(2))));if(s==='^'){if(B.k==='n'){if(B.v===0)return simplify(op('*',c(0),op('^',A,B)));if(B.v===1)return D;return simplify(op('*',op('*',B,op('^',A,c(B.v-1))),D));}return simplify(op('*',op('^',A,B),op('+',op('*',E,call('ln',A)),op('*',B,op('/',D,A)))))} }if(a.k==='f'){let A=a.args[0],D=derive(A,w),fn=a.s;
  if(fn==='root'){
   const degree=a.args[1];if(!degree)throw Error('root expects two arguments');
   if(degree.k==='n'&&Number.isFinite(degree.v)&&degree.v!==0){
@@ -1384,7 +1429,8 @@ function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0)
   }
   return derive(op('^',A,op('/',c(1),degree)),w);
  }
- let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='abs'?call('sign',A):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
+ if(fn==='abs')return call('__absSlope',simplify(A),simplify(D));
+ let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
 function format(a){if(a.k==='n')return String(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
 const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9bff'];
 const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
@@ -1869,7 +1915,13 @@ function splitTopVector(s){
 }
 function vecAdd(a,b){return a.map((x,i)=>x+b[i])}
 function vecScale(a,k){return a.map(x=>x*k)}
-function vecNorm(a){const mag=Math.hypot(...a);if(!Number.isFinite(mag)||mag<1e-12)throw Error('Cannot normalize a zero vector');return a.map(x=>x/mag)}
+function vecNorm(a){
+ const scale=Math.max(...a.map(Math.abs));
+ if(scale===0)throw Error('Cannot normalize a zero vector');
+ if(!Number.isFinite(scale))throw Error('Cannot normalize a non-finite vector');
+ const scaled=a.map(x=>x/scale),mag=Math.hypot(...scaled);
+ return scaled.map(x=>x/mag);
+}
 function vecCross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
 function evalVector(text,coords,seen=new Set()){
  const calculus=vectorCalculusNotation(text);if(calculus)return evaluateVectorCalculus(calculus.kind,calculus.target,coords);
@@ -2223,7 +2275,7 @@ function vgPolynomialDegree(a,axes,fixed){
  if(a.s==='+'||a.s==='-')return Math.max(A,B);
  if(a.s==='*')return A+B;
  if(a.s==='/'){const d=B===0?evaluate(a.b,fixed):NaN;return Number.isFinite(d)&&d!==0?A:Infinity}
- if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0)return 0;if(n===1)return A}
+ if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
 function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
@@ -2316,8 +2368,16 @@ function vgIsScalarNameProduct(source){
 }
 function easyHatSuggestion(source,at){
  const pos=easyCursorSnap(source,at);
- // A bare differential symbol offers a derivative fraction without forcing it.
  const before=source.slice(0,pos);
+ // The direction slot offers a unit-vector accent even before a name is typed.
+ const direction=/(?<![A-Za-z0-9_\\])D_\{([A-Za-z]?)$/.exec(before);
+ if(direction&&source[pos]==='}'){
+  const base=direction[1],symbol=base==='i'?'\\imath':base==='j'?'\\jmath':base;
+  const latex='\\hat{'+symbol+'}';
+  return {start:pos-base.length,end:pos,accent:'hat',symbol:symbol||'\\square',latex,
+   offset:base?latex.length:latex.length-1,emptyAccent:!base};
+ }
+ // A bare differential symbol offers a derivative fraction without forcing it.
  const partial=/\\partial(?![A-Za-z])\s*$/.exec(before);
  const ordinary=/(?<![A-Za-z0-9_\\])d\s*$/.exec(before);
  const diffSymbol=partial||ordinary;
@@ -2665,11 +2725,22 @@ function vgRadicalExit(text,at,pairs){
  const before=text.slice(0,indexOpen??open);
  return /\\sqrt\s*$/.test(before)?at+1:at;
 }
+function easyAcceptHint(input){
+ const at=input.selectionStart??input.value.length;
+ if(input.selectionEnd!==at)return false;
+ const hint=easyHatSuggestion(input.value,at);
+ if(!hint)return false;
+ const offset=hint.offset??hint.latex.length;
+ mathEditorReplace(input,hint.start,hint.end,hint.latex,offset);
+ if(hint.emptyAccent)input._easyAccent={name:hint.accent,start:hint.start,cursor:hint.start+offset};
+ return true;
+}
 function easyMathStructuralKey(input,key){
  if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
  if(key==='Tab'){
+  if(easyAcceptHint(input))return true;
   const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
   const pairs=easyMathPairs(text);
   const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
@@ -2689,11 +2760,6 @@ function easyMathStructuralKey(input,key){
   if(at>q.open&&at<=q.close&&(key==='Tab'||key===towardArgument||key==='ArrowRight'&&at===q.close))target=q.argOpen+1;
   else if(at>q.argOpen&&at<=q.argClose&&key===towardScript)target=q.close;
   if(target!==undefined){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(target,target);input.dispatchEvent(new Event('mathcursor'));return true;}
- }
- // Tab commits an unobtrusive unit-vector suggestion, without forcing it.
- if(key==='Tab'){
-  const hint=easyHatSuggestion(text,at);
-  if(hint){mathEditorReplace(input,hint.start,hint.end,hint.latex,hint.offset??hint.latex.length);return true;}
  }
  const fractions=easyFractionRanges(text);
  const pairs=easyMathPairs(text);const limits=[];
@@ -3239,8 +3305,23 @@ function renderRows(focusId=null,constantMode=false){
   toggle.innerHTML='<span class="dot-fill"></span>';toggle.style.setProperty('--dot',entry.color);
   const setRowVisible=v=>{entry.show=!!v;toggle.classList.toggle('is-hidden',!entry.show);toggle.title=entry.show?'Hidden — open style':'Visible — open style';if(entry.styleVisibility)entry.styleVisibility.setAttribute('aria-pressed',String(entry.show));schedule();save()};
  toggle.title='Style / visibility (double-click to toggle)';
- toggle.onclick=ev=>{ev.stopPropagation();if(ev.detail>=2)return;document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});const willOpen=stylePanel.hidden;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen)};
- toggle.ondblclick=ev=>{ev.stopPropagation();setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
+ let menuWasHidden=true;
+ toggle.onclick=ev=>{
+  ev.stopPropagation();if(ev.detail>=2)return;
+  document.querySelectorAll('.expr.style-open').forEach(el=>{if(el!==box){el.classList.remove('style-open');el.querySelector('.expression-style')?.setAttribute('hidden','')}});
+  const willOpen=stylePanel.hidden;menuWasHidden=willOpen;stylePanel.hidden=!willOpen;box.classList.toggle('style-open',willOpen);
+  if(willOpen&&stylePanel.classList.contains('constant-controls')){
+   const sidebar=$('sidebar').getBoundingClientRect();
+   stylePanel.style.maxWidth=Math.max(0,sidebar.width-16)+'px';
+   stylePanel.style.translate='';
+   const overflow=stylePanel.getBoundingClientRect().right-(sidebar.right-8);
+   if(overflow>0)stylePanel.style.translate=-overflow+'px 0';
+  }else{stylePanel.style.maxWidth='';stylePanel.style.translate='';}
+ };
+ toggle.ondblclick=ev=>{ev.stopPropagation();if(stylePanel.classList.contains('constant-controls')){
+  if(stylePanel.hidden!==menuWasHidden)toggle.click();
+  toggleAnimation();return;
+ }setRowVisible(!entry.show);stylePanel.hidden=true;box.classList.remove('style-open')};
   let math=document.createElement('div');math.className='math-area';
   let view=document.createElement('div');view.className='math-view';view.tabIndex=0;view.setAttribute('role','button');view.setAttribute('aria-label','Edit expression '+(index+1));
   let editable=document.createElement('div');editable.className='math-edit';
@@ -3301,7 +3382,8 @@ function renderRows(focusId=null,constantMode=false){
   let del=document.createElement('button');del.className='iconbtn';del.textContent='×';del.title=constantMode?'Delete constant':'Delete expression';del.setAttribute('aria-label',del.title);
   del.onclick=()=>vgDeleteRows(constantMode,new Set([entry.id]));
   const stylePanel=document.createElement('div');stylePanel.className='expression-style';stylePanel.hidden=true;
- const title=document.createElement('div');title.className='style-heading';title.textContent='Expression appearance';
+ const title=document.createElement('div');title.className='style-heading';
+ const heading=document.createTextNode('Expression appearance');title.append(heading);
  const close=document.createElement('button');close.type='button';close.className='style-close';close.textContent='×';close.title='Close style settings';close.onclick=()=>{stylePanel.hidden=true;box.classList.remove('style-open')};title.append(close);stylePanel.append(title);
  const styleToggle=(text,click)=>{
   const button=document.createElement('button');button.type='button';button.className='vg-style-toggle';
@@ -3356,33 +3438,168 @@ function renderRows(focusId=null,constantMode=false){
   actions.append(rowAnchor,extend,answerToggles,del);line.append(number,toggle,math,actions);box.append(stylePanel);
   let result=document.createElement('div');result.className='value-result';result.setAttribute('aria-live','polite');
   let err=document.createElement('div');err.className='exprerror';
-  let slider=document.createElement('div');slider.className='parameter-slider';
-  let range=document.createElement('input');range.type='range';range.className='param-range';range.min=entry.min??-10;range.max=entry.max??10;range.step=entry.step??.1;
-  let valueText=document.createElement('input');valueText.type='text';valueText.className='param-value';valueText.setAttribute('aria-label','Parameter value or variable');valueText.title='Enter a value or constant expression (e.g. b or 2*pi)';
-  let min=document.createElement('input');min.type='text';min.className='param-bound';min.value=range.min;min.step='any';min.title='Slider minimum';
-  let max=document.createElement('input');max.type='text';max.className='param-bound';max.value=range.max;max.step='any';max.title='Slider maximum';
-  slider.append(min,range,max,valueText);if(constantMode)stylePanel.append(slider);
+  const slider=document.createElement('div');slider.className='parameter-slider';
+  const track=document.createElement('div');track.className='parameter-track';
+  const range=document.createElement('input');range.type='range';range.className='param-range';range.setAttribute('aria-label','Constant slider');
+  const field=(className,label)=>{
+   const input=document.createElement('input');input.type='text';input.className=className;
+   input.setAttribute('aria-label',label);return input;
+  };
+  const min=field('param-bound','Slider minimum'),max=field('param-bound','Slider maximum');
+  const valueText=field('param-value','Constant value');
+  valueText.title='Enter a value or constant expression (e.g. b or 2*pi)';
+  track.append(min,range,max);
+  const animationActions=document.createElement('div');animationActions.className='parameter-actions';
+  const modes=document.createElement('div');modes.className='parameter-modes';
+  modes.setAttribute('role','group');modes.setAttribute('aria-label','Animation mode');
+  const modeOptions=[['bounce','⇄','Bounce'],['loop','⇉','Loop'],['once','→','Play once'],['continuous','↦','Continuous']];
+  let animationMode=entry.animationMode==='manual'?'continuous':modeOptions.some(([key])=>key===entry.animationMode)?entry.animationMode:'bounce';
+  let animationPeriod=Number.isFinite(entry.animationPeriod)&&entry.animationPeriod>0?entry.animationPeriod:4;
+  let animationRate=Number.isFinite(entry.animationRate)?entry.animationRate:1;
+  const toggleAnimation=()=>animationFrame?stopAnimation():startAnimation();
+  const play=styleToggle('▶',toggleAnimation);
+  const modeButtons=modeOptions.map(([key,icon,label])=>{
+   const button=styleToggle(icon,()=>{
+    stopAnimation();animationMode=key;entry.animationMode=key;syncTiming();syncAnimation();save();
+   });
+   button.title=label;button.setAttribute('aria-label',label);modes.append(button);return [key,button];
+  });
+  const periodRow=document.createElement('div');periodRow.className='parameter-period';
+  const periodLabel=document.createElement('label');periodLabel.className='parameter-period-label';periodLabel.textContent='Period (seconds)';
+  const period=field('param-value','Period in seconds');period.type='number';period.step='any';period.value=animationPeriod;
+  const changeTiming=value=>{
+   if(animationMode==='continuous'){animationRate=value;entry.animationRate=value;}
+   else{animationPeriod=value;entry.animationPeriod=value;}
+   period.value=value;period.setCustomValidity('');save();
+  };
+  const periodButton=(icon,label,factor)=>{
+   const button=styleToggle(icon,()=>{
+    const continuous=animationMode==='continuous';
+    const value=Number(((continuous?animationRate:animationPeriod)*factor).toPrecision(12));
+    if(Number.isFinite(value)&&(continuous||value>0))changeTiming(value);
+   });
+   button.title=label;button.setAttribute('aria-label',label);return button;
+  };
+  period.id='constant-period-'+entry.id;periodLabel.htmlFor=period.id;
+  const periodFields=document.createElement('div');periodFields.className='parameter-period-fields';
+  const decrease=periodButton('«','Shorten period',.5),increase=periodButton('»','Lengthen period',2);
+  periodFields.append(decrease,period,increase);
+  periodRow.append(periodLabel,periodFields);
+  animationActions.append(valueText,play,modes);slider.append(track,animationActions,periodRow);stylePanel.append(slider);
+  let animationFrame=0,lastTimestamp,phase=0;
+  const syncTiming=()=>{
+   const continuous=animationMode==='continuous';
+   track.hidden=continuous;
+   periodLabel.textContent=continuous?'Rate':'Period (seconds)';
+   period.setAttribute('aria-label',continuous?'Rate':'Period in seconds');
+   period.title=continuous?'Change in value per second':'';
+   period.value=continuous?animationRate:animationPeriod;
+   period.setCustomValidity('');
+   for(const [button,label] of [[decrease,continuous?'Halve rate':'Shorten period'],[increase,continuous?'Double rate':'Lengthen period']]){
+    button.title=label;button.setAttribute('aria-label',label);
+   }
+  };
+  const syncAnimation=()=>{
+   for(const [key,button] of modeButtons)button.setAttribute('aria-pressed',String(key===animationMode));
+   play.textContent=animationFrame?'Ⅱ':'▶';
+   play.title=animationFrame?'Pause animation':'Play animation';
+   play.setAttribute('aria-label',play.title);
+   if(toggle.firstElementChild.classList.contains('constant-play-icon')){
+    toggle.firstElementChild.textContent=play.textContent;
+    toggle.title='Constant settings · Double-click to '+(animationFrame?'pause':'play');
+    toggle.setAttribute('aria-label',toggle.title);
+   }
+  };
+  const stopAnimation=()=>{
+   if(!animationFrame)return;
+   cancelAnimationFrame(animationFrame);animationFrame=0;syncAnimation();save();
+  };
+  const tick=timestamp=>{
+   if(!box.isConnected){animationFrame=0;return;}
+   if(slider.hidden){stopAnimation();return;}
+   if(animationMode==='continuous'){
+    if(lastTimestamp!==undefined)phase+=(timestamp-lastTimestamp)/1000*animationRate;
+    if(!Number.isFinite(phase)){stopAnimation();return;}
+    lastTimestamp=timestamp;
+    const value=String(Number(phase.toPrecision(12)));
+    if(sourceDefinition(entry.text)?.rhs!==value)setValue(value);
+    animationFrame=requestAnimationFrame(tick);return;
+   }
+   if(lastTimestamp!==undefined){
+    const elapsed=(timestamp-lastTimestamp)/1000;
+    phase=animationMode==='once'?Math.min(1,phase+elapsed/animationPeriod):(phase+(elapsed%animationPeriod)/animationPeriod)%1;
+   }
+   lastTimestamp=timestamp;
+   const progress=animationMode==='bounce'?1-Math.abs(2*(phase%1)-1):animationMode==='loop'?phase%1:Math.min(1,phase);
+   const lo=Number(range.min),hi=Number(range.max),previous=range.value;
+   range.value=lo+progress*(hi-lo);
+   if(range.value!==previous)setValue(range.value);
+   if(animationMode==='once'&&phase>=1){stopAnimation();return;}
+   animationFrame=requestAnimationFrame(tick);
+  };
+  const startAnimation=()=>{
+   if(slider.hidden)return;
+   const lo=Number(range.min),hi=Number(range.max);
+   const progress=(Number(range.value)-lo)/(hi-lo);
+   phase=animationMode==='bounce'?progress/2:progress>=1?0:progress;
+   if(animationMode==='continuous'){
+    phase=scalarVals[sourceDefinition(entry.text)?.name];
+    if(!Number.isFinite(phase))return;
+   }
+   lastTimestamp=undefined;animationFrame=requestAnimationFrame(tick);syncAnimation();
+  };
+  period.oninput=()=>period.setCustomValidity('');
+  period.onchange=()=>{
+   const value=period.valueAsNumber,continuous=animationMode==='continuous';
+   if(!Number.isFinite(value)||(!continuous&&value<=0)){
+    period.setCustomValidity(continuous?'Enter a finite rate':'Enter a period greater than zero');period.reportValidity();return;
+   }
+   changeTiming(value);
+  };
+  syncTiming();syncAnimation();
   const refreshSlider=()=>{
    let kind;try{kind=resolvedKind(entry)}catch{kind=''}
    const def=kind==='parameter'?sourceDefinition(entry.text):null;
+   const isConstant=constantMode||!!def;
+   stylePanel.classList.toggle('constant-controls',isConstant);
+   heading.nodeValue=isConstant?'Constant settings':'Expression appearance';
+   toggle.title=isConstant?'Constant settings':'Style / visibility (double-click to toggle)';
+   toggle.setAttribute('aria-label',toggle.title);
+   const icon=toggle.firstElementChild;
+   icon.className=def?'constant-play-icon':'dot-fill';
+   if(def)syncAnimation();else icon.textContent='';
    slider.hidden=!def;if(!def)return;
    const val=Number(scalarVals[def.name]);if(!Number.isFinite(val))return;
-   let lo=Number(entry.min??-10),hi=Number(entry.max??10);try{if(entry.minText)lo=numericExpression(entry.minText);if(entry.maxText)hi=numericExpression(entry.maxText)}catch{}if(lo>=hi)hi=lo+1;if(val<lo)lo=Math.floor(val-1);if(val>hi)hi=Math.ceil(val+1);
-   range.min=lo;range.max=hi;min.value=entry.minText??String(lo);max.value=entry.maxText??String(hi);range.step=entry.step??.1;
-   range.value=val;if(document.activeElement!==valueText)valueText.value=entry.valueText??formatNumber(val);
+   let lo=Number(entry.min??-10),hi=Number(entry.max??10);try{if(entry.minText)lo=numericExpression(entry.minText);if(entry.maxText)hi=numericExpression(entry.maxText)}catch{}if(lo>=hi)hi=lo+1;if(val<lo&&!entry.minText)lo=Math.floor(val-1);if(val>hi&&!entry.maxText)hi=Math.ceil(val+1);
+   range.min=lo;range.max=hi;range.step=entry.step??.1;range.value=val;
+   if(document.activeElement!==min)min.value=entry.minText??String(lo);
+   if(document.activeElement!==max)max.value=entry.maxText??String(hi);
+   if(document.activeElement!==valueText)valueText.value=def.rhs;
   };
-  range.oninput=()=>{
+  const setValue=text=>{
    const def=sourceDefinition(entry.text);if(!def)return;
-   entry.text=def.name+'='+Number(Number(range.value).toPrecision(8));input.value=entry.text;
-   rebuildDefinitions();refresh();refreshValueRows();refreshConstants();valueText.value=range.value;entry.valueText='';schedule();save();
+   const equals=topLevelEquality(entry.text);
+   entry.text=entry.text.slice(0,equals+1)+text;input.value=entry.text;
+   rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();
   };
+  range.oninput=()=>{stopAnimation();setValue(range.value);save();};
   const changeBound=(which,field)=>{
-   let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}field.setCustomValidity('');
-   entry[which]=val;entry[which+'Text']=field.value;let lo=entry.min??-10,hi=entry.max??10;if(lo>=hi){entry.min=lo;entry.max=lo+1}
+   let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}
+   if(which==='min'?val>=Number(range.max):val<=Number(range.min)){
+    field.setCustomValidity('The minimum must be less than the maximum');field.reportValidity();return;
+   }
+   entry[which]=val;entry[which+'Text']=field.value;
    refreshSlider();save();
   };
-  min.onchange=()=>changeBound('min',min);max.onchange=()=>changeBound('max',max);if(!constantMode)entry.updateSlider=refreshSlider;
-  valueText.onchange=()=>{let def=sourceDefinition(entry.text);if(!def)return;const text=valueText.value.trim();try{numericExpression(text);entry.text=def.name+'='+text;input.value=entry.text;entry.valueText=text;rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();save();}catch(ex){valueText.setCustomValidity(ex.message);valueText.reportValidity()}};
+  for(const editor of [min,max,valueText])editor.oninput=()=>editor.setCustomValidity('');
+  for(const editor of [min,max,valueText,period])editor.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();editor.blur();}};
+  min.onchange=()=>changeBound('min',min);max.onchange=()=>changeBound('max',max);
+  if(!constantMode)entry.updateSlider=refreshSlider;
+  valueText.onchange=()=>{
+   const text=valueText.value.trim();
+   try{numericExpression(text);stopAnimation();setValue(text);save();}
+   catch(ex){valueText.setCustomValidity(ex.message);valueText.reportValidity();}
+  };
 
   let refresh=()=>{
    const savedScroll=live.scrollLeft;
@@ -3420,7 +3637,7 @@ function renderRows(focusId=null,constantMode=false){
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
-   }catch(ex){if(!easyInProgress||/converge|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
+   }catch(ex){if(!easyInProgress||/converge|Divergent|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
   let geometryCache=null,dragAnchor=null;
   function geometry(){const size=getComputedStyle(live).fontSize;if(!geometryCache||geometryCache.source!==input.value||geometryCache.size!==size){geometryCache={source:input.value,size,points:easyProbePositions(live,input.value)}}return geometryCache.points}
   function positionAt(event){
@@ -3454,6 +3671,7 @@ function renderRows(focusId=null,constantMode=false){
    return vgEditTransaction(input,()=>{
    if(ev.isComposing)return;
    if(input._vgGrouping&&ev.key!=='Tab'&&ev.key!=='Escape')input._vgGrouping=null;
+   if(ev.key==='Tab'&&!easyCommandOpen&&!input._vgGrouping&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&input._vgGhost&&easyAcceptHint(input)){ev.preventDefault();refresh();return;}
    if(input._vgGhost){const g=input._vgGhost,a=input.selectionStart;if(a===g.start&&[')',']','}','>','|','ArrowRight','Tab'].includes(ev.key)){const close=input.value.slice(g.start,g.end).trim();if(ev.key==='ArrowRight'||ev.key==='Tab'||close===ev.key||ev.key==='>'&&close==='\\right\\rangle'||ev.key==='|'&&close==='\\right|'||ev.key==='}'&&(close==='\\}'||close==='\\right\\}')){ev.preventDefault();input._vgGhost=null;const end=ev.key===')'&&close===')'?vgUnaryClosePosition(input.value,g.start):g.end;input.setSelectionRange(end,end);refresh();return;}}if(a>g.end)input._vgGhost=null;}
 
    if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectTo(0,input.value.length);return;}
@@ -3506,6 +3724,7 @@ function renderRows(focusId=null,constantMode=false){
   view.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterExpressionEdit(box,input)}};
   input.onfocus=()=>{activeEditor=input;box.classList.add('editing')};
   input.oninput=()=>{if(box.dataset.editorMode==='latex')input._easyAuto=null;if(box.dataset.editorMode==='easy'&&!input._easyPaste&&mathEditorAutocommands(input))return;entry.text=input.value;
+   stopAnimation();
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
    rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
   input.onkeydown=e=>{
@@ -3517,7 +3736,7 @@ function renderRows(focusId=null,constantMode=false){
     else if(e.key==='Escape'){e.preventDefault();box.classList.remove('editing');input.blur()}
   };
   input.onblur=()=>{setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null}},110)};
-  box.append(line,result);if(!constantMode)box.append(slider);box.append(err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
+  box.append(line,result,err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
   if(focusId===entry.id)enterExpressionEdit(box,input);
  });
 }
@@ -3526,6 +3745,81 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // Canonical terms = rational coefficient * product of prime radicals * pi^n * e^h.
  // Never recover a fraction by guessing from a floating-point result.
  const vgExactUnsupported=Symbol('unsupported exact expression'),vgExactUndefined=Symbol('undefined exact expression');
+ function vgExactVectorEvaluator({tick,fail,Q,zero,sum,mult,div,sqrt,scalarValue,argument=scalarValue,projectionRatio}){
+  const seen=new Set();
+  const dot=(a,b)=>a.reduce((out,v,i)=>sum(out,mult(v,b[i])),zero());
+  const crossProduct=(a,b)=>[sum(mult(a[1],b[2]),mult(a[2],b[1]),-1),sum(mult(a[2],b[0]),mult(a[0],b[2]),-1),sum(mult(a[0],b[1]),mult(a[1],b[0]),-1)];
+  const scale=(v,k)=>v.map(x=>mult(x,k));
+  const norm=v=>sqrt(dot(v,v));
+  const unitVector=v=>{const magnitude=norm(v);return v.map(x=>div(x,magnitude));};
+  function vector(text,env=new Map(),allowProjectionRatio=false){
+   tick();
+   if(seen.size>40||String(text).length>20000)fail();
+   const scalar=q=>scalarValue(compiled(q),env);
+   const def=sourceDefinition(text);
+   const calculus=vectorCalculusNotation(text);
+   if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return crossProduct(vector(p[0],env),vector(p[1],env));}
+   let s=vectorNotationPlain(def?def.rhs:text).trim();
+   if(def?.accent==='hat')s='UNIT('+s+')';
+   const combine=parts=>parts.reduce((a,p)=>a.map((v,i)=>sum(v,p[i])),[zero(),zero(),zero()]);
+   const top=splitTopVector(s);
+   if(top.length>1)return combine(top.map(p=>vector(p,env)));
+   let sign=1;while(s.startsWith('+')||s.startsWith('-')){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
+   const signed=v=>sign===1?v:scale(v,Q(-1));
+   if(s.startsWith('(')&&s.endsWith(')')){
+    let depth=0,wrap=true;for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;else if(s[i]===')'&&!--depth&&i!==s.length-1){wrap=false;break;}}
+    if(wrap)s=s.slice(1,-1).trim();
+   }
+   const cross=topVectorOperator(s,'cross');if(cross&&cross.every(vectorOperand))return signed(crossProduct(vector(cross[0],env),vector(cross[1],env)));
+   s=stripVectorEnvelope(s.replace(/\b(?:DOT|CROSS)\b/g,'*'));
+   const parts=splitComponents(s);
+   if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
+   const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>vector(p,env))));
+   const projected=/^proj\s*\((.*)\)$/.exec(s);
+   if(projected){
+    const args=splitComponents(projected[1]);if(args.length!==2)fail();
+    const base=vector(args[0],env),value=vector(args[1],env);
+    const numerator=dot(value,base),denominator=dot(base,base);
+    try{return signed(scale(base,div(numerator,denominator)));}
+    catch(error){
+     if(!allowProjectionRatio||!projectionRatio||error!==vgExactUnsupported)throw error;
+     return projectionRatio(signed(scale(base,numerator)),denominator);
+    }
+   }
+   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(unitVector(vector(unit[1],env)));
+   if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
+   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
+   if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
+   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
+   if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(scale(vector(implied[2],env),k));}catch{}}
+   let depth=0;
+   for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
+    if(ch==='*'&&depth===0){const left=s.slice(0,i).trim(),right=s.slice(i+1).trim();for(const [factor,operand] of [[left,right],[right,left]])try{return signed(scale(vector(operand,env),scalar(factor)));}catch{}}
+   }
+   const name=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
+   if(name){const known=vgVectorDefinition(name[1]);if(!known||seen.has(name[1]))fail();
+    const args=name[2]===undefined?[]:splitComponents(name[2]),formals=known.args||[];
+    if(args.length!==formals.length)fail();
+    const bindings=new Map(env);formals.forEach((k,i)=>bindings.set(k,argument(compiled(args[i]),env)));
+    seen.add(name[1]);try{const v=vector(known.rhs,bindings);return signed(known.accent==='hat'?unitVector(v):v);}finally{seen.delete(name[1]);}
+   }
+   fail();
+  }
+  return {vector,dot,norm,div};
+ }
+ function vgExactVectorOperation(a,math,argument,env){
+  const {vector,dot,norm,div}=math;
+  if(a.k==='dotvector')return dot(vector(a.target,env),vector(a.other,env));
+  if(a.k==='magnitude')return norm(vector(a.target,env));
+  const meta=a.k==='f'?vgExactVectorOps.get(a.s):null;
+  if(!meta)return null;
+  const bindings=new Map(env);
+  meta.axes.forEach((axis,i)=>bindings.set(axis,argument(a.args[i],env)));
+  const values=meta.operands.map(operand=>vector(operand,bindings));
+  if(meta.kind==='dot')return dot(values[0],values[1]);
+  if(meta.kind==='component')return div(dot(values[0],values[1]),norm(values[0]));
+  return norm(values[0]);
+ }
  function vgExactCanonical(ast,angleRatio=false){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
@@ -3682,60 +3976,11 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const start=fn==='acos'?0:fn==='atan'?-4:-5,end=fn==='acos'?10:fn==='atan'?4:5;
    for(let j=start;j<=end;j++){const angle=mult(Q(j,10),pi());if(equal(trig(name,angle),a))return angle;}fail();
   };
-  const seen=new Set(),vectorSeen=new Set();
-  const exactDot=(a,b)=>a.reduce((out,v,i)=>sum(out,mult(v,b[i])),zero());
-  const exactCross=(a,b)=>[sum(mult(a[1],b[2]),mult(a[2],b[1]),-1),sum(mult(a[2],b[0]),mult(a[0],b[2]),-1),sum(mult(a[0],b[1]),mult(a[1],b[0]),-1)];
-  const exactScale=(v,k)=>v.map(x=>mult(x,k));
-  const exactNorm=v=>root(exactDot(v,v),2n);
-  const exactUnit=v=>{const n=exactNorm(v);return v.map(x=>div(x,n))};
-  function exactVector(text,env=new Map()){
-   tick();
-   if(vectorSeen.size>40||String(text).length>20000)fail();
-   const scalar=q=>evaluateExact(compiled(q),env);
-   const def=sourceDefinition(text);
-   const calculus=vectorCalculusNotation(text);
-   if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return exactCross(exactVector(p[0],env),exactVector(p[1],env));}
-   let s=vectorNotationPlain(def?def.rhs:text).trim();
-   if(def?.accent==='hat')s='UNIT('+s+')';
-   const combine=parts=>parts.reduce((a,p)=>a.map((v,i)=>sum(v,p[i])),[zero(),zero(),zero()]);
-   const top=splitTopVector(s);
-   if(top.length>1)return combine(top.map(p=>exactVector(p,env)));
-   let sign=1;while(s.startsWith('+')||s.startsWith('-')){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
-   const signed=v=>sign===1?v:exactScale(v,Q(-1));
-   if(s.startsWith('(')&&s.endsWith(')')){
-    let depth=0,wrap=true;for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;else if(s[i]===')'&&!--depth&&i!==s.length-1){wrap=false;break;}}
-    if(wrap)s=s.slice(1,-1).trim();
-   }
-   const cross=topVectorOperator(s,'cross');if(cross&&cross.every(vectorOperand))return signed(exactCross(exactVector(cross[0],env),exactVector(cross[1],env)));
-   s=stripVectorEnvelope(s.replace(/\b(?:DOT|CROSS)\b/g,'*'));
-   const parts=splitComponents(s);
-   if(parts.length===2||parts.length===3){const v=parts.map(scalar);if(v.length===2)v.push(zero());return signed(v);}
-   const terms=splitTopVector(s);if(terms.length>1)return signed(combine(terms.map(p=>exactVector(p,env))));
-   const projected=/^proj\s*\((.*)\)$/.exec(s);
-   if(projected){
-    const args=splitComponents(projected[1]);if(args.length!==2)fail();
-    const base=exactVector(args[0],env),value=exactVector(args[1],env);
-    return signed(exactScale(base,div(exactDot(value,base),exactDot(base,base))));
-   }
-   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit)return signed(exactUnit(exactVector(unit[1],env)));
-   if(/^(?:VGDERIV|FRAME[TNB])\(/.test(s))fail();
-   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
-   if(Object.hasOwn(basis,s))return signed(basis[s].map(n=>Q(n)));
-   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
-   if(implied){try{const k=scalar(implied[1].trim().replace(/\*$/,'').trim());return signed(exactScale(exactVector(implied[2],env),k));}catch{}}
-   let depth=0;
-   for(let i=0;i<s.length;i++){const ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
-    if(ch==='*'&&depth===0){const left=s.slice(0,i).trim(),right=s.slice(i+1).trim();for(const [factor,vector] of [[left,right],[right,left]])try{return signed(exactScale(exactVector(vector,env),scalar(factor)));}catch{}}
-   }
-   const name=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
-   if(name){const known=vgVectorDefinition(name[1]);if(!known||vectorSeen.has(name[1]))fail();
-    const args=name[2]===undefined?[]:splitComponents(name[2]),formals=known.args||[];
-    if(args.length!==formals.length)fail();
-    const bindings=new Map(env);formals.forEach((k,i)=>bindings.set(k,scalar(args[i])));
-    vectorSeen.add(name[1]);try{const v=exactVector(known.rhs,bindings);return signed(known.accent==='hat'?exactUnit(v):v);}finally{vectorSeen.delete(name[1]);}
-   }
-   fail();
-  }
+  const seen=new Set();
+  const vectorMath=vgExactVectorEvaluator({
+   tick,fail,Q,zero,sum,mult,div,sqrt:a=>root(a,2n),scalarValue:evaluateExact,
+   projectionRatio:(numerators,denominator)=>({numerators,denominator})
+  });
   function evaluateExact(a,env=new Map()){
    tick();if(!a)fail();
    if(a.k==='n'){
@@ -3753,11 +3998,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const x=evaluateExact(a.a,env),y=evaluateExact(a.b,env);
     return a.s==='+'?sum(x,y):a.s==='-'?sum(x,y,-1):a.s==='*'?mult(x,y):a.s==='/'?div(x,y):a.s==='^'?pow(x,y):fail();
    }
-   if(a.k==='dotvector')return exactDot(exactVector(a.target,env),exactVector(a.other,env));
-   if(a.k==='magnitude')return exactNorm(exactVector(a.target,env));
+   const vectorResult=vgExactVectorOperation(a,vectorMath,evaluateExact,env);
+   if(vectorResult)return vectorResult;
    if(a.k==='f'){
-    const meta=vgExactVectorOps.get(a.s);
-    if(meta){const local=new Map(env);meta.axes.forEach((axis,i)=>local.set(axis,evaluateExact(a.args[i],env)));const v=meta.operands.map(p=>exactVector(p,local));return meta.kind==='dot'?exactDot(v[0],v[1]):meta.kind==='component'?div(exactDot(v[0],v[1]),exactNorm(v[0])):exactNorm(v[0]);}
     const args=a.args.map(x=>evaluateExact(x,env)),x=args[0];
     if(['sin','cos','tan','sec','csc','cot'].includes(a.s)&&args.length===1)return trig(a.s,x);
     if(['asin','acos','atan'].includes(a.s)&&args.length===1)return inverse(a.s,x);
@@ -3828,11 +4071,32 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
+  // Clear fractional coefficients in both parts of an exact quotient.
+  const latexRatio=(numerator,denominator)=>{
+   if(!numerator.size)return '0';
+   const terms=[...numerator.values(),...denominator.values()];
+   let multiple=1n;
+   for(const {c:[,d]} of terms)multiple=limit(multiple/gcd(multiple,d)*d);
+   const common=terms.reduce((g,{c:[n,d]})=>gcd(g,n*(multiple/d)),0n);
+   const scale=Q(multiple,common);
+   return '\\frac{'+latex(mult(numerator,scale))+'}{'+latex(mult(denominator,scale))+'}';
+  };
   try{
    const approximate=a=>[...a.values()].reduce((sum,t)=>sum+Number(t.c[0])/Number(t.c[1])*Math.PI**t.p*Math.E**t.h*(t.g?Math.sqrt(10-2*Math.sqrt(5)):1)*t.rad.reduce((v,[p,n,d])=>v*Math.pow(Number(p),Number(n)/Number(d)),1),0);
    if(ast?.k==='exactvector'){
-    const v=exactVector(ast.text),approx=v.map(approximate);
-    return {latex:'\\left\\langle '+v.map(latex).join(',\\;')+'\\right\\rangle',approx,undefined:false};
+    const vector=vectorMath.vector(ast.text,new Map(),true);
+    const {numerators,denominator}=vector;
+    let components,approx;
+    if(denominator){
+     const divisor=approximate(denominator);
+     if(!Number.isFinite(divisor)||divisor===0)fail();
+     components=numerators.map(n=>latexRatio(n,denominator));
+     approx=numerators.map(n=>approximate(n)/divisor);
+    }else{
+     components=vector.map(latex);
+     approx=vector.map(approximate);
+    }
+    return {latex:'\\left\\langle '+components.join(',\\;')+'\\right\\rangle',approx,undefined:false};
    }
    const a=evaluateExact(ast);
    if(angleRatio==='rational')return rational(a);
@@ -3846,8 +4110,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
  // canonical algebra cannot reduce them. It never rationalizes a floating value.
  function vgExactScalar(ast){
   const canonical=vgExactCanonical(ast);
-  if(canonical||!ast||ast.k==='exactvector')return canonical;
-  let budget=320;
+  if(canonical||!ast)return canonical;
+  let budget=ast.k==='exactvector'?1600:320;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
   const tick=()=>{if(--budget<0)fail()};
@@ -4042,6 +4306,9 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      }
     }
     if(a.s==='*'){
+     const exponent=q=>isCall(q,'exp')?q.args[0]:isPower(q)&&q.a.k==='v'&&q.a.s==='e'?q.b:null;
+     const A=exponent(a.a),B=exponent(a.b);
+     if(A&&B)return symbolic(pow(E,add(A,B)));
      const factors=[];function flatten(q){if(q.k==='o'&&q.s==='*'){flatten(q.a);flatten(q.b);}else factors.push(q);}
      flatten(a);
      if(factors.length===3){
@@ -4083,10 +4350,44 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    return null;
   }
+  // Bind formal parameters to exact input expressions rather than sampled numbers.
+  function bindVectorScalar(a,env){
+   if(!env.size)return a;
+   tick();
+   if(a.k==='v')return env.get(a.s)??a;
+   if(a.k==='o')return op(a.s,bindVectorScalar(a.a,env),bindVectorScalar(a.b,env));
+   if(a.k==='f')return call(a.s,...a.args.map(q=>bindVectorScalar(q,env)));
+   if(a.k==='integral'){
+    const body=new Map(env);body.delete(a.variable);
+    return {...a,expr:bindVectorScalar(a.expr,body),low:bindVectorScalar(a.low,env),high:bindVectorScalar(a.high,env)};
+   }
+   return a;
+  }
+  // Nested vector operations share subexpressions. Bound the expanded size
+  // before passing them to the scalar formatter and its identity checks.
+  const vectorScalarSizes=new WeakMap();
+  function vectorScalarSize(a){
+   if(vectorScalarSizes.has(a))return vectorScalarSizes.get(a);
+   const children=a.k==='o'?[a.a,a.b]:a.k==='f'?a.args:a.k==='integral'?[a.expr,a.low,a.high]:[];
+   const size=children.reduce((n,child)=>n+vectorScalarSize(child),1);
+   if(size>1600)fail();
+   vectorScalarSizes.set(a,size);return size;
+  }
+  const renderVectorScalar=a=>{vectorScalarSize(a);return symbolic(a);};
+  const vectorArgument=(a,env)=>{
+   const bound=bindVectorScalar(a,env);
+   renderVectorScalar(bound);return bound;
+  };
+  const vectorMath=vgExactVectorEvaluator({
+   tick,fail,Q:N,zero:()=>N(0),sum:(a,b,sign)=>sign===-1?sub(a,b):add(a,b),
+   mult:mul,div,sqrt:a=>call('sqrt',a),scalarValue:bindVectorScalar,argument:vectorArgument
+  });
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
    const simplified=identities(a);if(simplified)return simplified;
+   const vectorResult=vgExactVectorOperation(a,vectorMath,vectorArgument);
+   if(vectorResult)return renderVectorScalar(vectorResult);
    if(a.k==='v'){
     const d=scalarDefs.get(a.s);if(!d||defining.has(a.s))fail();defining.add(a.s);
     try{return symbolic(compiled(d.rhs));}finally{defining.delete(a.s);}
@@ -4112,12 +4413,13 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    if(a.k==='o'){
     const x=symbolic(a.a),y=symbolic(a.b),A=x.approx,B=y.approx;
-    const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?Math.pow(A,B):NaN;
+    if(a.s==='/'&&y.latex==='0')bad();
+    const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?vgPow(A,B):NaN;
     if(!Number.isFinite(z))fail();
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
     if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);return format(wrap(x,2)+'\\cdot '+wrap(y,2),z,2);}
-    if(a.s==='/'){if(y.latex==='0')bad();if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
+    if(a.s==='/'){if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
     if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
     fail();
    }
@@ -4195,6 +4497,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    return primitive(a.expr);
   }
   try{
+   if(ast.k==='exactvector'){
+    const components=vectorMath.vector(ast.text).map(renderVectorScalar);
+    return {latex:'\\left\\langle '+components.map(q=>q.latex).join(',\\;')+'\\right\\rangle',approx:components.map(q=>q.approx),undefined:false};
+   }
    const out=symbolic(ast);return {latex:out.latex,approx:out.approx,undefined:false};
   }catch(e){return e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
@@ -4271,7 +4577,7 @@ function refreshValueRows(){
    else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
    else if(resolvedKind(e)==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
-   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
+   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
  }
 }
 function validateRow(e,err){
@@ -4979,12 +5285,13 @@ function drawInequality3(entry,arr){const region=vgRegion(entry.text);if(!region
 // Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
 // Each coarse interval has its own budget, so an expensive feature cannot
 // consume all samples and blank the rest of the viewport.
-function vgAdaptiveGraphSegments(sample,width,height){
+function vgAdaptiveGraphSegments(sample,width,height,breaks=[]){
  if(!(width>0&&height>0))return [];
  const n=Math.min(4096,Math.max(1,Math.ceil(width/4))),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
+ const edges=breaks.length?[...new Set([...breaks,...Array.from({length:n+1},(_,i)=>width*i/n)])].sort((a,b)=>a-b):null;
  let left=sample(0);
- for(let i=0;i<n;i++){
-  const a=width*i/n,b=width*(i+1)/n,cache=new Map([[a,left]]);
+ for(let i=0;i<(edges?edges.length-1:n);i++){
+  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n,cache=new Map([[a,left]]);
   left=sample(b);cache.set(b,left);
   const at=x=>{if(cache.has(x))return cache.get(x);if(cache.size>=limit)return null;const p=sample(x);cache.set(x,p);return p;};
   const inspect=(lo,hi,depth)=>{
@@ -5020,27 +5327,64 @@ function vgClipGraphSegment(a,b,height){
  const at=t=>t===0?a:t===1?b:[a[0]+(b[0]-a[0])*t,Math.max(lo,Math.min(hi,a[1]+d*t))];
  return [at(u),at(v)];
 }
+// Preserve isolated zeros of affine bases even when no regular sample lands on them.
+function vgZeroPowerRoots(ast){
+ const roots=new Set(),axes=['x','t'],at=x=>vgCoords(x,0,0,x),fixed=at(0);
+ function visit(node){
+  const power=node.k==='o'&&node.s==='^'?[node.a,node.b]:node.k==='f'&&node.s==='pow'?node.args:null;
+  if(power){
+   const [base,exponent]=power,vars=variableSet(exponent);
+   const candidate=zeroSetAST(base);
+   if(!axes.some(axis=>vars.has(axis))&&bounded(exponent,fixed)===0&&vgPolynomialDegree(candidate,axes,fixed)===1){
+    const intercept=evaluate(candidate,fixed),slope=evaluate(candidate,at(1))-intercept;
+    const root=-intercept/slope;
+    if(Number.isFinite(root)&&evaluate(base,at(root))===0)roots.add(root);
+   }
+  }
+  if(node.k==='o'){visit(node.a);visit(node.b);}
+  if(node.k==='f')node.args.forEach(visit);
+ }
+ visit(ast);
+ return roots;
+}
 function vgFunctionGraph(e,is3){
  const segments=[],ends=[];
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
- const sample=sx=>{const x=is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX(),y=bounded(ast,{x,y:0,z:0,t:x},1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
-  return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};};
+ const roots=new Map();
+ for(const x of vgZeroPowerRoots(ast)){
+  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*screenX();
+  if(sx>=0&&sx<=CW)roots.set(sx,x);
+ }
+ const sample=sx=>{
+  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX());
+  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
+  return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};
+ };
+ const addEnd=(sx,x,y,sy,strict)=>{
+  const q=is3?project3(x,y,0):[sx,sy];
+  if((is3?y>=ymin&&y<=ymax:sy>=-10&&sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+ };
+ for(const [sx,x] of roots){
+  if(!Number.isNaN(sample(sx).y))continue;
+  const left=sample(sx-.001),right=sample(sx+.001);
+  if(left.valid&&right.valid&&Math.abs(left.sy-right.sy)<.1)addEnd(sx,x,(left.y+right.y)/2,(left.sy+right.sy)/2,true);
+ }
  const emit=(a,b)=>{
   const clipped=is3?clipParametricSegment([a.x,a.y,0],[b.x,b.y,0],true):vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);
   if(clipped)segments.push(is3?clipped.map(p=>project3(...p)):clipped);
  };
- for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH)){
+ for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...roots.keys()])){
   if(a.valid&&b.valid){emit(a,b);continue;}
   if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
   let lo=a.sx,hi=b.sx;
   for(let k=0;k<24;k++){const m=(lo+hi)/2;if(sample(m).valid===a.valid)lo=m;else hi=m;}
   const mid=sample((lo+hi)/2);
   if(!Number.isFinite(mid.y)||!Number.isFinite(mid.sy))continue;
-  const q=is3?project3(mid.x,mid.y,0):[mid.sx,mid.sy],strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
+  const strict=domain.test(vgCoords(mid.x,mid.y,0,mid.x)).strict;
   if(a.valid)emit(a,mid);else emit(mid,b);
-  if((is3?mid.y>=ymin&&mid.y<=ymax:mid.sy>=-10&&mid.sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
+  addEnd(mid.sx,mid.x,mid.y,mid.sy,strict);
  }
  return {segments,ends};
 }
@@ -5318,7 +5662,7 @@ function failImplicitWorker(){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
@@ -5745,6 +6089,15 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
 // depth/color texture for correct front-to-back volume compositing.
 const gpuRenderer={canvas:null,gl:null,program:null,key:'',uniforms:null,error:'',depthUpload:null,depthWidth:0,depthHeight:0};
 function gpuNumber(n){if(!Number.isFinite(n))throw Error('Non-finite shader constant');if(n===0)return '0.0';let x=Number(n).toPrecision(10);return x.includes('.')||/[eE]/.test(x)?x:x+'.0'}
+function glslPower(base,exponent,constant){
+ const a='('+base+')',b='('+exponent+')',invalid='uintBitsToFloat(0x7fc00000u)';
+ const zero='(('+a+'==0.0||isnan('+a+'))?'+invalid+':1.0)';
+ if(constant===0)return zero;
+ // GLSL pow requires a nonnegative base. For integer powers restore its sign.
+ if(Number.isInteger(constant))return '(pow(abs('+a+'),'+b+')'+(Math.abs(constant)%2?'*sign('+a+')':'')+')';
+ const power='pow('+a+','+b+')';
+ return constant===undefined?'('+b+'==0.0?'+zero+':'+power+')':power;
+}
 function glslExpression(ast,params){
  if(ast.k==='n')return gpuNumber(ast.v);
  if(ast.k==='v'){
@@ -5760,28 +6113,33 @@ function glslExpression(ast,params){
  if(ast.k==='o'){
   const a=glslExpression(ast.a,params),b=glslExpression(ast.b,params);
   if(ast.s==='^'){
-    // GLSL pow is undefined for negative bases, even when exponent is a whole
-    // number. Real polynomial functions must work on both sides of zero.
-    const whole=ast.b.k==='n'&&Number.isInteger(ast.b.v);
-    if(whole)return '(pow(abs('+a+'),'+b+')'+(Math.abs(ast.b.v)%2?'*sign('+a+')':'')+')';
-    return 'pow('+a+','+b+')';
-   }
+   const exponent=simplify(ast.b);
+   return glslPower(a,b,exponent.k==='n'?exponent.v:undefined);
+  }
    return '('+a+ast.s+b+')';
  }
  if(ast.k==='f'){
   const x=ast.args.map(a=>glslExpression(a,params)),f=ast.s;
-  const unary=new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','exp','sqrt','abs','floor','ceil','sign','round','trunc']);
+  const unary=new Set(['sin','cos','asin','acos','atan','sinh','cosh','tanh','exp','sqrt','abs','floor','ceil','sign','round','trunc']);
   if(unary.has(f)){
    if(f==='trunc')return '(sign('+x[0]+')*floor(abs('+x[0]+')))';
    if(f==='round')return 'floor('+x[0]+'+0.5)';
    return f+'('+x.join(',')+')';
   }
+  if(f==='__absSlope'){
+   const a='('+x[0]+')',d='('+x[1]+')',invalid='uintBitsToFloat(0x7fc00000u)';
+   return '(isnan('+a+')?'+invalid+':'+a+'==0.0?('+d+'==0.0?0.0:'+invalid+'):sign('+a+')*'+d+')';
+  }
   if(f==='ln'||f==='log')return 'log('+x[0]+')';
   if(f==='log10')return '(log('+x[0]+')/log(10.0))';
   if(f==='logb')return '(('+x[0]+'>0.0 && '+x[1]+'>0.0 && '+x[1]+'!=1.0)?(log('+x[0]+')/log('+x[1]+')):uintBitsToFloat(0x7fc00000u))';
-  if(f==='sec')return '(1.0/cos('+x[0]+'))';
-  if(f==='csc')return '(1.0/sin('+x[0]+'))';
-  if(f==='cot')return '(cos('+x[0]+')/sin('+x[0]+'))';
+  if(['tan','sec','csc','cot'].includes(f)){
+   const arg='('+x[0]+')',halfPi='1.5707963267948966',q='round('+arg+'/'+halfPi+')';
+   const parity=f==='tan'||f==='sec'?'1.0':'0.0';
+   const pole='(abs('+q+')<=1000000.0&&mod('+q+',2.0)=='+parity+'&&'+arg+'=='+q+'*'+halfPi+')';
+   const term=f==='tan'?'tan('+arg+')':f==='sec'?'1.0/cos('+arg+')':f==='csc'?'1.0/sin('+arg+')':'cos('+arg+')/sin('+arg+')';
+   return '('+pole+'?uintBitsToFloat(0x7fc00000u):'+term+')';
+  }
   if(f==='asinh')return 'log('+x[0]+'+sqrt('+x[0]+'*'+x[0]+'+1.0))';
   if(f==='acosh')return 'log('+x[0]+'+sqrt('+x[0]+'-1.0)*sqrt('+x[0]+'+1.0))';
   if(f==='atanh')return '(0.5*log((1.0+'+x[0]+')/(1.0-'+x[0]+')))';
@@ -5789,7 +6147,10 @@ function glslExpression(ast,params){
   if(f==='clamp')return 'clamp('+x.join(',')+')';
   if(f==='mod')return 'mod(mod('+x[0]+',abs('+x[1]+'))+abs('+x[1]+'),abs('+x[1]+'))';
   if(f==='atan2')return 'atan('+x[0]+','+x[1]+')';
-  if(f==='pow')return 'pow('+x[0]+','+x[1]+')';
+  if(f==='pow'){
+   const exponent=simplify(ast.args[1]);
+   return glslPower(x[0],x[1],exponent.k==='n'?exponent.v:undefined);
+  }
   if(f==='hypot')return 'length(vec'+x.length+'('+x.join(',')+'))';
   if(f==='root'){
     if(x.length!==2)throw Error('root expects two arguments');
@@ -6877,7 +7238,9 @@ function validateProject(doc){
  const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
  const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
  for(const e of [...w.expressions,...w.constants]){
-  numbers(e,['opacity','lineWeight','pointSize','fieldDensity']);
+  numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod','animationRate']);
+  if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
+  if(e.animationMode!=null&&!['bounce','loop','once','continuous','manual'].includes(e.animationMode))throw Error('Invalid animation mode.');
   if(e.origin!=null){if(!obj(e.origin))throw Error('Invalid vector origin.');numbers(e.origin,['x','y','z']);if(!['x','y','z'].every(k=>Number.isFinite(e.origin[k])))throw Error('Invalid vector origin.');}
  }
  return w;
