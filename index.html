@@ -3428,8 +3428,8 @@ function renderRows(focusId=null,constantMode=false){
   extend.onclick=()=>{entry.extend3d=!extends3D(entry);updateExtend();schedule();save()};
   const rowAnchor=document.createElement('label');rowAnchor.className='frame-anchor';const rowAnchorCheck=document.createElement('input');rowAnchorCheck.type='checkbox';rowAnchor.append(rowAnchorCheck,document.createTextNode('On curve'));rowAnchor.title='Anchor Frenet vector on its curve; otherwise at O';rowAnchorCheck.onchange=()=>{entry.anchorOnCurve=rowAnchorCheck.checked;anchor.checked=rowAnchorCheck.checked;schedule();save()};anchor.addEventListener('change',()=>rowAnchorCheck.checked=anchor.checked);
   const answerToggles=document.createElement('div');answerToggles.className='vg-answer-toggles';answerToggles.hidden=true;answerToggles.setAttribute('role','group');answerToggles.setAttribute('aria-label','Answer format for this expression');
-  for(const [key,label] of [['exact','Exact'],['decimal','Decimal']]){
-   const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title='Toggle '+label.toLowerCase()+' answer for this expression';
+  for(const [key,label] of [['exact','Exact'],['factor','Factor'],['decimal','Decimal']]){
+   const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title=key==='factor'?'Pull common factors out of the exact answer':'Toggle '+label.toLowerCase()+' answer for this expression';
    button.setAttribute('aria-pressed',String(vgRowAnswerSettings(entry)[key]));
    button.onmousedown=event=>event.preventDefault();
    button.onclick=()=>{entry[key+'Answer']=!vgRowAnswerSettings(entry)[key];button.setAttribute('aria-pressed',String(entry[key+'Answer']));refreshValueRows();save()};
@@ -3820,7 +3820,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   if(meta.kind==='component')return div(dot(values[0],values[1]),norm(values[0]));
   return norm(values[0]);
  }
- function vgExactCanonical(ast,angleRatio=false){
+ function vgExactCanonical(ast,angleRatio=false,factored=false){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
   const tick=()=>{if(--budget<0)fail()};
@@ -4071,6 +4071,28 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
+  // Extract common content from exact terms, including Laurent powers and radicals.
+  const commonFactor=polynomials=>{
+   const terms=polynomials.flatMap(a=>[...a.values()]);
+   if(!terms.length)return null;
+   let denominator=1n;
+   for(const {c:[,d]} of terms)denominator=limit(denominator/gcd(denominator,d)*d);
+   const coefficient=rat(terms.reduce((g,{c:[n,d]})=>gcd(g,n*(denominator/d)),0n),denominator);
+   const rad=[];
+   for(const [prime,n,d] of terms[0].rad){
+    let exponent=n,degree=d;
+    for(const term of terms.slice(1)){
+     const match=term.rad.find(r=>r[0]===prime);
+     if(!match){exponent=0n;break;}
+     if(match[1]*degree<exponent*match[2])[,exponent,degree]=match;
+    }
+    if(exponent)rad.push([prime,exponent,degree]);
+   }
+   const p=Math.min(...terms.map(t=>t.p)),h=Math.min(...terms.map(t=>t.h));
+   if(coefficient[0]===coefficient[1]&&!p&&!h&&!rad.length)return null;
+   return map(coefficient,rad,p,0,h);
+  };
+  const tuple=items=>'\\left\\langle '+items.join(',\\;')+'\\right\\rangle';
   // Clear fractional coefficients in both parts of an exact quotient.
   const latexRatio=(numerator,denominator)=>{
    if(!numerator.size)return '0';
@@ -4093,24 +4115,31 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      components=numerators.map(n=>latexRatio(n,denominator));
      approx=numerators.map(n=>approximate(n)/divisor);
     }else{
-     components=vector.map(latex);
      approx=vector.map(approximate);
+     const common=factored?commonFactor(vector):null;
+     if(common)return {latex:latex(common)+tuple(vector.map(x=>latex(div(x,common)))),approx,undefined:false,factored:true};
+     components=vector.map(latex);
     }
-    return {latex:'\\left\\langle '+components.join(',\\;')+'\\right\\rangle',approx,undefined:false};
+    return {latex:tuple(components),approx,undefined:false};
    }
    const a=evaluateExact(ast);
    if(angleRatio==='rational')return rational(a);
    if(angleRatio==='monomial')return a.size===1?a.values().next().value:null;
    if(angleRatio)return piMultiple(a);
+   const common=factored&&a.size>1?commonFactor([a]):null;
+   if(common){
+    const rest=div(a,common);
+    return {latex:latex(common)+'\\left('+latex(rest)+'\\right)',approx:approximate(a),undefined:false,factored:true};
+   }
    return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
  
  // A second, bounded exact layer preserves elementary expressions when the
  // canonical algebra cannot reduce them. It never rationalizes a floating value.
- function vgExactScalar(ast){
-  const canonical=vgExactCanonical(ast);
-  if(canonical||!ast)return canonical;
+ function vgExactScalar(ast,factor=false){
+  const canonical=vgExactCanonical(ast,false,factor)||(factor?vgExactCanonical(ast):null);
+  if(!ast||canonical?.undefined||canonical&&(!factor||canonical.factored))return canonical;
   let budget=ast.k==='exactvector'?1600:320;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
@@ -4496,53 +4525,110 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    return primitive(a.expr);
   }
+  // Pull identical product and quotient terms out of every nonzero component.
+  function commonProducts(parts,values){
+   const products=parts.map((a,i)=>{
+    const factors=[];
+    function collect(q,reciprocal=false){
+     if(q.k==='o'&&(q.s==='*'||q.s==='/')){
+      collect(q.a,reciprocal);collect(q.b,q.s==='/'?!reciprocal:reciprocal);
+     }else if(!(q.k==='n'&&q.literal==='1')){
+      factors.push({node:q,reciprocal,key:(reciprocal?'/':'*')+JSON.stringify(q)});
+     }
+    }
+    if(values[i].latex!=='0')collect(a);
+    return factors;
+   });
+   const nonzero=products.filter((_,i)=>values[i].latex!=='0');
+   if(!nonzero.length)return null;
+   const shared=[];
+   for(const item of nonzero[0].slice()){
+    const indices=nonzero.map(list=>list.findIndex(candidate=>candidate.key===item.key));
+    if(indices.some(i=>i<0))continue;
+    nonzero.forEach((list,i)=>list.splice(indices[i],1));shared.push(item);
+   }
+   if(!shared.length)return null;
+   const product=factors=>factors.reduce((a,{node,reciprocal})=>reciprocal?div(a,node):mul(a,node),N(1));
+   const numerator=renderVectorScalar(product(shared.filter(item=>!item.reciprocal)));
+   const denominator=renderVectorScalar(product(shared.filter(item=>item.reciprocal).map(item=>({...item,reciprocal:false}))));
+   const prefix=(denominator.latex==='1'?'':'\\frac{1}{'+denominator.latex+'}')+(numerator.latex==='1'?'':wrap(numerator,3));
+   if(!prefix)return null;
+   const rest=products.map((factors,i)=>values[i].latex==='0'?N(0):product(factors));
+   return {prefix,rest};
+  }
+  let unfactored=canonical;
   try{
    if(ast.k==='exactvector'){
-    const components=vectorMath.vector(ast.text).map(renderVectorScalar);
-    return {latex:'\\left\\langle '+components.map(q=>q.latex).join(',\\;')+'\\right\\rangle',approx:components.map(q=>q.approx),undefined:false};
+    const parts=vectorMath.vector(ast.text),components=parts.map(renderVectorScalar);
+    const tuple=values=>'\\left\\langle '+values.map(q=>q.latex).join(',\\;')+'\\right\\rangle';
+    const approx=components.map(q=>q.approx);
+    unfactored??={latex:tuple(components),approx,undefined:false};
+    const shared=factor?commonProducts(parts,components):null;
+    return shared?{latex:shared.prefix+tuple(shared.rest.map(renderVectorScalar)),approx,undefined:false}:unfactored;
    }
-   const out=symbolic(ast);return {latex:out.latex,approx:out.approx,undefined:false};
-  }catch(e){return e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null;}
+   const out=canonical||symbolic(ast);
+   unfactored={latex:out.latex,approx:out.approx,undefined:false};
+   if(factor&&ast.k==='o'&&(ast.s==='+'||ast.s==='-')){
+    const terms=[];
+    function collect(q,negative=false){
+     if(q.k==='o'&&(q.s==='+'||q.s==='-')){
+      collect(q.a,negative);collect(q.b,q.s==='-'?!negative:negative);
+     }else terms.push(negative?neg(q):q);
+    }
+    vectorScalarSize(ast);collect(ast);
+    const shared=commonProducts(terms,terms.map(renderVectorScalar));
+    if(shared){
+     const rest=renderVectorScalar(shared.rest.reduce(add));
+     return {latex:shared.prefix+'\\left('+rest.latex+'\\right)',approx:out.approx,undefined:false};
+    }
+   }
+   return unfactored;
+  }catch(e){return unfactored||(e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null);}
+
  }
 
- const vgExactCache=new WeakMap();
- function vgCachedExact(ast){
+ const vgExactCache=new WeakMap(),vgFactoredCache=new WeakMap();
+ function vgCachedExact(ast,factor=false){
   if(!ast||typeof ast!=='object')return null;
-  const saved=vgExactCache.get(ast);
+  const cache=factor?vgFactoredCache:vgExactCache;
+  const saved=cache.get(ast);
   if(saved&&saved.signature===vgDefinitionSignature)return saved.result;
-  const result=vgExactScalar(ast);vgExactCache.set(ast,{signature:vgDefinitionSignature,result});return result;
+  const result=vgExactScalar(ast,factor);cache.set(ast,{signature:vgDefinitionSignature,result});return result;
  }
  function vgScalarResultLines(ast,value,settings){
-  if(!settings.exact&&!settings.decimal)return [];
-  const exact=vgCachedExact(ast);
+  const showExact=settings.exact||settings.factor;
+  if(!showExact&&!settings.decimal)return [];
+  const exact=vgCachedExact(ast,settings.factor);
   if(exact?.undefined||(!exact&&Number.isNaN(value)))return [{text:'Undefined'}];
   const lines=[];
-  if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
+  if(showExact&&exact)lines.push({latex:'='+exact.latex});
   if(settings.decimal||!exact){
    const n=exact?exact.approx:value;
    const formatted=Number.isFinite(n)?formatNumber(n):n===Infinity?'∞':n===-Infinity?'−∞':'Undefined';
    // Compare the representations, not approximate floating-point equality.
    // If the exact line already shows this same number, do not repeat it.
    const identical=!!exact&&exact.latex===formatted;
-   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+formatted});
+   if(!(showExact&&identical))lines.push({text:(identical?'= ':'≈ ')+formatted});
   }
   return lines;
  }
  const vgExactVectorCache=new Map();
  let vgExactVectorSignature=null;
  function vgVectorResultLines(text,value,settings){
-  if(!settings.exact&&!settings.decimal)return [];
+  const showExact=settings.exact||settings.factor;
+  if(!showExact&&!settings.decimal)return [];
   if(vgExactVectorSignature!==vgDefinitionSignature){vgExactVectorSignature=vgDefinitionSignature;vgExactVectorCache.clear();}
-  if(!vgExactVectorCache.has(text)){if(vgExactVectorCache.size>=256)vgExactVectorCache.clear();vgExactVectorCache.set(text,vgExactScalar({k:'exactvector',text}));}
-  let exact=vgExactVectorCache.get(text);
+  const key=(settings.factor?'1':'0')+text;
+  if(!vgExactVectorCache.has(key)){if(vgExactVectorCache.size>=256)vgExactVectorCache.clear();vgExactVectorCache.set(key,vgExactScalar({k:'exactvector',text},settings.factor));}
+  let exact=vgExactVectorCache.get(key);
   if(exact&&!exact.undefined&&(!Array.isArray(value)||exact.approx.some((x,i)=>!Number.isFinite(x)||!Number.isFinite(value[i])||Math.abs(x-value[i])>1e-9*Math.max(1,Math.abs(x),Math.abs(value[i])))))exact=null;
   if(exact?.undefined||!Array.isArray(value)||value.some(x=>!Number.isFinite(x)))return [{text:'Undefined'}];
   const lines=[];
-  if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
+  if(showExact&&exact)lines.push({latex:'='+exact.latex});
   if(settings.decimal||!exact){
    const components=(exact?exact.approx:value).map(formatNumber);
    const identical=!!exact&&exact.latex==='\\left\\langle '+components.join(',\\;')+'\\right\\rangle';
-   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+'⟨'+components.join(', ')+'⟩'});
+   if(!(showExact&&identical))lines.push({text:(identical?'= ':'≈ ')+'⟨'+components.join(', ')+'⟩'});
   }
   return lines;
  }
@@ -4555,7 +4641,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    node.append(row);
   }
  }
- function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal};}
+ function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal,factor:entry.factorAnswer===true};}
  function vgEvaluateScalarAnswer(ast){
   try{return evaluate(ast,{x:0,y:0,z:0,t:frameTime});}
   catch(error){const exact=vgCachedExact(ast);if(exact)return exact.undefined?NaN:exact.approx;throw error;}
@@ -7221,6 +7307,7 @@ function validateProject(doc){
   if(!Array.isArray(rows)||rows.length>2000)throw new Error('Invalid expression or constant list.');
   for(const e of rows){
    if(!e||!Number.isSafeInteger(e.id)||e.id<0||e.id>=Number.MAX_SAFE_INTEGER-2001||seen.has(e.id)||typeof e.text!=='string'||e.text.length>20000||typeof e.color!=='string'||typeof e.show!=='boolean')throw new Error('Invalid or duplicate expression entry.');
+   if(e.factorAnswer!=null&&typeof e.factorAnswer!=='boolean')throw Error('Invalid Factor setting.');
    if(e.extrema!=null&&typeof e.extrema!=='boolean')throw new Error('Invalid Extrema setting.');
    if(e.extremaLabelOverrides!=null&&(!Array.isArray(e.extremaLabelOverrides)||e.extremaLabelOverrides.some(p=>
     !p||!['Minimum','Maximum','Saddle'].includes(p.type)||!Array.isArray(p.coord)||p.coord.length<1||p.coord.length>3||!p.coord.every(Number.isFinite))))throw new Error('Invalid extrema labels.');
