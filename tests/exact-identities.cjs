@@ -18,13 +18,21 @@ const examples=[
  ['sqrt(2+sqrt(3))','\\frac{\\sqrt{2}+\\sqrt{6}}{2}'],
  ['1/(sqrt(3)+sqrt(2))','-\\sqrt{2}+\\sqrt{3}'],
  ['root(16,3)','2\\sqrt[3]{2}'],
- ['ln(8)-ln(2)','2\\ln\\left(2\\right)'],
+ ['ln(8)-ln(2)','\\ln\\left(4\\right)'],
  ['logb(32,2)','5'],['log_2(32)','5'],['logb(8,4)','\\frac{3}{2}'],
  ['ln(sqrt(e))','\\frac{1}{2}'],['e^ln(5)','5'],
+ ['ln(2)+ln(3)','\\ln\\left(6\\right)'],
+ ['ln(2^8)','\\ln\\left(256\\right)'],
+ ['ln(2)-ln(3)','\\ln\\left(\\frac{2}{3}\\right)'],
+ ['ln(8)/ln(2)','3'],
+ ['ln(8)/(2ln(2))','\\frac{3}{2}'],
+ ['ln(2)+ln(pi)','\\ln\\left(2\\pi\\right)'],
+ ['ln((-2)*(-pi))','\\ln\\left(2\\pi\\right)'],
+ ['logb(3,2)+logb(5,2)','\\log_{2}\\left(15\\right)'],
  ['ln(3/2)','\\ln\\left(\\frac{3}{2}\\right)'],
  ['ln(3)-ln(2)','\\ln\\left(\\frac{3}{2}\\right)'],
  ['\\int_2^3\\frac{dx}{x}','\\ln\\left(\\frac{3}{2}\\right)'],
- ['ln(12)','2\\ln\\left(2\\right)+\\ln\\left(3\\right)'],
+ ['ln(12)','\\ln\\left(12\\right)'],
  ['ln(exp(3/2))','\\frac{3}{2}'],['exp(ln(5))','5'],['logb(1/8,2)','-3'],
  ['sin(3)^2+cos(3)^2','1'],['2sin(2)cos(2)','\\sin\\left(4\\right)'],
  ['sin(1)^2-cos(1)^2','-\\cos\\left(2\\right)'],
@@ -48,6 +56,24 @@ const examples=[
  ['atan(tan(5*pi/7))','-\\frac{2\\pi}{7}'],['sin(pi/20)^2+cos(pi/20)^2','1']
 ];
 for(const [raw,want] of examples){const a=compiled(raw),r=vgExactScalar(a);check(raw+' exact '+JSON.stringify(r),r?.latex===want);check(raw+' parity',parity(r.approx,evaluate(a,{})));check(raw+' KaTeX',!!window.katex.renderToString(r.latex,{throwOnError:true}));}
+for(const [raw,expected] of [
+ ['ln(2^8)','8\\ln\\left(2\\right)'],
+ ['ln(2)+ln(3)','\\ln\\left(6\\right)'],
+ ['ln(4/9)','2\\ln\\left(\\frac{2}{3}\\right)'],
+ ['ln(8)/ln(2)','3'],
+ ['2ln(2)+2ln(3)','2\\ln\\left(6\\right)']
+]){
+ const ast=compiled(raw),result=vgExactScalar(ast,true);
+ check(raw+' factored '+JSON.stringify(result),result?.latex===expected);
+ check(raw+' factored parity',parity(evaluate(compiled(result.latex),{}),evaluate(ast,{})));
+}
+for(const raw of ['ln((-2)^130)','ln(2)/ln(3)','logb(3,2)+logb(5,3)']){
+ const ast=compiled(raw),result=vgExactScalar(ast);
+ check(raw+' safe fallback',result&&!result.undefined&&parity(result.approx,evaluate(ast,{})));
+}
+for(const raw of ['ln(-2)+ln(-3)','ln(2)/ln(1)','logb(2,1)+logb(3,1)']){
+ check(raw+' invalid domain',vgExactScalar(compiled(raw))?.undefined);
+}
 for(const raw of ['1/(1+sqrt(2)+sqrt(3))','1/(sqrt(2)+sqrt(3)+sqrt(5))','ln(1/12)','ln(2*e^3)','ln(8)/ln(2)','ln(e^(2/3))','logb(3,2)','sqrt(7+4sqrt(3))','sqrt(7-4sqrt(3))']){
  const a=compiled(raw),r=vgExactScalar(a);check(raw+' exact',r&&!r.undefined);check(raw+' parity',parity(r.approx,evaluate(a,{})));check(raw+' render',!!window.katex.renderToString(r.latex,{throwOnError:true}));check(raw+' displayed value '+r.latex,parity(evaluate(compiled(r.latex),{}),r.approx));
 }

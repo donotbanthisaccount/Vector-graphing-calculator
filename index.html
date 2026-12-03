@@ -2582,16 +2582,18 @@ function easySelectionRange(source,a,b){
 }
 let activeEditor=null;
 const vgEditorHistory=new Map();
-function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null}}
+function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null,operatorExit:input._easyAuto?.undoCursor!==undefined?{...input._easyAuto}:null}}
 function vgHistory(input){const id=input.closest('.expr')?.dataset.id||input; if(!vgEditorHistory.has(id))vgEditorHistory.set(id,{undo:[],redo:[]});return vgEditorHistory.get(id)}
 function vgEditTransaction(input,fn){if(input._vgTransaction)return fn();const before=vgEditState(input);input._vgTransaction=true;try{return fn()}finally{input._vgTransaction=false;const after=vgEditState(input);if(before.value!==after.value||JSON.stringify(before.ghost)!==JSON.stringify(after.ghost)){const h=vgHistory(input);h.undo.push(before);if(h.undo.length>300)h.undo.shift();h.redo.length=0}}}
-function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
+function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=state.operatorExit;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
- input._easyAuto=null;input._easyAccent=null;input._vgGrouping=null;
+ const exit=input._easyAuto;
+ input._easyAuto=exit?.undoCursor!==undefined&&start>=exit.cursor?exit:null;
+ input._easyAccent=null;input._vgGrouping=null;
  const head=input.value.slice(0,start),tail=input.value.slice(end);
  input.value=head+latex+tail;
  input.setSelectionRange(start+cursorOffset,start+cursorOffset);
@@ -2661,7 +2663,7 @@ function easyMathDeletion(input,key){
  const auto=input._easyAuto;
  if(key==='Backspace'&&start===end&&auto&&auto.cursor===start&&
     text.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
-  return edit(auto.start,auto.start+auto.latex.length,auto.undo,auto.start+auto.undo.length);
+  return edit(auto.start,auto.start+auto.latex.length,auto.undo,auto.undoCursor??(auto.start+auto.undo.length));
  }
  if(start!==end){
   // A range can cross multiple structures. Expand a deletion set to cover
@@ -3051,7 +3053,11 @@ function mathEditorShortcut(input,event){
   if(end!==a){
    event.preventDefault();input.setSelectionRange(end,end);
    // Reuse normal delimiter shortcuts (e.g. closing a vector) before inserting.
-   if(!mathEditorShortcut(input,event))mathEditorReplace(input,end,end,event.key,1);
+   if(!mathEditorShortcut(input,event)){
+    mathEditorReplace(input,end,end,event.key,1);
+    // Deleting the operator resumes typing in the slot it just exited.
+    input._easyAuto={start:end,cursor:end+1,latex:event.key,undo:'',undoCursor:a};
+   }
    return true;
   }
  }
@@ -4366,6 +4372,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    factor(n,1n);factor(d,-1n);return new Map([...out].filter(([,v])=>v[0]));
   }
+  function positiveLogFactor(a){
+   try{return logArgument(a);}
+   catch(error){if(error!==undefinedValue)throw error;return null;}
+  }
   // Logarithms of positive rational products and powers are represented
   // by exact rational coefficients on prime logarithms, plus ln(e)=1.
   function logArgument(a){
@@ -4377,12 +4387,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(mono.h)out=logSum(out,new Map([['e',rr(BigInt(mono.h))]]));return out;
    }
    if(isPower(a)){
-    const exp=rationalValue(a.b),base=logArgument(a.a);
+    const exp=rationalValue(a.b),base=positiveLogFactor(a.a);
     if(exp&&base)return logScale(base,exp);
    }
    if(isCall(a,'sqrt')){const b=logArgument(a.args[0]);if(b)return logScale(b,[1n,2n]);}
    if(a?.k==='o'&&['*','/'].includes(a.s)){
-    const A=logArgument(a.a),B=logArgument(a.b);if(A&&B)return logSum(A,B,a.s==='*'?1n:-1n);
+    const A=positiveLogFactor(a.a),B=positiveLogFactor(a.b);if(A&&B)return logSum(A,B,a.s==='*'?1n:-1n);
    }
    return null;
   }
@@ -4399,30 +4409,34 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const rationalLatex=(n,d)=>d===1n?String(n):(n<0n?'-':'')+'\\frac{'+biAbs(n)+'}{'+d+'}';
   function renderLog(m){
    if(!m.size)return format('0',0);
-   const terms=[...m].sort(([a],[b])=>a==='e'?-1:b==='e'?1:BigInt(a)<BigInt(b)?-1:1);
-   let approx=0;
-   const body=terms.map(([p,[n,d]],i)=>{
-    approx+=Number(n)/Number(d)*(p==='e'?1:Math.log(Number(p)));
-    const k=biAbs(n),f=p==='e'?'':'\\ln\\left('+p+'\\right)';
-    const top=(k===1n&&f?'':String(k))+f;
-    return (n<0n?'-':i?'+':'')+(d===1n?top:'\\frac{'+top+'}{'+d+'}');
-   }).join('');
-   if(terms.length>1&&terms.every(([p,[n,d]])=>p!=='e'&&d===1n&&biAbs(n)<=20n)){
-    let numerator=1n,denominator=1n;
-    for(const [p,[n]] of terms){
-     const factor=BigInt(p)**biAbs(n);
-     if(n>0n)numerator*=factor;else denominator*=factor;
-    }
-    if(numerator>1n&&denominator>1n){
-     const compact='\\ln\\left(\\frac{'+numerator+'}{'+denominator+'}\\right)';
-     if(compact.length<body.length)return format(compact,approx);
-    }
+   const constant=m.get('e')??[0n,1n],terms=[...m].filter(([prime])=>prime!=='e');
+   const fixed=Number(constant[0])/Number(constant[1]);
+   if(!terms.length)return format(rationalLatex(...constant),fixed);
+   let degree=1n;
+   for(const [,[,d]] of terms){
+    degree=degree/gcdR(degree,d)*d;
+    if(degree>60n)return null;
    }
-   const result=format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
-   if(terms.length===1){
-    const [[prime,[n,d]]]=terms;
-    if(prime!=='e'&&n===1n&&d===1n)result.functionCall={name:'ln',arg:prime};
+   const powers=terms.map(([prime,[n,d]])=>[BigInt(prime),n*(degree/d)]);
+   // A common power is a display choice. A sum or difference of logarithms
+   // still combines into one logarithm in either answer mode.
+   const common=factor?powers.reduce((g,[,n])=>gcdR(g,n),0n):1n;
+   let numerator=1n,denominator=1n;
+   for(const [prime,n] of powers){
+    const exponent=n/common;
+    if(biAbs(exponent)>128n)return null;
+    const power=prime**biAbs(exponent);
+    if(exponent>0n)numerator*=power;else denominator*=power;
+    if(numerator.toString().length>100||denominator.toString().length>100)return null;
    }
+   let argument=rationalLatex(numerator,denominator);
+   if(!factor&&degree>1n)argument=(degree===2n?'\\sqrt':'\\sqrt['+degree+']')+'{'+argument+'}';
+   const coefficient=factor?rr(common,degree):[1n,1n];
+   const unit=coefficient[0]===coefficient[1];
+   const log=(unit?'':rationalLatex(...coefficient))+'\\ln\\left('+argument+'\\right)';
+   const approx=terms.reduce((sum,[p,[n,d]])=>sum+Number(n)/Number(d)*Math.log(Number(p)),fixed);
+   const result=format(constant[0]?rationalLatex(...constant)+'+'+log:log,approx,constant[0]?1:unit?4:2);
+   if(!constant[0]&&unit)result.functionCall={name:'ln',arg:argument};
    return result;
   }
   function ratioLogs(A,B){
@@ -4514,9 +4528,31 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    const rewritten=vgTrigIdentity(a);
    if(rewritten&&rewritten.k!=='n')return symbolic(rewritten);
-   // Only try log collection on expressions containing logarithms.
-   if(isLog(a)||a.k==='o'&&JSON.stringify(a).includes('"s":"ln"')||a.k==='o'&&JSON.stringify(a).includes('"s":"log"')){
-    const m=logExpression(a);if(m)return renderLog(m);
+   // Cancel proportional logarithms in fractions even with Factor off.
+   const containsLog=isLog(a)||a.k==='o'&&/"s":"(?:ln|log|log10|logb)"/.test(JSON.stringify(a));
+   if(containsLog){
+    if(a.k==='o'&&a.s==='/'){
+     const ratio=ratioLogs(logExpression(a.a),logExpression(a.b));
+     if(ratio)return format(rationalLatex(...ratio),Number(ratio[0])/Number(ratio[1]));
+    }
+    const terms=logExpression(a),combined=terms&&renderLog(terms);
+    if(combined)return combined;
+    if(a.k==='o'&&(a.s==='+'||a.s==='-')){
+     const logCall=q=>isLog(q)?{argument:q.args[0],base:null}:
+      isCall(q,'log10')?{argument:q.args[0],base:N(10)}:
+      q.k==='f'&&q.s==='logb'&&q.args.length===2?{argument:q.args[0],base:q.args[1]}:null;
+     const left=logCall(a.a),right=logCall(a.b);
+     if(left&&right&&!!left.base===!!right.base){
+      const base=left.base&&symbolic(left.base);
+      if(!base||base.latex===symbolic(right.base).latex){
+       if(base&&(base.approx<=0||base.approx===1))bad();
+       if(symbolic(left.argument).approx<=0||symbolic(right.argument).approx<=0)bad();
+       const argument=(a.s==='+'?mul:div)(left.argument,right.argument);
+       try{return symbolic(base?call('logb',argument,left.base):call('ln',argument));}
+       catch(error){if(error!==unsupported&&error!==undefinedValue)throw error;}
+      }
+     }
+    }
    }
    return null;
   }
@@ -4794,7 +4830,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const shared=commonProducts(terms,terms.map(renderVectorScalar));
     if(shared){
      const rest=renderVectorScalar(shared.rest.reduce(add));
-     return {latex:shared.prefix+'\\left('+rest.latex+'\\right)',approx:out.approx,undefined:false};
+     const body=rest.functionCall?rest.latex:'\\left('+rest.latex+'\\right)';
+     return {latex:shared.prefix+body,approx:out.approx,undefined:false};
     }
    }
    return unfactored;
