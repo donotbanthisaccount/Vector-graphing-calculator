@@ -604,6 +604,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dl class="vg-tutorial-keys">
 <dt><code>/</code> · <code>^</code> · <code>_</code></dt><dd>Fraction, exponent, subscript. At the end of a completed exponent or trig argument, +, − and comparison operators exit the slot. Use parentheses to keep an operation inside it. Fractions and roots keep their normal structural editing.</dd>
 <dt><code>sqrt</code> · <code>cbrt</code></dt><dd>Square and cube roots.</dd>
+<dt><code>e</code> · <code>1E-4</code></dt><dd>Use lowercase e for Euler’s constant and uppercase E for scientific notation with a signed exponent.</dd>
 <dt><code>pi</code> · <code>infinity</code></dt><dd>π and ∞. Type Greek names or use the command menu; use <code>\xi</code> for ξ.</dd>
 <dt><code>\</code></dt><dd>Open the command menu. Manual mode accepts raw LaTeX; Auto displays formatted mathematics.</dd>
 <dt><kbd>Tab</kbd> · <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accept a pulsing suggestion or move between fraction and calculus slots. Left/right move within or out of structures.</dd>
@@ -1267,6 +1268,10 @@ function rebuildDefinitions(){
  }
 }
 
+// A signed scientific exponent uses E so a number followed by e and + or -
+// can be parsed as multiplication by Euler's constant.
+const vgNumberLiteral=/^(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+|e\d+)?/;
+function vgNumberText(n){return String(n).replace('e','E');}
 function tokenize(input){
  // Split adjacent known symbols while preserving declared parameter and function names.
  const knownIdentifiers=new Set(['x','y','z','t','pi','tau','phi','e','infinity',...Object.keys(FUN),...CALC_NAMES,...scalarDefs.keys(),...userFunctions.keys(),...Object.values(greekByGlyph)]);
@@ -1274,14 +1279,16 @@ function tokenize(input){
  for(let i=0;i<input.length;){
   if(/\s/.test(input[i])){i++;continue;}
   const frag=input.slice(i);
-  const m=/^(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
+  const literal=vgNumberLiteral.exec(frag)?.[0];
+  if(literal){raw.push({t:'n',v:Number(literal),literal});i+=literal.length;continue;}
+  const m=/^(?:([a-zA-Z_][a-zA-Z_0-9]*)|(!+|[+*\/^(),-]))/.exec(frag);
   if(!m)throw Error('Unexpected character at position '+(i+1)+': '+input[i]);
   // Split numeric shorthand before the identifier lexer consumes the digits.
   const fn=/^(ln|log|exp)(?=\d|\.\d)/.exec(frag);
-  if(fn&&!knownIdentifiers.has(m[2])){
+  if(fn&&!knownIdentifiers.has(m[1])){
    raw.push({t:'name',v:fn[1]});i+=fn[1].length;continue;
   }
-  raw.push(m[1]?{t:'n',v:Number(m[1]),literal:m[1]}:m[2]?{t:'name',v:m[2]}:{t:m[3],v:m[3]});
+  raw.push(m[1]?{t:'name',v:m[1]}:{t:m[2],v:m[2]});
   i+=m[0].length;
  }
  const splitIdentifier=name=>{
@@ -1318,7 +1325,7 @@ function tokenize(input){
    const token=tokens[j],arg=tokens[j+1];
    if(token.t==='name'&&bareUnary.has(token.v)){
     // A superscript on the function name raises its result to a power.
-    if(bareTrig.has(token.v)&&arg?.t==='^'){
+    if((bareTrig.has(token.v)||token.v==='ln')&&arg?.t==='^'){
      let k=j+2,start=k;
      if(tokens[k]?.t==='('){const end=groupEnd(tokens,k);if(end<0)throw Error('Unclosed trigonometric exponent');k=end+1;}
      else {if(tokens[k]?.t==='-')k++;if(!scalarAtom(tokens[k]))throw Error('Enter a trigonometric exponent');k++;}
@@ -1431,7 +1438,7 @@ function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0)
  }
  if(fn==='abs')return call('__absSlope',simplify(A),simplify(D));
  let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
-function format(a){if(a.k==='n')return String(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
+function format(a){if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
 const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9bff'];
 const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
 
@@ -1544,7 +1551,7 @@ function vgOperatorBody(s,start,externalDomain){
    else if(!/^\\(?:[,;! ]|quad|qquad|displaystyle|textstyle)$/.test(command))needsOperand=false;
    end+=command.length;continue;
   }
-  const number=/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(end));
+  const number=vgNumberLiteral.exec(s.slice(end));
   if(number){end+=number[0].length;needsOperand=false;continue;}
   needsOperand='+-−*/^×÷·'.includes(ch);
   end++;
@@ -1906,7 +1913,11 @@ function splitTopVector(s){
  let depth=0,start=0,parts=[],prev='';
  for(let i=0;i<s.length;i++){
   let ch=s[i];if('([{⟨'.includes(ch))depth++;else if(')]}⟩'.includes(ch))depth--;
-  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!(/[eE]$/.test(prev)&&/\d(?:\.\d*)?[eE]\s*$/.test(s.slice(start,i))&&/^\d/.test(s.slice(i+1)))&&!/[+\-*/^,(]/.test(prev)){
+  if(depth===0&&/[\d.]/.test(ch)&&!/[A-Za-z_0-9.]/.test(s[i-1]||'')){
+   const literal=vgNumberLiteral.exec(s.slice(i))?.[0];
+   if(literal){prev=literal.at(-1);i+=literal.length-1;continue;}
+  }
+  if(depth===0&&i>start&&(ch==='+'||ch==='-')&&!/[+\-*/^,(]/.test(prev)){
    parts.push(s.slice(start,i));start=i;
   }
   if(!/\s/.test(ch))prev=ch;
@@ -1969,7 +1980,7 @@ function evalVector(text,coords,seen=new Set()){
    const v=asts.map(ast=>{for(let i=0;i<order;i++)ast=simplify(derive(ast,formal));return evaluate(ast,scope)});
    if(v.every(Number.isFinite))return vecScale(v,sign);
   }catch{}
-  const point=q=>{const v=evalVector(name+'('+q+')',coords,seen);return unitName?vecNorm(v):v};
+  const point=q=>{const v=evalVector(name+'('+vgNumberText(q)+')',coords,seen);return unitName?vecNorm(v):v};
   const h=(order===1?1e-4:order===2?1e-3:2e-3)*Math.max(1,Math.min(10,Math.abs(t))),a=point(t-2*h),b=point(t-h),m=point(t),d=point(t+h),e=point(t+2*h);
   const v=m.map((v,i)=>order===1?(a[i]-8*b[i]+8*d[i]-e[i])/(12*h):order===2?(-a[i]+16*b[i]-30*v+16*d[i]-e[i])/(12*h*h):(e[i]-2*d[i]+2*b[i]-a[i])/(2*h*h*h));
   return vecScale(v,sign);
@@ -2176,6 +2187,87 @@ function checkVariables(ast){
  for(let variable of variableSet(ast))if(!['x','y','z','t'].includes(variable)&&!scalarDefs.has(variable))throw Error('Unknown variable "'+variable+'". Define it with '+variable+'=1.');
  return ast;
 }
+// Only rewrite identities that preserve their domain for a free angle.
+function vgTrigIdentity(a){
+ if(a.k!=='o')return null;
+ const unary=(q,name)=>q.k==='f'&&q.s===name&&q.args.length===1;
+ const number=(q,n)=>q.k==='n'&&q.v===n&&q.literal!==undefined;
+ const literal=n=>({...c(n),literal:String(n)});
+ const same=(q,r)=>JSON.stringify(q)===JSON.stringify(r);
+ const square=(q,name)=>q.k==='o'&&q.s==='^'&&number(q.b,2)&&unary(q.a,name)?q.a.args[0]:
+  q.k==='o'&&q.s==='*'&&unary(q.a,name)&&unary(q.b,name)&&same(q.a.args[0],q.b.args[0])?q.a.args[0]:null;
+ const power=(fn,x)=>op('^',call(fn,x),literal(2));
+ const {a:left,b:right,s:operator}=a;
+ if(operator==='/'){
+  if(unary(left,'sin')&&unary(right,'cos')&&same(left.args[0],right.args[0]))return call('tan',left.args[0]);
+  if(unary(left,'cos')&&unary(right,'sin')&&same(left.args[0],right.args[0]))return call('cot',left.args[0]);
+ }
+ if(operator==='*'){
+  const factors=[];
+  function collect(q){
+   if(factors.length>3)return;
+   if(q.k==='o'&&q.s==='*'){collect(q.a);collect(q.b);}
+   else factors.push(q);
+  }
+  collect(a);
+  if(factors.length===3&&factors.some(q=>number(q,2))){
+   const sine=factors.find(q=>unary(q,'sin')),cosine=factors.find(q=>unary(q,'cos'));
+   if(sine&&cosine&&same(sine.args[0],cosine.args[0]))return call('sin',op('*',literal(2),sine.args[0]));
+  }
+ }
+ if(operator!=='+'&&operator!=='-')return null;
+ const ls=square(left,'sin'),lc=square(left,'cos'),rs=square(right,'sin'),rc=square(right,'cos');
+ if((ls&&rc&&same(ls,rc))||(lc&&rs&&same(lc,rs))){
+  const angle=ls??lc;
+  if(operator==='-'){
+   const doubled=call('cos',op('*',literal(2),angle));
+   return ls?op('*',literal(-1),doubled):doubled;
+  }
+  if((angle.k==='v'&&angle.s!=='infinity')||vgTotalReal(angle))return literal(1);
+ }
+ if(operator==='-'&&number(left,1)){
+  if(rs)return power('cos',rs);
+  if(rc)return power('sin',rc);
+ }
+ if(operator==='+'&&(number(left,1)||number(right,1))){
+  const term=number(left,1)?right:left,tan=square(term,'tan'),cot=square(term,'cot');
+  if(tan)return power('sec',tan);
+  if(cot)return power('csc',cot);
+ }
+ function product(q,first,second){
+  if(q.k!=='o'||q.s!=='*')return null;
+  const [x,y]=unary(q.a,first)?[q.a,q.b]:[q.b,q.a];
+  return unary(x,first)&&unary(y,second)?[x.args[0],y.args[0]]:null;
+ }
+ const sc=product(left,'sin','cos'),cs=product(right,'cos','sin');
+ if(sc&&cs&&same(sc[0],cs[0])&&same(sc[1],cs[1]))return call('sin',op(operator,sc[0],sc[1]));
+ const cc=product(left,'cos','cos')??(operator==='+'?product(right,'cos','cos'):null);
+ const ss=product(right,'sin','sin')??(operator==='+'?product(left,'sin','sin'):null);
+ if(cc&&ss&&((same(cc[0],ss[0])&&same(cc[1],ss[1]))||(same(cc[0],ss[1])&&same(cc[1],ss[0])))){
+  return call('cos',op(operator==='+'?'-':'+',cc[0],cc[1]));
+ }
+ return null;
+}
+const vgTrigPreviewCache=new WeakMap();
+function vgTrigPreview(ast){
+ if(vgTrigPreviewCache.has(ast))return vgTrigPreviewCache.get(ast);
+ let remaining=320;
+ function visit(node){
+  if(--remaining<0)return node;
+  if(node.k==='o'){
+   const left=visit(node.a),right=visit(node.b);
+   const current=left===node.a&&right===node.b?node:op(node.s,left,right);
+   return vgTrigIdentity(current)??current;
+  }
+  if(node.k==='f'){
+   const args=node.args.map(visit);
+   if(args.some((arg,i)=>arg!==node.args[i]))return call(node.s,...args);
+  }
+  return node;
+ }
+ const result=visit(ast),preview=result===ast?null:result;
+ vgTrigPreviewCache.set(ast,preview);return preview;
+}
 function inferKind(text){
  const split=vgSplitDomain(text),raw=split.base;if(split.domain)vgPredicate(split.domain);const region=vgRegion(text);if(region){if(region.axes.has('t'))throw Error('t requires a parametric curve; use x, y or z for a spatial inequality.');return region.axes.has('z')?'inequality3':'inequality2';}if(!raw)return 'func2';
  // Calculus expressions may contain vector bounds/integrands yet return a scalar.
@@ -2235,8 +2327,10 @@ function inferKind(text){
   if(lhs==='z'&&!rhsVars.has('z'))return 'surface';
   return vars.has('z')?'implicit3':'implicit2';
  }
- const vars=variableSet(checkVariables(parse(s)));
- if(parse(s).k==='matrix'||parse(s).k==='jacobian')return 'matrix';
+ const ast=parse(s),vars=variableSet(ast);
+ if(!split.domain&&[...vars].some(name=>!isAxis(name)&&!scalarDefs.has(name))&&vgTrigPreview(ast))return 'symbolic';
+ checkVariables(ast);
+ if(ast.k==='matrix'||ast.k==='jacobian')return 'matrix';
  if(vars.has('z'))return 'cloud3';
  if(vars.has('y'))return 'scalar2';
  if(vars.has('x')||vars.has('t'))return 'func2';
@@ -2488,16 +2582,18 @@ function easySelectionRange(source,a,b){
 }
 let activeEditor=null;
 const vgEditorHistory=new Map();
-function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null}}
+function vgEditState(input){return {value:input.value,a:input.selectionStart,b:input.selectionEnd,d:input.selectionDirection,ghost:input._vgGhost?{...input._vgGhost}:null,operatorExit:input._easyAuto?.undoCursor!==undefined?{...input._easyAuto}:null}}
 function vgHistory(input){const id=input.closest('.expr')?.dataset.id||input; if(!vgEditorHistory.has(id))vgEditorHistory.set(id,{undo:[],redo:[]});return vgEditorHistory.get(id)}
 function vgEditTransaction(input,fn){if(input._vgTransaction)return fn();const before=vgEditState(input);input._vgTransaction=true;try{return fn()}finally{input._vgTransaction=false;const after=vgEditState(input);if(before.value!==after.value||JSON.stringify(before.ghost)!==JSON.stringify(after.ghost)){const h=vgHistory(input);h.undo.push(before);if(h.undo.length>300)h.undo.shift();h.redo.length=0}}}
-function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=null;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
+function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;const state=from.pop();to.push(vgEditState(input));input._easyAuto=state.operatorExit;input._easyAccent=null;input.value=state.value;input._vgGhost=state.ghost;input.setSelectionRange(state.a,state.b,state.d);input._easyPaste=true;try{input.dispatchEvent(new Event('input',{bubbles:true}))}finally{input._easyPaste=false}}
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
- input._easyAuto=null;input._easyAccent=null;input._vgGrouping=null;
+ const exit=input._easyAuto;
+ input._easyAuto=exit?.undoCursor!==undefined&&start>=exit.cursor?exit:null;
+ input._easyAccent=null;input._vgGrouping=null;
  const head=input.value.slice(0,start),tail=input.value.slice(end);
  input.value=head+latex+tail;
  input.setSelectionRange(start+cursorOffset,start+cursorOffset);
@@ -2567,7 +2663,7 @@ function easyMathDeletion(input,key){
  const auto=input._easyAuto;
  if(key==='Backspace'&&start===end&&auto&&auto.cursor===start&&
     text.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
-  return edit(auto.start,auto.start+auto.latex.length,auto.undo,auto.start+auto.undo.length);
+  return edit(auto.start,auto.start+auto.latex.length,auto.undo,auto.undoCursor??(auto.start+auto.undo.length));
  }
  if(start!==end){
   // A range can cross multiple structures. Expand a deletion set to cover
@@ -2957,7 +3053,11 @@ function mathEditorShortcut(input,event){
   if(end!==a){
    event.preventDefault();input.setSelectionRange(end,end);
    // Reuse normal delimiter shortcuts (e.g. closing a vector) before inserting.
-   if(!mathEditorShortcut(input,event))mathEditorReplace(input,end,end,event.key,1);
+   if(!mathEditorShortcut(input,event)){
+    mathEditorReplace(input,end,end,event.key,1);
+    // Deleting the operator resumes typing in the slot it just exited.
+    input._easyAuto={start:end,cursor:end+1,latex:event.key,undo:'',undoCursor:a};
+   }
    return true;
   }
  }
@@ -3428,8 +3528,8 @@ function renderRows(focusId=null,constantMode=false){
   extend.onclick=()=>{entry.extend3d=!extends3D(entry);updateExtend();schedule();save()};
   const rowAnchor=document.createElement('label');rowAnchor.className='frame-anchor';const rowAnchorCheck=document.createElement('input');rowAnchorCheck.type='checkbox';rowAnchor.append(rowAnchorCheck,document.createTextNode('On curve'));rowAnchor.title='Anchor Frenet vector on its curve; otherwise at O';rowAnchorCheck.onchange=()=>{entry.anchorOnCurve=rowAnchorCheck.checked;anchor.checked=rowAnchorCheck.checked;schedule();save()};anchor.addEventListener('change',()=>rowAnchorCheck.checked=anchor.checked);
   const answerToggles=document.createElement('div');answerToggles.className='vg-answer-toggles';answerToggles.hidden=true;answerToggles.setAttribute('role','group');answerToggles.setAttribute('aria-label','Answer format for this expression');
-  for(const [key,label] of [['exact','Exact'],['decimal','Decimal']]){
-   const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title='Toggle '+label.toLowerCase()+' answer for this expression';
+  for(const [key,label] of [['exact','Exact'],['factor','Factor'],['decimal','Decimal']]){
+   const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title=key==='factor'?'Pull common factors out of the exact answer':'Toggle '+label.toLowerCase()+' answer for this expression';
    button.setAttribute('aria-pressed',String(vgRowAnswerSettings(entry)[key]));
    button.onmousedown=event=>event.preventDefault();
    button.onclick=()=>{entry[key+'Answer']=!vgRowAnswerSettings(entry)[key];button.setAttribute('aria-pressed',String(entry[key+'Answer']));refreshValueRows();save()};
@@ -3521,7 +3621,7 @@ function renderRows(focusId=null,constantMode=false){
     if(lastTimestamp!==undefined)phase+=(timestamp-lastTimestamp)/1000*animationRate;
     if(!Number.isFinite(phase)){stopAnimation();return;}
     lastTimestamp=timestamp;
-    const value=String(Number(phase.toPrecision(12)));
+    const value=vgNumberText(Number(phase.toPrecision(12)));
     if(sourceDefinition(entry.text)?.rhs!==value)setValue(value);
     animationFrame=requestAnimationFrame(tick);return;
    }
@@ -3533,7 +3633,7 @@ function renderRows(focusId=null,constantMode=false){
    const progress=animationMode==='bounce'?1-Math.abs(2*(phase%1)-1):animationMode==='loop'?phase%1:Math.min(1,phase);
    const lo=Number(range.min),hi=Number(range.max),previous=range.value;
    range.value=lo+progress*(hi-lo);
-   if(range.value!==previous)setValue(range.value);
+   if(range.value!==previous)setValue(vgNumberText(Number(range.value)));
    if(animationMode==='once'&&phase>=1){stopAnimation();return;}
    animationFrame=requestAnimationFrame(tick);
   };
@@ -3582,7 +3682,7 @@ function renderRows(focusId=null,constantMode=false){
    entry.text=entry.text.slice(0,equals+1)+text;input.value=entry.text;
    rebuildDefinitions();refresh();refreshValueRows();refreshConstants();schedule();
   };
-  range.oninput=()=>{stopAnimation();setValue(range.value);save();};
+  range.oninput=()=>{stopAnimation();setValue(vgNumberText(Number(range.value)));save();};
   const changeBound=(which,field)=>{
    let val;try{val=numericExpression(field.value)}catch{field.setCustomValidity('Enter a number or defined constant');field.reportValidity();return;}
    if(which==='min'?val>=Number(range.max):val<=Number(range.min)){
@@ -3637,6 +3737,7 @@ function renderRows(focusId=null,constantMode=false){
     if(kind==='definition')result.textContent='Function defined';
     if(kind==='vector3'||kind==='vector2')vgRenderVectorResult(result,entry);
     if(kind==='matrix'){const n=evaluate(compiled(entry.text),{x:0,y:0,z:0,t:frameTime});result.textContent=n.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')}
+    if(kind==='symbolic'||['func2','scalar2','cloud3'].includes(kind))vgRenderTrigPreview(result,entry);
    }catch(ex){if(!easyInProgress||/converge|Divergent|Limit|Integral undefined|Series|bounds|terms|disagree/.test(ex.message)){err.textContent=ex.message;err.style.display='block'}}}refreshAutoHints()};
   let geometryCache=null,dragAnchor=null;
   function geometry(){const size=getComputedStyle(live).fontSize;if(!geometryCache||geometryCache.source!==input.value||geometryCache.size!==size){geometryCache={source:input.value,size,points:easyProbePositions(live,input.value)}}return geometryCache.points}
@@ -3820,7 +3921,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   if(meta.kind==='component')return div(dot(values[0],values[1]),norm(values[0]));
   return norm(values[0]);
  }
- function vgExactCanonical(ast,angleRatio=false){
+ function vgExactCanonical(ast,angleRatio=false,factored=false){
   let budget=16000;
   const fail=()=>{throw vgExactUnsupported},undef=()=>{throw vgExactUndefined};
   const tick=()=>{if(--budget<0)fail()};
@@ -4071,6 +4172,31 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(terms.length===1&&rendered.startsWith('-'))return '-\\frac{'+rendered.slice(1)+'}{'+common+'}';
    return '\\frac{'+rendered+'}{'+common+'}';
   };
+  const rationalContent=terms=>{
+   let denominator=1n;
+   for(const {c:[,d]} of terms)denominator=limit(denominator/gcd(denominator,d)*d);
+   return rat(terms.reduce((g,{c:[n,d]})=>gcd(g,n*(denominator/d)),0n),denominator);
+  };
+  // Extract common content from exact terms, including Laurent powers and radicals.
+  const commonFactor=polynomials=>{
+   const terms=polynomials.flatMap(a=>[...a.values()]);
+   if(!terms.length)return null;
+   const coefficient=rationalContent(terms);
+   const rad=[];
+   for(const [prime,n,d] of terms[0].rad){
+    let exponent=n,degree=d;
+    for(const term of terms.slice(1)){
+     const match=term.rad.find(r=>r[0]===prime);
+     if(!match){exponent=0n;break;}
+     if(match[1]*degree<exponent*match[2])[,exponent,degree]=match;
+    }
+    if(exponent)rad.push([prime,exponent,degree]);
+   }
+   const p=Math.min(...terms.map(t=>t.p)),h=Math.min(...terms.map(t=>t.h));
+   if(coefficient[0]===coefficient[1]&&!p&&!h&&!rad.length)return null;
+   return map(coefficient,rad,p,0,h);
+  };
+  const tuple=items=>'\\left\\langle '+items.join(',\\;')+'\\right\\rangle';
   // Clear fractional coefficients in both parts of an exact quotient.
   const latexRatio=(numerator,denominator)=>{
    if(!numerator.size)return '0';
@@ -4093,24 +4219,37 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      components=numerators.map(n=>latexRatio(n,denominator));
      approx=numerators.map(n=>approximate(n)/divisor);
     }else{
-     components=vector.map(latex);
      approx=vector.map(approximate);
+     const common=factored?commonFactor(vector):null;
+     if(common)return {latex:latex(common)+tuple(vector.map(x=>latex(div(x,common)))),approx,undefined:false,factored:true};
+     components=vector.map(latex);
     }
-    return {latex:'\\left\\langle '+components.join(',\\;')+'\\right\\rangle',approx,undefined:false};
+    return {latex:tuple(components),approx,undefined:false};
    }
    const a=evaluateExact(ast);
+   if(angleRatio==='rational-content'){
+    if(!a.size)return null;
+    const coefficient=rationalContent([...a.values()]);
+    const rest=div(a,map(coefficient));
+    return {coefficient,latex:latex(rest),approx:approximate(rest)};
+   }
    if(angleRatio==='rational')return rational(a);
    if(angleRatio==='monomial')return a.size===1?a.values().next().value:null;
    if(angleRatio)return piMultiple(a);
+   const common=factored&&a.size>1?commonFactor([a]):null;
+   if(common){
+    const rest=div(a,common);
+    return {latex:latex(common)+'\\left('+latex(rest)+'\\right)',approx:approximate(a),undefined:false,factored:true};
+   }
    return {latex:latex(a),approx:approximate(a),undefined:false};
   }catch(e){return e===vgExactUndefined?{latex:'\\text{Undefined}',undefined:true}:null;}
  }
  
  // A second, bounded exact layer preserves elementary expressions when the
  // canonical algebra cannot reduce them. It never rationalizes a floating value.
- function vgExactScalar(ast){
-  const canonical=vgExactCanonical(ast);
-  if(canonical||!ast)return canonical;
+ function vgExactScalar(ast,factor=false){
+  const canonical=vgExactCanonical(ast,false,factor)||(factor?vgExactCanonical(ast):null);
+  if(!ast||canonical?.undefined||canonical&&(!factor||canonical.factored))return canonical;
   let budget=ast.k==='exactvector'?1600:320;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
@@ -4233,6 +4372,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    factor(n,1n);factor(d,-1n);return new Map([...out].filter(([,v])=>v[0]));
   }
+  function positiveLogFactor(a){
+   try{return logArgument(a);}
+   catch(error){if(error!==undefinedValue)throw error;return null;}
+  }
   // Logarithms of positive rational products and powers are represented
   // by exact rational coefficients on prime logarithms, plus ln(e)=1.
   function logArgument(a){
@@ -4244,12 +4387,12 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(mono.h)out=logSum(out,new Map([['e',rr(BigInt(mono.h))]]));return out;
    }
    if(isPower(a)){
-    const exp=rationalValue(a.b),base=logArgument(a.a);
+    const exp=rationalValue(a.b),base=positiveLogFactor(a.a);
     if(exp&&base)return logScale(base,exp);
    }
    if(isCall(a,'sqrt')){const b=logArgument(a.args[0]);if(b)return logScale(b,[1n,2n]);}
    if(a?.k==='o'&&['*','/'].includes(a.s)){
-    const A=logArgument(a.a),B=logArgument(a.b);if(A&&B)return logSum(A,B,a.s==='*'?1n:-1n);
+    const A=positiveLogFactor(a.a),B=positiveLogFactor(a.b);if(A&&B)return logSum(A,B,a.s==='*'?1n:-1n);
    }
    return null;
   }
@@ -4266,26 +4409,35 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const rationalLatex=(n,d)=>d===1n?String(n):(n<0n?'-':'')+'\\frac{'+biAbs(n)+'}{'+d+'}';
   function renderLog(m){
    if(!m.size)return format('0',0);
-   const terms=[...m].sort(([a],[b])=>a==='e'?-1:b==='e'?1:BigInt(a)<BigInt(b)?-1:1);
-   let approx=0;
-   const body=terms.map(([p,[n,d]],i)=>{
-    approx+=Number(n)/Number(d)*(p==='e'?1:Math.log(Number(p)));
-    const k=biAbs(n),f=p==='e'?'':'\\ln\\left('+p+'\\right)';
-    const top=(k===1n&&f?'':String(k))+f;
-    return (n<0n?'-':i?'+':'')+(d===1n?top:'\\frac{'+top+'}{'+d+'}');
-   }).join('');
-   if(terms.length>1&&terms.every(([p,[n,d]])=>p!=='e'&&d===1n&&biAbs(n)<=20n)){
-    let numerator=1n,denominator=1n;
-    for(const [p,[n]] of terms){
-     const factor=BigInt(p)**biAbs(n);
-     if(n>0n)numerator*=factor;else denominator*=factor;
-    }
-    if(numerator>1n&&denominator>1n){
-     const compact='\\ln\\left(\\frac{'+numerator+'}{'+denominator+'}\\right)';
-     if(compact.length<body.length)return format(compact,approx);
-    }
+   const constant=m.get('e')??[0n,1n],terms=[...m].filter(([prime])=>prime!=='e');
+   const fixed=Number(constant[0])/Number(constant[1]);
+   if(!terms.length)return format(rationalLatex(...constant),fixed);
+   let degree=1n;
+   for(const [,[,d]] of terms){
+    degree=degree/gcdR(degree,d)*d;
+    if(degree>60n)return null;
    }
-   return format(body,approx,terms.length>1?1:body.startsWith('-')?2:4);
+   const powers=terms.map(([prime,[n,d]])=>[BigInt(prime),n*(degree/d)]);
+   // A common power is a display choice. A sum or difference of logarithms
+   // still combines into one logarithm in either answer mode.
+   const common=factor?powers.reduce((g,[,n])=>gcdR(g,n),0n):1n;
+   let numerator=1n,denominator=1n;
+   for(const [prime,n] of powers){
+    const exponent=n/common;
+    if(biAbs(exponent)>128n)return null;
+    const power=prime**biAbs(exponent);
+    if(exponent>0n)numerator*=power;else denominator*=power;
+    if(numerator.toString().length>100||denominator.toString().length>100)return null;
+   }
+   let argument=rationalLatex(numerator,denominator);
+   if(!factor&&degree>1n)argument=(degree===2n?'\\sqrt':'\\sqrt['+degree+']')+'{'+argument+'}';
+   const coefficient=factor?rr(common,degree):[1n,1n];
+   const unit=coefficient[0]===coefficient[1];
+   const log=(unit?'':rationalLatex(...coefficient))+'\\ln\\left('+argument+'\\right)';
+   const approx=terms.reduce((sum,[p,[n,d]])=>sum+Number(n)/Number(d)*Math.log(Number(p)),fixed);
+   const result=format(constant[0]?rationalLatex(...constant)+'+'+log:log,approx,constant[0]?1:unit?4:2);
+   if(!constant[0]&&unit)result.functionCall={name:'ln',arg:argument};
+   return result;
   }
   function ratioLogs(A,B){
    if(!A||!B||!B.size)return null;
@@ -4295,22 +4447,52 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   function identities(a){
    // The expressions must have the same exact argument, not merely
    // approximately equal floating point values.
-   const square=q=>isPower(q)&&isInt(q.b,2)&&q.a.k==='f'&&q.a.args.length===1?q.a:null;
+   const flattenProduct=(q,out)=>{
+    if(q.k==='o'&&q.s==='*'){flattenProduct(q.a,out);flattenProduct(q.b,out);}
+    else out.push(q);
+   };
+   function weightedSquare(q){
+    if(q.k==='o'&&q.s==='+'&&q.a.k==='n'&&q.a.v===0)q=q.b;
+    const factors=[];flattenProduct(q,factors);
+    let coefficient=[1n,1n];const trig=[];
+    for(const factor of factors){
+     const squared=isPower(factor)&&isInt(factor.b,2);
+     const base=squared?factor.a:factor,pieces=[];
+     flattenProduct(base,pieces);
+     for(const piece of pieces){
+      if(piece.k==='f'&&['sin','cos','sinh','cosh'].includes(piece.s)&&piece.args.length===1){
+       trig.push(piece);if(squared)trig.push(piece);
+      }else{
+       const value=rationalValue(piece);if(!value)return null;
+       coefficient=rmul(coefficient,squared?rmul(value,value):value);
+      }
+     }
+    }
+    return trig.length===2&&same(trig[0],trig[1])?{trig:trig[0],coefficient}:null;
+   }
    if(a.k==='o'){
     if(a.s==='+'||a.s==='-'){
-     const A=square(a.a),B=square(a.b);
-     if(A&&B&&same(A.args[0],B.args[0])){
-      const circular=a.s==='+'&&[A.s,B.s].sort().join(',')==='cos,sin';
-      const hyperbolic=a.s==='-'&&A.s==='cosh'&&B.s==='sinh';
-      if(circular||hyperbolic){symbolic(A.args[0]);return format('1',1);}
+     const A=weightedSquare(a.a),B=A&&weightedSquare(a.b);
+     if(A&&B&&A.coefficient.every((n,i)=>n===B.coefficient[i])&&same(A.trig.args[0],B.trig.args[0])){
+      const complement=[A.trig.s,B.trig.s].sort().join(',')==='cos,sin';
+      const hyperbolic=a.s==='-'&&A.trig.s==='cosh'&&B.trig.s==='sinh';
+      const [n,d]=A.coefficient;
+      if(complement&&a.s==='-'){
+       const angle=A.trig.args[0],sign=A.trig.s==='sin'?-1n:1n;
+       const scale=div(compiled(String(sign*n)),compiled(String(d)));
+       return symbolic(mul(scale,call('cos',mul(N(2),angle))));
+      }
+      if(complement&&a.s==='+'||hyperbolic){
+       symbolic(A.trig.args[0]);
+       return format(rationalLatex(n,d),Number(n)/Number(d));
+      }
      }
     }
     if(a.s==='*'){
      const exponent=q=>isCall(q,'exp')?q.args[0]:isPower(q)&&q.a.k==='v'&&q.a.s==='e'?q.b:null;
      const A=exponent(a.a),B=exponent(a.b);
      if(A&&B)return symbolic(pow(E,add(A,B)));
-     const factors=[];function flatten(q){if(q.k==='o'&&q.s==='*'){flatten(q.a);flatten(q.b);}else factors.push(q);}
-     flatten(a);
+     const factors=[];flattenProduct(a,factors);
      if(factors.length===3){
       const S=factors.find(q=>isCall(q,'sin')),C=factors.find(q=>isCall(q,'cos')),K=factors.find(q=>q!==S&&q!==C);
       if(S&&C&&K&&same(S.args[0],C.args[0])&&isInt(K,2))return symbolic(call('sin',mul(N(2),S.args[0])));
@@ -4344,9 +4526,33 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      if(k)return format(rationalLatex(...k),Number(k[0])/Number(k[1]));
     }
    }
-   // Only try log collection on expressions containing logarithms.
-   if(isLog(a)||a.k==='o'&&JSON.stringify(a).includes('"s":"ln"')||a.k==='o'&&JSON.stringify(a).includes('"s":"log"')){
-    const m=logExpression(a);if(m)return renderLog(m);
+   const rewritten=vgTrigIdentity(a);
+   if(rewritten&&rewritten.k!=='n')return symbolic(rewritten);
+   // Cancel proportional logarithms in fractions even with Factor off.
+   const containsLog=isLog(a)||a.k==='o'&&/"s":"(?:ln|log|log10|logb)"/.test(JSON.stringify(a));
+   if(containsLog){
+    if(a.k==='o'&&a.s==='/'){
+     const ratio=ratioLogs(logExpression(a.a),logExpression(a.b));
+     if(ratio)return format(rationalLatex(...ratio),Number(ratio[0])/Number(ratio[1]));
+    }
+    const terms=logExpression(a),combined=terms&&renderLog(terms);
+    if(combined)return combined;
+    if(a.k==='o'&&(a.s==='+'||a.s==='-')){
+     const logCall=q=>isLog(q)?{argument:q.args[0],base:null}:
+      isCall(q,'log10')?{argument:q.args[0],base:N(10)}:
+      q.k==='f'&&q.s==='logb'&&q.args.length===2?{argument:q.args[0],base:q.args[1]}:null;
+     const left=logCall(a.a),right=logCall(a.b);
+     if(left&&right&&!!left.base===!!right.base){
+      const base=left.base&&symbolic(left.base);
+      if(!base||base.latex===symbolic(right.base).latex){
+       if(base&&(base.approx<=0||base.approx===1))bad();
+       if(symbolic(left.argument).approx<=0||symbolic(right.argument).approx<=0)bad();
+       const argument=(a.s==='+'?mul:div)(left.argument,right.argument);
+       try{return symbolic(base?call('logb',argument,left.base):call('ln',argument));}
+       catch(error){if(error!==unsupported&&error!==undefinedValue)throw error;}
+      }
+     }
+    }
    }
    return null;
   }
@@ -4382,6 +4588,41 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    tick,fail,Q:N,zero:()=>N(0),sum:(a,b,sign)=>sign===-1?sub(a,b):add(a,b),
    mult:mul,div,sqrt:a=>call('sqrt',a),scalarValue:bindVectorScalar,argument:vectorArgument
   });
+  const renderedRational=value=>/^-?(?:\d+|\\frac\{\d+\}\{\d+\})$/.test(value.latex)?compiled(value.latex):null;
+  const splitContent=(node,value)=>{
+   if(value.content)return value.content;
+   const split=vgExactCanonical(value.source??node,'rational-content');
+   return split?.coefficient?{value:exactFmt(split),coefficient:split.coefficient}:{value,coefficient:[1n,1n]};
+  };
+  function productPowers(a){
+   const powers=new Map();let repeated=false,withinLimit=true;
+   function collect(q,count){
+    if(!withinLimit)return;
+    if(q.k==='o'&&(q.s==='*'||q.s==='/')){
+     collect(q.a,count);collect(q.b,q.s==='/'?-count:count);
+    }else if(isPower(q)&&q.b.k==='n'&&q.b.literal!==undefined&&Number.isInteger(q.b.v)&&q.b.v>0&&q.b.v<=128){
+     collect(q.a,count*q.b.v);
+    }else if(!(q.k==='n'&&q.literal==='1')){
+     const key=JSON.stringify(q),previous=powers.get(key);
+     if(previous)repeated=true;
+     const total=(previous?.count??0)+count;
+     if(!Number.isSafeInteger(total)||Math.abs(total)>128){withinLimit=false;return;}
+     powers.set(key,{node:q,count:total});
+    }
+   }
+   vectorScalarSize(a);collect(a,1);
+   return withinLimit?{powers,repeated}:null;
+  }
+  function rebuildProduct(factors){
+   let numerator,denominator;
+   for(const {node,count} of factors){
+    if(!count)continue;
+    const term=Math.abs(count)===1?node:pow(node,N(Math.abs(count)));
+    if(count>0)numerator=numerator?mul(numerator,term):term;
+    else denominator=denominator?mul(denominator,term):term;
+   }
+   return denominator?div(numerator??N(1),denominator):numerator??N(1);
+  }
   function symbolic(a){
    tick();if(!a)fail();
    const known=canon(a);if(known)return exactFmt(known);
@@ -4416,11 +4657,45 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     if(a.s==='/'&&y.latex==='0')bad();
     const z=a.s==='+'?A+B:a.s==='-'?A-B:a.s==='*'?A*B:a.s==='/'?A/B:a.s==='^'?vgPow(A,B):NaN;
     if(!Number.isFinite(z))fail();
+    const left=renderedRational(x),right=renderedRational(y);
+    if(left&&right){const exact=canon(op(a.s,left,right));if(exact)return exactFmt(exact);}
     if(a.s==='+'){if(x.latex==='0')return y;if(y.latex==='0')return x;return format(wrap(x,1)+'+'+wrap(y,1),z,1);}
     if(a.s==='-'){if(y.latex==='0')return x;if(x.latex==='0')return format('-'+wrap(y,2),z,2);return format(wrap(x,1)+'-'+wrap(y,2),z,1);}
-    if(a.s==='*'){if(x.latex==='0'||y.latex==='0')return format('0',0);if(x.latex==='1')return y;if(y.latex==='1')return x;if(x.latex==='-1')return format('-'+wrap(y,3),z,2);return format(wrap(x,2)+'\\cdot '+wrap(y,2),z,2);}
-    if(a.s==='/'){if(y.latex==='1')return x;return format('\\frac{'+x.latex+'}{'+y.latex+'}',z);}
-    if(a.s==='^'){if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';return format(base+'^{'+y.latex+'}',z,3);}
+    if(a.s==='*'||a.s==='/'){
+     // Both original operands are defined before any cancellation.
+     const grouped=productPowers(a);
+     if(grouped?.repeated)return symbolic(rebuildProduct(grouped.powers.values()));
+    }
+    if(a.s==='*'){
+     if(x.latex==='0'||y.latex==='0')return format('0',0);
+     if(x.latex==='1')return y;if(y.latex==='1')return x;
+     const adjacent=y.functionCall;
+     const result=x.latex==='-1'?format('-'+wrap(y,3),z,2):format(wrap(x,2)+(adjacent?'':'\\cdot ')+wrap(y,2),z,2);
+     const coefficient=left?rationalValue(left):right?rationalValue(right):null;
+     if(coefficient){
+      const other=left?y:x;
+      result.content={value:other.content?.value??other,coefficient:other.content?rmul(coefficient,other.content.coefficient):coefficient};
+     }
+     return result;
+    }
+    if(a.s==='/'){
+     if(y.latex==='1')return x;if(x.latex==='0')return x;
+     const top=splitContent(a.a,x),bottom=splitContent(a.b,y);
+     const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
+     const scaled=(coefficient,value)=>value.latex==='1'?String(coefficient):coefficient===1n?value.latex:String(coefficient)+wrap(value,3);
+     const numerator=scaled(biAbs(n),top.value),denominator=scaled(d,bottom.value),sign=n<0n?'-':'';
+     return denominator==='1'?format(sign+numerator,z,n<0n?2:top.value.prec):format(sign+'\\frac{'+numerator+'}{'+denominator+'}',z);
+    }
+    if(a.s==='^'){
+     if(y.latex==='1')return x;if(y.latex==='0'&&x.latex!=='0')return format('1',1);
+     if(x.functionCall&&/^\d+$/.test(y.latex)){
+      const {name,arg,exponent=1n}=x.functionCall;
+      const power=exponent*BigInt(y.latex);
+      return {...format('\\'+name+'^{'+power+'}\\left('+arg+'\\right)',z),functionCall:{name,arg,exponent:power}};
+     }
+     const base=/^(?:[0-9]+|e|\\pi)$/.test(x.latex)?x.latex:'\\left('+x.latex+'\\right)';
+     return format(base+'^{'+y.latex+'}',z,3);
+    }
     fail();
    }
    if(a.k==='f'){
@@ -4435,11 +4710,17 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     }
     if(name==='exp')return symbolic(pow(E,a.args[0]));
     if(name==='logb')return format('\\log_{'+args[1].latex+'}\\left('+x.latex+'\\right)',n);
-    if(name==='sqrt')return format('\\sqrt{'+x.latex+'}',n);
+    if(name==='sqrt'){
+     const radicand=renderedRational(x);
+     if(radicand){const source=call('sqrt',radicand),exact=canon(source);if(exact)return {...exactFmt(exact),source};}
+     return format('\\sqrt{'+x.latex+'}',n);
+    }
     if(name==='root')return format('\\sqrt['+args[1].latex+']{'+x.latex+'}',n);
     if(name==='abs')return format('\\left|'+x.latex+'\\right|',n);
     const fn=({asin:'arcsin',acos:'arccos',atan:'arctan',asinh:'operatorname{arsinh}',acosh:'operatorname{arcosh}',atanh:'operatorname{artanh}',log:'ln',log10:'log_{10}'})[name]||name;
-    return format('\\'+fn+'\\left('+x.latex+'\\right)',n);
+    const result=format('\\'+fn+'\\left('+x.latex+'\\right)',n);
+    if(['sin','cos','tan','sec','csc','cot','ln'].includes(fn))result.functionCall={name:fn,arg:x.latex};
+    return result;
    }
    fail();
   }
@@ -4496,53 +4777,110 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    }
    return primitive(a.expr);
   }
+  // Pull identical product and quotient terms out of every nonzero component.
+  function commonProducts(parts,values){
+   const products=parts.map((a,i)=>values[i].latex==='0'?null:productPowers(a)?.powers);
+   if(products.includes(undefined))return null;
+   const nonzero=products.filter(Boolean);
+   if(!nonzero.length)return null;
+   const shared=[];
+   for(const [key,{node,count}] of nonzero[0]){
+    if(!count)continue;
+    const sign=Math.sign(count);
+    const common=Math.min(...nonzero.map(factors=>Math.max(0,sign*(factors.get(key)?.count??0))));
+    if(!common)continue;
+    const used=sign*common;
+    for(const factors of nonzero)factors.get(key).count-=used;
+    shared.push({node,count:used});
+   }
+   if(!shared.length)return null;
+   const numerator=rebuildProduct(shared.filter(item=>item.count>0));
+   const denominator=rebuildProduct(shared.filter(item=>item.count<0).map(item=>({...item,count:-item.count})));
+   const top=splitContent(numerator,renderVectorScalar(numerator));
+   const bottom=splitContent(denominator,renderVectorScalar(denominator));
+   const [n,d]=rr(top.coefficient[0]*bottom.coefficient[1],top.coefficient[1]*bottom.coefficient[0]);
+   const divisor=bottom.value.latex;
+   const scale=divisor==='1'?(n===d?'':rationalLatex(n,d)):'\\frac{'+n+'}{'+(d===1n?divisor:String(d)+wrap(bottom.value,3))+'}';
+   const prefix=scale+(top.value.latex==='1'?'':wrap(top.value,3));
+
+   if(!prefix)return null;
+   const rest=products.map(factors=>factors?rebuildProduct(factors.values()):N(0));
+   return {prefix,rest};
+  }
+  let unfactored=canonical;
   try{
    if(ast.k==='exactvector'){
-    const components=vectorMath.vector(ast.text).map(renderVectorScalar);
-    return {latex:'\\left\\langle '+components.map(q=>q.latex).join(',\\;')+'\\right\\rangle',approx:components.map(q=>q.approx),undefined:false};
+    const parts=vectorMath.vector(ast.text),components=parts.map(renderVectorScalar);
+    const tuple=values=>'\\left\\langle '+values.map(q=>q.latex).join(',\\;')+'\\right\\rangle';
+    const approx=components.map(q=>q.approx);
+    unfactored??={latex:tuple(components),approx,undefined:false};
+    const shared=factor?commonProducts(parts,components):null;
+    return shared?{latex:shared.prefix+tuple(shared.rest.map(renderVectorScalar)),approx,undefined:false}:unfactored;
    }
-   const out=symbolic(ast);return {latex:out.latex,approx:out.approx,undefined:false};
-  }catch(e){return e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null;}
+   const out=canonical||symbolic(ast);
+   unfactored={latex:out.latex,approx:out.approx,undefined:false};
+   if(factor&&ast.k==='o'&&(ast.s==='+'||ast.s==='-')){
+    const terms=[];
+    function collect(q,negative=false){
+     if(q.k==='o'&&(q.s==='+'||q.s==='-')){
+      collect(q.a,negative);collect(q.b,q.s==='-'?!negative:negative);
+     }else terms.push(negative?neg(q):q);
+    }
+    vectorScalarSize(ast);collect(ast);
+    const shared=commonProducts(terms,terms.map(renderVectorScalar));
+    if(shared){
+     const rest=renderVectorScalar(shared.rest.reduce(add));
+     const body=rest.functionCall?rest.latex:'\\left('+rest.latex+'\\right)';
+     return {latex:shared.prefix+body,approx:out.approx,undefined:false};
+    }
+   }
+   return unfactored;
+  }catch(e){return unfactored||(e===undefinedValue?{latex:'\\text{Undefined}',undefined:true}:null);}
+
  }
 
- const vgExactCache=new WeakMap();
- function vgCachedExact(ast){
+ const vgExactCache=new WeakMap(),vgFactoredCache=new WeakMap();
+ function vgCachedExact(ast,factor=false){
   if(!ast||typeof ast!=='object')return null;
-  const saved=vgExactCache.get(ast);
+  const cache=factor?vgFactoredCache:vgExactCache;
+  const saved=cache.get(ast);
   if(saved&&saved.signature===vgDefinitionSignature)return saved.result;
-  const result=vgExactScalar(ast);vgExactCache.set(ast,{signature:vgDefinitionSignature,result});return result;
+  const result=vgExactScalar(ast,factor);cache.set(ast,{signature:vgDefinitionSignature,result});return result;
  }
  function vgScalarResultLines(ast,value,settings){
-  if(!settings.exact&&!settings.decimal)return [];
-  const exact=vgCachedExact(ast);
+  const showExact=settings.exact||settings.factor;
+  if(!showExact&&!settings.decimal)return [];
+  const exact=vgCachedExact(ast,settings.factor);
   if(exact?.undefined||(!exact&&Number.isNaN(value)))return [{text:'Undefined'}];
   const lines=[];
-  if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
+  if(showExact&&exact)lines.push({latex:'='+exact.latex});
   if(settings.decimal||!exact){
    const n=exact?exact.approx:value;
    const formatted=Number.isFinite(n)?formatNumber(n):n===Infinity?'∞':n===-Infinity?'−∞':'Undefined';
    // Compare the representations, not approximate floating-point equality.
    // If the exact line already shows this same number, do not repeat it.
    const identical=!!exact&&exact.latex===formatted;
-   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+formatted});
+   if(!(showExact&&identical))lines.push({text:(identical?'= ':'≈ ')+formatted});
   }
   return lines;
  }
  const vgExactVectorCache=new Map();
  let vgExactVectorSignature=null;
  function vgVectorResultLines(text,value,settings){
-  if(!settings.exact&&!settings.decimal)return [];
+  const showExact=settings.exact||settings.factor;
+  if(!showExact&&!settings.decimal)return [];
   if(vgExactVectorSignature!==vgDefinitionSignature){vgExactVectorSignature=vgDefinitionSignature;vgExactVectorCache.clear();}
-  if(!vgExactVectorCache.has(text)){if(vgExactVectorCache.size>=256)vgExactVectorCache.clear();vgExactVectorCache.set(text,vgExactScalar({k:'exactvector',text}));}
-  let exact=vgExactVectorCache.get(text);
+  const key=(settings.factor?'1':'0')+text;
+  if(!vgExactVectorCache.has(key)){if(vgExactVectorCache.size>=256)vgExactVectorCache.clear();vgExactVectorCache.set(key,vgExactScalar({k:'exactvector',text},settings.factor));}
+  let exact=vgExactVectorCache.get(key);
   if(exact&&!exact.undefined&&(!Array.isArray(value)||exact.approx.some((x,i)=>!Number.isFinite(x)||!Number.isFinite(value[i])||Math.abs(x-value[i])>1e-9*Math.max(1,Math.abs(x),Math.abs(value[i])))))exact=null;
   if(exact?.undefined||!Array.isArray(value)||value.some(x=>!Number.isFinite(x)))return [{text:'Undefined'}];
   const lines=[];
-  if(settings.exact&&exact)lines.push({latex:'='+exact.latex});
+  if(showExact&&exact)lines.push({latex:'='+exact.latex});
   if(settings.decimal||!exact){
    const components=(exact?exact.approx:value).map(formatNumber);
    const identical=!!exact&&exact.latex==='\\left\\langle '+components.join(',\\;')+'\\right\\rangle';
-   if(!(settings.exact&&identical))lines.push({text:(identical?'= ':'≈ ')+'⟨'+components.join(', ')+'⟩'});
+   if(!(showExact&&identical))lines.push({text:(identical?'= ':'≈ ')+'⟨'+components.join(', ')+'⟩'});
   }
   return lines;
  }
@@ -4555,7 +4893,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    node.append(row);
   }
  }
- function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal};}
+ function vgRowAnswerSettings(entry){return {exact:typeof entry.exactAnswer==='boolean'?entry.exactAnswer:numberSettings.exact,decimal:typeof entry.decimalAnswer==='boolean'?entry.decimalAnswer:numberSettings.decimal,factor:entry.factorAnswer===true};}
  function vgEvaluateScalarAnswer(ast){
   try{return evaluate(ast,{x:0,y:0,z:0,t:frameTime});}
   catch(error){const exact=vgCachedExact(ast);if(exact)return exact.undefined?NaN:exact.approx;throw error;}
@@ -4569,15 +4907,23 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   }
  }
 
+function vgRenderTrigPreview(node,entry){
+ const {base,domain}=vgSplitDomain(entry.text);
+ if(domain||topLevelEquality(base)>=0)return;
+ const preview=vgTrigPreview(compiled(base));
+ if(!preview)return;
+ const answer=document.createElement('div');answer.className='vg-scalar-answer';
+ typeset(answer,'='+astLatex(preview));node.append(answer);
+}
 function refreshValueRows(){
  for(const e of expressions){if(e.updateSlider)e.updateSlider();}
  for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
-  try{if(resolvedKind(e)==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
-   else if(['vector3','vector2'].includes(resolvedKind(e)))vgRenderVectorResult(r,e);
-   else if(resolvedKind(e)==='matrix'){
+  try{const kind=resolvedKind(e);if(kind==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
+   else if(['vector3','vector2'].includes(kind))vgRenderVectorResult(r,e);
+   else if(kind==='matrix'){
     const m=evaluate(compiled(e.text),{x:0,y:0,z:0,t:frameTime});r.textContent=m.map(row=>'[ '+row.map(formatNumber).join('   ')+' ]').join('\n')
-   }else r.textContent='';}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
+   }else{r.textContent='';if(['symbolic','func2','scalar2','cloud3'].includes(kind))vgRenderTrigPreview(r,e);}}catch(ex){r.textContent='';if(/converge|Divergent|Limit|Integral|Series|bounds|terms/.test(ex.message))r.textContent=ex.message;}
  }
 }
 function validateRow(e,err){
@@ -4591,7 +4937,7 @@ function validateRow(e,err){
   }else if(kind==='vdef'||kind.startsWith('vector')||kind.startsWith('field')||kind.startsWith('curve')){
    const vec=evalVector(e.text,{x:1,y:2,z:3,t:frameTime});if(vec.some(n=>!Number.isFinite(n)))throw Error('Vector is undefined');
   }else if(kind==='inequality2'||kind==='inequality3'){vgRegion(e.text);
-  }else if(kind!=='definition'&&kind!=='matrix'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')vgEvaluateScalarAnswer(ast);}
+  }else if(kind!=='definition'&&kind!=='matrix'&&kind!=='symbolic'){const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));if(kind==='value')vgEvaluateScalarAnswer(ast);}
   err.style.display='none';return true;
  }catch(ex){err.textContent=ex.message;err.style.display='block';return false}
 }
@@ -4707,7 +5053,7 @@ function formatNumber(input){
  const decimals=numberSettings.decimals,abs=Math.abs(n),limit=Math.pow(10,-decimals);
  // Ordinary numbers never exceed the chosen decimal place limit. Use
  // scientific notation for very small or very large numbers instead.
- if(abs<limit||abs>=1e6){return n.toExponential(numberSettings.scientific).replace(/\.?0+(e[+-]?\d+)$/,'$1').replace('e+','e+');}
+ if(abs<limit||abs>=1e6){return n.toExponential(numberSettings.scientific).replace(/\.?0+(e[+-]?\d+)$/,'$1').replace('e','E');}
  const fixed=n.toFixed(decimals),rounded=fixed.includes('.')?fixed.replace(/\.?0+$/,''):fixed;
  return rounded==='-0'?'0':rounded;
 }
@@ -6960,13 +7306,16 @@ function compute(){let box=$('calcresult'),o=$('op').value,p=scope(),res='',plot
 
 function astLatex(a){
  if(!a)return '';
- if(a.k==='n')return String(Number(a.v.toPrecision(9)));
- if(a.k==='v')return a.s==='pi'?'\\pi':a.s;
+ if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(9)));
+ if(a.k==='v')return Object.hasOwn(greekSymbols,a.s)?greekSymbols[a.s]:a.s;
  if(a.k==='f')return '\\'+(a.s==='log10'?'log':a.s)+'\\left('+a.args.map(astLatex).join(',')+'\\right)';
  let A=astLatex(a.a),B=astLatex(a.b);
  if(a.s==='^')return '\\left('+A+'\\right)^{'+B+'}';
  if(a.s==='/')return '\\frac{'+A+'}{'+B+'}';
- if(a.s==='*')return A+'\\cdot '+B;
+ if(a.s==='*'){
+  if(a.a.k==='n'&&['v','f'].includes(a.b.k))return (a.a.v===1?'':a.a.v===-1?'-':A)+B;
+  return A+'\\cdot '+B;
+ }
  return '\\left('+A+(a.s==='+'?'+':'-')+B+'\\right)';
 }
 function calcMathFormula(o,dx,dy,dz,derivs){
@@ -7142,7 +7491,7 @@ function movePoint(hit,dx,dy){
   }
  }
  hit.point.coord=coord.slice();
- const fmtCoord=n=>Number(n.toPrecision(8)),parts=coord.slice(0,point.dimension).map(fmtCoord);
+ const fmtCoord=n=>vgNumberText(Number(n.toPrecision(8))),parts=coord.slice(0,point.dimension).map(fmtCoord);
  entry.text=(point.label?point.label+'=':'')+'('+parts.join(',')+')';
  rebuildDefinitions();
  const box=($('expressions').querySelector('[data-id="'+entry.id+'"]')||$('constants').querySelector('[data-id="'+entry.id+'"]'));
@@ -7221,6 +7570,7 @@ function validateProject(doc){
   if(!Array.isArray(rows)||rows.length>2000)throw new Error('Invalid expression or constant list.');
   for(const e of rows){
    if(!e||!Number.isSafeInteger(e.id)||e.id<0||e.id>=Number.MAX_SAFE_INTEGER-2001||seen.has(e.id)||typeof e.text!=='string'||e.text.length>20000||typeof e.color!=='string'||typeof e.show!=='boolean')throw new Error('Invalid or duplicate expression entry.');
+   if(e.factorAnswer!=null&&typeof e.factorAnswer!=='boolean')throw Error('Invalid Factor setting.');
    if(e.extrema!=null&&typeof e.extrema!=='boolean')throw new Error('Invalid Extrema setting.');
    if(e.extremaLabelOverrides!=null&&(!Array.isArray(e.extremaLabelOverrides)||e.extremaLabelOverrides.some(p=>
     !p||!['Minimum','Maximum','Saddle'].includes(p.type)||!Array.isArray(p.coord)||p.coord.length<1||p.coord.length>3||!p.coord.every(Number.isFinite))))throw new Error('Invalid extrema labels.');

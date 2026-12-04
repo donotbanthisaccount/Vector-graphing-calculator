@@ -38,6 +38,26 @@ assert(same(exactProjection.approx,value));
 assert.match(exactProjection.latex,/144\+\\pi\^\{2\}/);
 assert(window.katex.renderToString(exactProjection.latex,{throwOnError:true}));
 assert.equal(vgVectorResultLines(helixProjection,value,{exact:true,decimal:false})[0].latex,'='+exactProjection.latex);
+const reduced=vgExactScalar({k:'exactvector',text:helixProjection},true);
+assert.equal(reduced.latex,'\\frac{2}{3\\left(144+\\pi^{2}\\right)}\\left(108\\sqrt{3}+\\pi^{2}\\right)\\left\\langle 0,\\;3,\\;\\frac{\\pi}{4}\\right\\rangle');
+assert(same(reduced.approx,value));
+assert(window.katex.renderToString(reduced.latex,{throwOnError:true}));
+const unitHelix='\\hat{r(1)}';
+const expandedUnit=vgExactScalar({k:'exactvector',text:unitHelix});
+assert.equal(expandedUnit.latex,'\\left\\langle \\frac{6\\cos\\left(1\\right)}{\\sqrt{37}},\\;\\frac{6\\sin\\left(1\\right)}{\\sqrt{37}},\\;\\frac{1}{\\sqrt{37}}\\right\\rangle');
+assert(same(expandedUnit.approx,evalVector(unitHelix,{})));
+assert(window.katex.renderToString(expandedUnit.latex,{throwOnError:true}));
+const factoredUnit=vgExactScalar({k:'exactvector',text:unitHelix},true);
+assert.equal(factoredUnit.latex,'\\frac{2}{\\sqrt{37}}\\left\\langle 3\\cos\\left(1\\right),\\;3\\sin\\left(1\\right),\\;\\frac{1}{2}\\right\\rangle');
+assert(same(factoredUnit.approx,evalVector(unitHelix,{})));
+assert(window.katex.renderToString(factoredUnit.latex,{throwOnError:true}));
+for(const raw of ['(3*sin(1))^2+(3*cos(1))^2','9*cos(1)^2+9*sin(1)^2','(3*cos(1))*(3*cos(1))+(3*sin(1))*(3*sin(1))']){
+ assert.equal(vgExactScalar(compiled(raw)).latex,'9',raw);
+}
+for(const raw of ['4*sin(1)^2+9*cos(1)^2','9*sin(1)^2+9*cos(2)^2']){
+ const exact=vgExactScalar(compiled(raw));
+ assert.notEqual(exact.latex,'9',raw);assert(near(exact.approx,E(raw)),raw);
+}
 expressions.at(-1).text='\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),\\exp t\\rangle';
 rebuildDefinitions();
 for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0>,proj(r(pi/2),r(pi/3)))','proj(<ln(2),sqrt(e),1>,<1,2,3>)','cross(r(pi/2),r(pi/3))','\\hat{r(pi/2)}','<cos(pi/32),exp(pi/5),ln(2)>']){
@@ -47,18 +67,37 @@ for(const raw of [helixProjection,'2*proj(r(pi/2),r(pi/3))+<1,0,0>','proj(<0,1,0
  assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
  assert.equal(vgVectorResultLines(raw,numeric,{exact:true,decimal:false})[0].latex,'='+result.latex,raw);
 }
+const factored=vgExactScalar({k:'exactvector',text:helixProjection},true);
+assert(factored.latex.startsWith('\\frac{1}{9+e^{\\pi}}'),factored.latex);
+assert(window.katex.renderToString(factored.latex,{throwOnError:true}));
+const exponentialProjection=evalVector(helixProjection,{});
+assert(same(factored.approx,exponentialProjection));
+assert.equal(vgVectorResultLines(helixProjection,exponentialProjection,{factor:true})[0].latex,'='+factored.latex);
+assert(!vgVectorResultLines(helixProjection,exponentialProjection,{exact:true})[0].latex.startsWith('=\\frac{1}{'));
 for(const raw of ['comp(r(pi/2),r(pi/3))','|r(pi/2)|','r(pi/2) DOT r(pi/3)','comp(<ln(2),sqrt(e),1>,<1,2,3>)']){
  const result=vgExactScalar(compiled(raw));
  assert(result&&!result.undefined&&near(result.approx,E(raw)),raw);
  assert(window.katex.renderToString(result.latex,{throwOnError:true}),raw);
 }
+expressions.push({id:7,text:'\\vec{q}(t)=\\langle \\sin t\\cos t,\\frac{1}{\\ln t},\\sqrt[3]{t^2+t}\\rangle'});
+rebuildDefinitions();
+const screenshot='\\hat{q(2)}',number=evalVector(screenshot,{});
+const compact=vgExactScalar({k:'exactvector',text:screenshot},true);
+assert.match(compact.latex,/\\sin\^\{2\}\\left\(2\\right\)\\cos\^\{2\}/);
+assert.match(compact.latex,/\\frac\{1\}\{\\ln\^\{2\}/);
+assert(!compact.latex.includes('\\cdot'),compact.latex);
+assert(same(compact.approx,number));
+assert(window.katex.renderToString(compact.latex,{throwOnError:true}));
+const sharedPower=vgExactScalar({k:'exactvector',text:'<sin(2)^2/ln(2),sin(2)^3/ln(2),0>'},true);
+assert.equal(sharedPower.latex,'\\frac{1}{\\ln\\left(2\\right)}\\sin^{2}\\left(2\\right)\\left\\langle 1,\\;\\sin\\left(2\\right),\\;0\\right\\rangle');
+assert(same(sharedPower.approx,evalVector('<sin(2)^2/ln(2),sin(2)^3/ln(2),0>',{})));
 assert(vgExactScalar({k:'exactvector',text:'proj(<0,0,0>,r(pi/3))'})?.undefined);
 assert.equal(vgExactScalar({k:'exactvector',text:'proj(r(x),r(pi/3))'}),null);
 assert(near(vgExactScalar(compiled('comp(v,u)')).approx,36/5));
 assert(same(evalVector('proj(<2,0>,<4,6>)+proj(<0,1>,<4,6>)',{}),[4,6,0]));
 assert(Number.isNaN(E('comp(<0,0>,<1,2>)')));
 assert.throws(()=>evalVector('proj(<0,0>,<1,2>)',{}),/nonzero/);
-assert(same(evalVector('proj(<1e-80,0>,<4,6>)',{}),[4,0,0]));
+assert(same(evalVector('proj(<1E-80,0>,<4,6>)',{}),[4,0,0]));
 assert.equal(E('D_{<2,1>}(x^2+3y)',{x:4,y:1,z:0}),19);
 assert.equal(E('D_{\\vec{v}} f(x,y)',{x:4,y:1,z:0}),36);
 assert.equal(E('D_v f',{x:4,y:1,z:0}),36);
