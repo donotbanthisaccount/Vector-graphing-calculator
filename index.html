@@ -651,7 +651,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 </div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced · rendering engines</summary>
 
-<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label></div></details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button class="help-restore" id="expandHelp" type="button" title="Show graph instructions" aria-label="Show graph instructions" hidden>+</button><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
+<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto · 2D Canvas</option><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto · 2D Canvas</option><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto · 2D Canvas</option><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto · 2D Canvas</option><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label></div></details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button class="help-restore" id="expandHelp" type="button" title="Show graph instructions" aria-label="Show graph instructions" hidden>+</button><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
 </div>
 <script>
 (()=>{class u0{constructor(e,t,a){this.lexer=void 0,this.start=void 0,this.end=void 0,this.lexer=e,this.start=t,this.end=a}static range(e,t){return t?!e||!e.loc||!t.loc||e.loc.lexer!==t.loc.lexer?null:new u0(e.loc.lexer,e.loc.start,t.loc.end):e&&e.loc}}class m0{constructor(e,t){this.text=void 0,this.loc=void 0,this.noexpand=void 0,this.treatAsRelax=void 0,this.text=e,this.loc=t}range(e,t){return new m0(t,u0.range(this,e))}}class M{constructor(e,t){this.name=void 0,this.position=void 0,this.length=void 0,this.rawMessage=void 0;var a="KaTeX parse error: "+e,n,s,u=t&&t.loc;if(u&&u.start<=u.end){var h=u.lexer.input;n=u.start,s=u.end,n===h.length?a+=" at end of input: ":a+=" at position "+(n+1)+": ";var c=h.slice(n,s).replace(/[^]/g,"$&̲"),p;n>15?p="…"+h.slice(n-15,n):p=h.slice(0,n);var g;s+15<h.length?g=h.slice(s,s+15)+"…":g=h.slice(s),a+=p+c+g}var y=new Error(a);return y.name="ParseError",y.__proto__=M.prototype,y.position=n,n!=null&&s!=null&&(y.length=s-n),y.rawMessage=e,y}}M.prototype.__proto__=Error.prototype;var fa=function(e,t){return e===void 0?t:e},pa=/([A-Z])/g,va=function(e){return e.replace(pa,"-$1").toLowerCase()},ga={"&":"&amp;",">":"&gt;","<":"&lt;",'"':"&quot;","'":"&#x27;"},ba=/[&><"']/g;function ya(r){return String(r).replace(ba,e=>ga[e])}var vr=function r(e){return e.type==="ordgroup"||e.type==="color"?e.body.length===1?r(e.body[0]):e:e.type==="font"?r(e.body):e},xa=function(e){var t=vr(e);return t.type==="mathord"||t.type==="textord"||t.type==="atom"},wa=function(e){if(!e)throw new Error("Expected non-null, but got "+String(e));return e},ka=function(e){var t=/^[\x00-\x20]*([^\\/#?]*?)(:|&#0*58|&#x0*3a|&colon)/i.exec(e);return t?t[2]!==":"||!/^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(t[1])?null:t[1].toLowerCase():"_relative"},V={deflt:fa,escape:ya,hyphenate:va,getBaseElem:vr,isCharacterBox:xa,protocolFromUrl:ka},ze={displayMode:{type:"boolean",description:"Render math in display mode, which puts the math in display style (so \\int and \\sum are large, for example), and centers the math on the page on its own line.",cli:"-d, --display-mode"},output:{type:{enum:["htmlAndMathml","html","mathml"]},description:"Determines the markup language of the output.",cli:"-F, --format <type>"},leqno:{type:"boolean",description:"Render display math in leqno style (left-justified tags)."},fleqn:{type:"boolean",description:"Render display math flush left."},throwOnError:{type:"boolean",default:!0,cli:"-t, --no-throw-on-error",cliDescription:"Render errors (in the color given by --error-color) instead of throwing a ParseError exception when encountering an error."},errorColor:{type:"string",default:"#cc0000",cli:"-c, --error-color <color>",cliDescription:"A color string given in the format 'rgb' or 'rrggbb' (no #). This option determines the color of errors rendered by the -t option.",cliProcessor:r=>"#"+r},macros:{type:"object",cli:"-m, --macro <def>",cliDescription:"Define custom macro of the form '\\foo:expansion' (use multiple -m arguments for multiple macros).",cliDefault:[],cliProcessor:(r,e)=>(e.push(r),e)},minRuleThickness:{type:"number",description:"Specifies a minimum thickness, in ems, for fraction lines, `\\sqrt` top lines, `{array}` vertical lines, `\\hline`, `\\hdashline`, `\\underline`, `\\overline`, and the borders of `\\fbox`, `\\boxed`, and `\\fcolorbox`.",processor:r=>Math.max(0,r),cli:"--min-rule-thickness <size>",cliProcessor:parseFloat},colorIsTextColor:{type:"boolean",description:"Makes \\color behave like LaTeX's 2-argument \\textcolor, instead of LaTeX's one-argument \\color mode change.",cli:"-b, --color-is-text-color"},strict:{type:[{enum:["warn","ignore","error"]},"boolean","function"],description:"Turn on strict / LaTeX faithfulness mode, which throws an error if the input uses features that are not supported by LaTeX.",cli:"-S, --strict",cliDefault:!1},trust:{type:["boolean","function"],description:"Trust the input, enabling all HTML features such as \\url.",cli:"-T, --trust"},maxSize:{type:"number",default:1/0,description:"If non-zero, all user-specified sizes, e.g. in \\rule{500em}{500em}, will be capped to maxSize ems. Otherwise, elements and spaces can be arbitrarily large",processor:r=>Math.max(0,r),cli:"-s, --max-size <n>",cliProcessor:parseInt},maxExpand:{type:"number",default:1e3,description:"Limit the number of macro expansions to the specified number, to prevent e.g. infinite macro loops. If set to Infinity, the macro expander will try to fully expand as in LaTeX.",processor:r=>Math.max(0,r),cli:"-e, --max-expand <n>",cliProcessor:r=>r==="Infinity"?1/0:parseInt(r)},globalGroup:{type:"boolean",cli:!1}};function Sa(r){if(r.default)return r.default;var e=r.type,t=Array.isArray(e)?e[0]:e;if(typeof t!="string")return t.enum[0];switch(t){case"boolean":return!1;case"string":return"";case"number":return 0;case"object":return{}}}class dt{constructor(e){this.displayMode=void 0,this.output=void 0,this.leqno=void 0,this.fleqn=void 0,this.throwOnError=void 0,this.errorColor=void 0,this.macros=void 0,this.minRuleThickness=void 0,this.colorIsTextColor=void 0,this.strict=void 0,this.trust=void 0,this.maxSize=void 0,this.maxExpand=void 0,this.globalGroup=void 0,e=e||{};for(var t in ze)if(ze.hasOwnProperty(t)){var a=ze[t];this[t]=e[t]!==void 0?a.processor?a.processor(e[t]):e[t]:Sa(a)}}reportNonstrict(e,t,a){var n=this.strict;if(typeof n=="function"&&(n=n(e,t,a)),!(!n||n==="ignore")){if(n===!0||n==="error")throw new M("LaTeX-incompatible input and strict mode is set to 'error': "+(t+" ["+e+"]"),a);n==="warn"?typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to 'warn': "+(t+" ["+e+"]")):typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to "+("unrecognized '"+n+"': "+t+" ["+e+"]"))}}useStrictBehavior(e,t,a){var n=this.strict;if(typeof n=="function")try{n=n(e,t,a)}catch{n="error"}return!n||n==="ignore"?!1:n===!0||n==="error"?!0:n==="warn"?(typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to 'warn': "+(t+" ["+e+"]")),!1):(typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to "+("unrecognized '"+n+"': "+t+" ["+e+"]")),!1)}isTrusted(e){if(e.url&&!e.protocol){var t=V.protocolFromUrl(e.url);if(t==null)return!1;e.protocol=t}var a=typeof this.trust=="function"?this.trust(e):this.trust;return!!a}}class O0{constructor(e,t,a){this.id=void 0,this.size=void 0,this.cramped=void 0,this.id=e,this.size=t,this.cramped=a}sup(){return y0[Ma[this.id]]}sub(){return y0[za[this.id]]}fracNum(){return y0[Aa[this.id]]}fracDen(){return y0[Ta[this.id]]}cramp(){return y0[Ba[this.id]]}text(){return y0[Da[this.id]]}isTight(){return this.size>=2}}var ft=0,Te=1,ee=2,B0=3,le=4,f0=5,te=6,n0=7,y0=[new O0(ft,0,!1),new O0(Te,0,!0),new O0(ee,1,!1),new O0(B0,1,!0),new O0(le,2,!1),new O0(f0,2,!0),new O0(te,3,!1),new O0(n0,3,!0)],Ma=[le,f0,le,f0,te,n0,te,n0],za=[f0,f0,f0,f0,n0,n0,n0,n0],Aa=[ee,B0,le,f0,te,n0,te,n0],Ta=[B0,B0,f0,f0,n0,n0,n0,n0],Ba=[Te,Te,B0,B0,f0,f0,n0,n0],Da=[ft,Te,ee,B0,ee,B0,ee,B0],R={DISPLAY:y0[ft],TEXT:y0[ee],SCRIPT:y0[le],SCRIPTSCRIPT:y0[te]},nt=[{name:"latin",blocks:[[256,591],[768,879]]},{name:"cyrillic",blocks:[[1024,1279]]},{name:"armenian",blocks:[[1328,1423]]},{name:"brahmic",blocks:[[2304,4255]]},{name:"georgian",blocks:[[4256,4351]]},{name:"cjk",blocks:[[12288,12543],[19968,40879],[65280,65376]]},{name:"hangul",blocks:[[44032,55215]]}];function Ca(r){for(var e=0;e<nt.length;e++)for(var t=nt[e],a=0;a<t.blocks.length;a++){var n=t.blocks[a];if(r>=n[0]&&r<=n[1])return t.name}return null}var Ae=[];nt.forEach(r=>r.blocks.forEach(e=>Ae.push(...e)));function gr(r){for(var e=0;e<Ae.length;e+=2)if(r>=Ae[e]&&r<=Ae[e+1])return!0;return!1}var _0=80,Na=function(e,t){return"M95,"+(622+e+t)+`
@@ -4951,26 +4951,42 @@ function installMathKeys(){
   input.setRangeText(snippet,start,end,'end');let cursor=start+offset;input.setSelectionRange(cursor,cursor);input.dispatchEvent(new Event('input',{bubbles:true}));const box=input.closest('.expr');if(box?.dataset.editorMode==='easy')box.querySelector('.math-live')?.focus();else input.focus();
  };host.append(btn)}
 }
-const renderCategories={surfaces:'Surfaces',lines:'Lines & parametric curves',vectors:'Vectors & vector fields',points:'Points & implicit samples',axes:'Cube, axes & grid',volume:'3D volumetric clouds',heatmap:'2D scalar heatmaps'};
-const renderDefaults=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,'gpu']));
+const renderDefaults={surfaces:'gpu',lines:'auto',vectors:'auto',points:'auto',axes:'auto',volume:'gpu',heatmap:'gpu'};
+function vgLoadRenderModes(saved){
+ const entries=Object.entries(renderDefaults);
+ // Older projects serialized every default as GPU. Adopt the new defaults
+ // for that profile; recover other saved CPU and GPU choices as written.
+ if(entries.every(([key])=>saved?.[key]==='gpu'))return {...renderDefaults};
+ return Object.fromEntries(entries.map(([key,fallback])=>{
+  const preference=saved?.[key];
+  return [key,preference==='cpu'||preference==='gpu'?preference:fallback];
+ }));
+}
+function vgRenderOverrides(modes){
+ return Object.fromEntries(Object.entries(modes).filter(([key,preference])=>preference!==renderDefaults[key]));
+}
+function vgPrefersGPU(category,view=mode){
+ const preference=renderModes[category];
+ return preference==='gpu'||preference==='auto'&&view==='3d';
+}
 let renderModes={...renderDefaults};
 function setupRenderControls(){
- for(const [key,label] of Object.entries(renderCategories)){
+ for(const key of Object.keys(renderDefaults)){
   const el=document.getElementById('renderMode-'+key);
   if(!el)continue;
-  el.value=renderModes[key]==='cpu'?'cpu':'gpu';
+  el.value=renderModes[key];
   el.addEventListener('change',()=>{renderModes[key]=el.value;gpuGeometry.resetFrame();schedule();save()});
  }
  const advanced=document.getElementById('rendererAdvanced');
  advanced?.addEventListener('toggle',()=>{if(advanced.open)requestAnimationFrame(()=>{$('graphMenu').scrollTop=$('graphMenu').scrollHeight})});
 }
-function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,numberSettings,renderModes}}
+function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
 function save(){
  const status=$('vgSaveWarning');
  try{localStorage.setItem('vectorgraph-v1',JSON.stringify(projectSnapshot()));if(status)status.hidden=true;}
  catch(ex){if(status){status.hidden=false;status.textContent='Autosave failed. Export a project file to preserve your work.';}console.warn('VectorGraph autosave failed:',ex.message);}
 }
-function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
+function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=vgLoadRenderModes(s.renderModes);expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
  cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
@@ -5125,14 +5141,14 @@ function visibleAxisTicks2D(axis,targetPx){
 }
 function draw2Axes(){
  const ox=project2(0,0)[0],oy=project2(0,0)[1];
- const numbers=[];
+ const numbers=[],grid=[],ticks=[],axes=[];
  const axisX=Math.max(0,Math.min(CW,ox)),axisY=Math.max(0,Math.min(CH,oy));
  ctx.save();ctx.font='12px ui-monospace,monospace';
  const xt=visibleAxisTicks2D('x',65),yt=visibleAxisTicks2D('y',55);
  let lastRight=-Infinity;
  for(const x of xt){
-  const px=project2(x,0)[0];if(gridLinesOn)line(px,0,px,CH,'#dfe7f0',1);
-  if(axesOn&&oy>=0&&oy<CH)line(px,oy-3,px,oy+3,'#7c8ea7',1);
+  const px=project2(x,0)[0];if(gridLinesOn)grid.push([px,0,px,CH]);
+  if(axesOn&&oy>=0&&oy<CH)ticks.push([px,oy-3,px,oy+3]);
   if(!axisNumbersOn)continue;
   const val=formatNumber(x),textW=ctx.measureText(val).width,tx=Math.max(4,Math.min(CW-textW-3,px-textW/2));
   if(tx<lastRight+5)continue;lastRight=tx+textW;
@@ -5140,16 +5156,22 @@ function draw2Axes(){
  }
  let lastY=Infinity;
  for(const y of yt){
-  const py=project2(0,y)[1];if(gridLinesOn)line(0,py,CW,py,'#dfe7f0',1);
-  if(axesOn&&ox>=0&&ox<CW)line(ox-3,py,ox+3,py,'#7c8ea7',1);
+  const py=project2(0,y)[1];if(gridLinesOn)grid.push([0,py,CW,py]);
+  if(axesOn&&ox>=0&&ox<CW)ticks.push([ox-3,py,ox+3,py]);
   if(!axisNumbersOn||Math.abs(y)<1e-12)continue;
   const text=formatNumber(y),px=Math.max(4,Math.min(CW-ctx.measureText(text).width-3,axisX+8)),ty=Math.max(13,Math.min(CH-4,py-5));
   if(lastY-ty<15)continue;lastY=ty;
   numbers.push([text,px,ty]);
  }
  if(axesOn){
-  if(ox>=0&&ox<CW)line(ox,0,ox,CH,'#7c8ea7',1.5);
-  if(oy>=0&&oy<CH)line(0,oy,CW,oy,'#7c8ea7',1.5);
+  if(ox>=0&&ox<CW)axes.push([ox,0,ox,CH]);
+  if(oy>=0&&oy<CH)axes.push([0,oy,CW,oy]);
+ }
+ for(const [segments,color,width] of [[grid,'#dfe7f0',1],[ticks,'#7c8ea7',1],[axes,'#7c8ea7',1.5]]){
+  if(!segments.length)continue;
+  beginGraphPath();
+  for(const [x1,y1,x2,y2] of segments){moveGraphPath(x1,y1);lineGraphPath(x2,y2);}
+  strokeGraphPath(color,width);
  }
  ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))]);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18]);}
  return numbers;
@@ -5249,7 +5271,7 @@ function vgQueueAxisLabelsGPU(needsVolumeMask){
  }
 }
 function vgCanUseGPULabels(plottable){
- if(!vgAxisLabels.length||renderModes.axes!=='gpu')return false;
+ if(!vgAxisLabels.length||!vgPrefersGPU('axes'))return false;
  // In mixed CPU/GPU scenes, the GPU depth buffer cannot see CPU objects.
  // Preserve the old depth-aware label pass rather than drawing over them.
  for(const {entry:e,kind} of plottable){
@@ -5258,7 +5280,7 @@ function vgCanUseGPULabels(plottable){
   else if(['func2','implicit2','curve3'].includes(kind))category='lines';
   else if(['vector3','field3','field2'].includes(kind))category='vectors';
   else if(kind==='point')category='points';
-  if(category&&renderModes[category]!=='gpu')return false;
+  if(category&&!vgPrefersGPU(category))return false;
  }
  return gpuGeometry.ready();
 }
@@ -5635,31 +5657,48 @@ function vgAdaptiveGraphSegments(sample,width,height,breaks=[]){
  if(!(width>0&&height>0))return [];
  const n=Math.min(4096,Math.max(1,Math.ceil(width/4))),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
  const edges=breaks.length?[...new Set([...breaks,...Array.from({length:n+1},(_,i)=>width*i/n)])].sort((a,b)=>a-b):null;
+ const positions=(lo,hi)=>[lo,lo+(hi-lo)/4,lo+(hi-lo)/2,lo+3*(hi-lo)/4,hi];
+ const finish=(ps,lo,hi,depth)=>{
+  if(ps.includes(null))return true;
+  let count=0;
+  for(const p of ps)if(p.valid)count++;
+  if(!count)return true;
+  if(count===5){
+   const y0=ps[0].sy,change=(ps[4].sy-y0)/4;
+   const error=Math.max(Math.abs(ps[1].sy-(y0+change)),Math.abs(ps[2].sy-(y0+2*change)),Math.abs(ps[3].sy-(y0+3*change)));
+   if(error<=.65){out.push([ps[0],ps[4]]);return true;}
+   if(ps.every(p=>p.sy< -24)||ps.every(p=>p.sy>height+24))return true;
+   if(depth>=8||hi-lo<=.015625){if(error<=1.5)out.push([ps[0],ps[4]]);return true;}
+  }else if(depth>=8||hi-lo<=.015625){
+   // Keep finite domain transitions for boundary markers; do not bridge gaps.
+   for(let k=0;k<4;k++){
+    const u=ps[k],v=ps[k+1];
+    if(u.valid!==v.valid||u.valid&&v.valid&&Math.abs(v.sy-u.sy)<=height*1.5)out.push([u,v]);
+   }
+   return true;
+  }
+  return false;
+ };
  let left=sample(0);
- for(let i=0;i<(edges?edges.length-1:n);i++){
-  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n,cache=new Map([[a,left]]);
-  left=sample(b);cache.set(b,left);
+ const intervals=edges?edges.length-1:n;
+ for(let i=0;i<intervals;i++){
+  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n;
+  const xs=positions(a,b),right=sample(b);
+  const ps=[left,sample(xs[1]),sample(xs[2]),sample(xs[3]),right];
+  left=right;
+  // The coarse samples already resolve smooth regions. Allocate a sample
+  // cache only when an interval actually needs to be subdivided.
+  if(finish(ps,a,b,0))continue;
+  const cache=new Map(xs.map((x,j)=>[x,ps[j]]));
   const at=x=>{if(cache.has(x))return cache.get(x);if(cache.size>=limit)return null;const p=sample(x);cache.set(x,p);return p;};
   const inspect=(lo,hi,depth)=>{
-   const mid=lo+(hi-lo)/2,xs=[lo,lo+(hi-lo)/4,mid,lo+3*(hi-lo)/4,hi],ps=xs.map(at);
-   if(ps.some(p=>p===null))return;
-   const count=ps.filter(p=>p.valid).length;
-   if(!count)return;
-   if(count===5){
-    const ys=ps.map(p=>p.sy);
-    const err=Math.max(...ys.slice(1,4).map((y,k)=>Math.abs(y-(ys[0]+(ys[4]-ys[0])*(k+1)/4))));
-    if(err<=.65){out.push([ps[0],ps[4]]);return;}
-    if(ys.every(y=>y< -24)||ys.every(y=>y>height+24))return;
-    if(depth>=8||hi-lo<=.015625){if(err<=1.5)out.push([ps[0],ps[4]]);return;}
-   }else if(depth>=8||hi-lo<=.015625){
-    // Keep finite domain transitions for boundary markers; do not bridge gaps.
-    for(let k=0;k<4;k++){const u=ps[k],v=ps[k+1];if(u.valid!==v.valid||u.valid&&v.valid&&Math.abs(v.sy-u.sy)<=height*1.5)out.push([u,v]);}
-    return;
-   }
+   if(finish(positions(lo,hi).map(at),lo,hi,depth))return;
+   const mid=lo+(hi-lo)/2;
    if(mid===lo||mid===hi)return;
    inspect(lo,mid,depth+1);inspect(mid,hi,depth+1);
   };
-  inspect(a,b,0);
+  const mid=xs[2];
+  if(mid!==a&&mid!==b){inspect(a,mid,1);inspect(mid,b,1);}
  }
  return out;
 }
@@ -5674,7 +5713,9 @@ function vgClipGraphSegment(a,b,height){
  return [at(u),at(v)];
 }
 // Preserve isolated zeros of affine bases even when no regular sample lands on them.
+const vgZeroPowerRootCache=new WeakMap();
 function vgZeroPowerRoots(ast){
+ if(vgZeroPowerRootCache.has(ast))return vgZeroPowerRootCache.get(ast);
  const roots=new Set(),axes=['x','t'],at=x=>vgCoords(x,0,0,x),fixed=at(0);
  function visit(node){
   const power=node.k==='o'&&node.s==='^'?[node.a,node.b]:node.k==='f'&&node.s==='pow'?node.args:null;
@@ -5691,21 +5732,22 @@ function vgZeroPowerRoots(ast){
   if(node.k==='f')node.args.forEach(visit);
  }
  visit(ast);
- return roots;
+ vgZeroPowerRootCache.set(ast,roots);return roots;
 }
 function vgFunctionGraph(e,is3){
  const segments=[],ends=[];
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
+ const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
  const roots=new Map();
  for(const x of vgZeroPowerRoots(ast)){
-  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*screenX();
+  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*scaleX;
   if(sx>=0&&sx<=CW)roots.set(sx,x);
  }
  const sample=sx=>{
-  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX());
-  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
+  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/scaleX);
+  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):CH/2-(y-pan.y)*scaleY;
   return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};
  };
  const addEnd=(sx,x,y,sy,strict)=>{
@@ -6326,18 +6368,18 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
   if(kind==='point'){const p=pointFromExpression(e);if(p&&p.coord.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])){const q=project3(...p.coord),r=vgPointSize(e)/2;geo.disk(q,r+1.25,opacity);}}
   if((kind==='func2'||kind==='implicit2')&&!extends3D(e)){
    const graph=kind==='func2'?vgFunctionGraph(e,true):{segments:vgImplicitSegments(e,kind,true),ends:[]};
-   const gpu=renderModes.lines==='gpu'&&!gpuGeometry.failed;
+   const gpu=vgPrefersGPU('lines','3d')&&!gpuGeometry.failed;
    for(const [a,b] of graph.segments)geo.segment(a,b,vgLineWeight(e,kind==='func2'?2.5:2.4),opacity,gpu);
    for(const {q} of graph.ends)geo.disk(q,4.2,opacity);
   }
   if(kind==='curve3'||kind==='curve2'){
-   for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,renderModes.lines==='gpu'&&!gpuGeometry.failed);
+   for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,vgPrefersGPU('lines','3d')&&!gpuGeometry.failed);
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
    for(const [a0,b0] of vectorArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
-    const width=vgLineWeight(e,field?1.6:3),gpu=renderModes.vectors==='gpu'&&!gpuGeometry.failed;
+    const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
     for(const [p,q] of arrowSegments(a,b,width))geo.segment(p,q,width,opacity,gpu);
     if(!field)geo.disk(a,3,opacity);
    }
@@ -6939,7 +6981,7 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
  }
 };
 let gpuCapture=null,recordedPath=[],pathCursor=null;
-function useGPU(category){return renderModes[category]==='gpu'&&gpuGeometry.ready()}
+function useGPU(category){return vgPrefersGPU(category)&&gpuGeometry.ready()}
 function withGPU(category,callback){const before=gpuCapture;gpuCapture=useGPU(category)?category:null;try{return callback()}finally{gpuCapture=before}}
 function beginGraphPath(){recordedPath=[];pathCursor=null;if(!gpuCapture)ctx.beginPath()}
 function moveGraphPath(x,y,z){if(gpuCapture){pathCursor=[x,y,z];return}ctx.moveTo(x,y)}
@@ -7278,7 +7320,8 @@ function draw(){
  vgPaintPointLabels();
  const warning=$('vgRenderWarning');if(warning){warning.hidden=!renderErrors.length;warning.textContent=renderErrors.length?'Graph error ('+renderErrors.length+'): '+renderErrors[0]:'';}
  refreshBoundsInputs();updateCloudLegend(legend,plottable,mode==='2d');
- const geometrySummary=Object.values(renderModes).some(s=>s==='gpu')?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):'CPU geometry';
+ const categories=mode==='2d'?['axes','lines','points','vectors']:['axes','lines','points','vectors','surfaces'];
+ const geometrySummary=categories.some(key=>vgPrefersGPU(key))?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):mode==='2d'?'Canvas 2D geometry':'CPU geometry';
  $('hud').textContent=(mode==='3d'?`3D · orbit ${Math.round(yaw*180/Math.PI)}° / ${Math.round(pitch*180/Math.PI)}°`:`2D · zoom ${Math.round(scale*100)}%`)+` · x ${formatNumber(axisZoom.x)}× y ${formatNumber(axisZoom.y)}× z ${formatNumber(axisZoom.z)}× · ${geometrySummary}`+(gpuStatus?' · '+gpuStatus:'');
 }
 
@@ -7456,13 +7499,13 @@ function zoomBy(mult){
  else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
 }
 function moveConstrained(dx,dy){
- const keys=activeAxisNames().length<=2?activeAxisNames():[],u=unit();
+ const axes=activeAxisNames(),keys=axes.length<=2?axes:[];
  if(mode==='2d'){
   if(!keys.length||keys.includes('x'))pan.x-=dx/screenX();
   if(!keys.length||keys.includes('y'))pan.y+=dy/screenY();
   return;
  }
- const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const u=unit(),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const projections={x:[-cy*u/viewHalf('x'),sy*sp*u/viewHalf('x')],y:[sy*u/viewHalf('y'),cy*sp*u/viewHalf('y')],z:[0,-cp*u/viewHalf('z')]};
  if(keys.length===1){const [a,b]=projections[keys[0]],value=(a*dx+b*dy)/(a*a+b*b||1);pan[keys[0]]-=value;return;}
  if(keys.length===2){const [a,b]=projections[keys[0]],[c,d]=projections[keys[1]],det=a*d-b*c;
@@ -7586,7 +7629,7 @@ function validateProject(doc){
  for(const k of ['pan','axisZoom'])if(view[k]!=null){if(!obj(view[k]))throw Error('Invalid camera '+k);numbers(view[k],['x','y','z']);}
  numbers(optionalObject('numberSettings'),['decimals','scientific']);
  const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
- const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
+ const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['auto','cpu','gpu'].includes(value))throw Error('Invalid render mode.');
  for(const e of [...w.expressions,...w.constants]){
   numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod','animationRate']);
   if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
