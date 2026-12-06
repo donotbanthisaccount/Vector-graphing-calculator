@@ -5,7 +5,7 @@ const core=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m
 const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 const math=core.slice(0,core.indexOf('function addExpr('));
 const projection=take('let lastUnitKey=','function line(');
-const surfaces=take('function entryAlpha(','function extruded2DPolygons(');
+const surfaces=take('function entryAlpha(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
 const roots=take('function zeroSetAST(','function vgImplicitGrid(');
 const implicit=take('const implicitMeshCache=','function drawCloudPoint(');
 // Exercise the expressions used by the world-space shader with the same
@@ -49,12 +49,25 @@ assert.equal(surfaceMesh(entry('z=100'),'surface',true).polygons.length,0);
 assert.equal(surfaceMesh(entry('x+y+z=18'),'implicit3',true).polygons.length,0);
 const curved=surfaceMesh(entry('z=x^2-y^2'),'surface',true);
 assert(!curved.plane&&curved.polygons.length>1);
-assert.equal(surfaceMesh(entry('y=sin(x)'),'func2',true),null);
+const stripEntry=entry('y=sin(x)-5');
+const strip=surfaceMesh(stripEntry,'func2',true);
+assert(!strip.plane&&strip.gridStyle===2&&strip.polygons.length>1,'Curved extrusions use the world-space surface path');
+assert(points(strip).every(inside));
+assert(strip.polygons.every(({p})=>p[0][2]===bounds('z')[0]&&p[3][2]===bounds('z')[1]),'Each strip spans the visible Z range');
+assert.deepEqual(surfaceMesh(stripEntry,'func2',false).polygons,strip.polygons,'Canvas and WebGL share the extrusion mesh');
+const visibleStrip=surfaceMesh({...stripEntry,_vgDomain:vgPredicate('x>0')},'func2',true);
+assert(points(visibleStrip).length&&points(visibleStrip).every(p=>p[0]>0),'Extrusion preserves restrictions');
 const canvasPlane=surfaceMesh(entry('z=x+y'),'surface',false);
 assert(!canvasPlane.plane&&canvasPlane.polygons.length>1,'Canvas preserves painter ordering between individual cells');
 
 const e=entry('xyz=1'),mesh=surfaceMesh(e,'implicit3',true);
 assert(!mesh.plane&&mesh.polygons.length>100);
+assert.equal(mesh.gridStyle,2,'Implicit surfaces have a world-space grid');
+const gridMesh=surfaceMesh(entry('0=z'),'implicit3',true);
+const gridFace=gridMesh.polygons[0].p,grid=surfaceGridLines(gridFace,gridMesh);
+assert.equal(grid.length,2,'A horizontal implicit face gets two grid directions');
+assert(grid[0].segments.every(([[x],[otherX]])=>near(x,otherX)));
+assert(grid[1].segments.every(([[,y],[,otherY]])=>near(y,otherY)));
 assert(points(mesh).every(([x,y,z])=>near(x*y*z,1,1e-6)),'Implicit vertices are roots');
 const vertices=points(mesh);
 assert(new Set(vertices).size<vertices.length/2,'Neighboring tetrahedra reuse root vertices');
