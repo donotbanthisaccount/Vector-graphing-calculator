@@ -625,7 +625,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 </div><div class="foot">Numerical results may be approximate.</div>
 </aside>
 <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes: on</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers: on</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid: on</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
+<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes: on</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers: on</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid: on</button><button class="btn" id="graphTheme" type="button" aria-pressed="false">Dark graph</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
 <div class="cloud-setting"><div class="setting-label"><label for="cubeSize" class="visually-hidden">Cube size</label></div><input id="cubeSize" max="0.38" min="0.14" step="0.005" type="range" value="0.285"/></div></div>
 <div class="viewport-settings" title="Near/far face perspective; larger numbers approach orthographic projection"><div class="vp-head"><strong>Perspective</strong><output id="cameraDistanceValue">9× cube radius</output></div><div class="cloud-setting"><div class="setting-label"><label for="cameraDistance" class="visually-hidden">Camera distance</label></div><input id="cameraDistance" type="range" min="3.2" max="60" step="0.2" value="9"/></div></div>
 </div>
@@ -5169,16 +5169,24 @@ function visibleAxisTicks2D(axis,targetPx){
  const ticks=[];for(let i=first;i<=last&&ticks.length<180;i++)ticks.push(Number((i*step).toPrecision(13)));
  return ticks;
 }
+const graphThemeKey='vectorgraph-graph-theme';
+let darkGraph=false;
+try{darkGraph=localStorage.getItem(graphThemeKey)==='dark'}catch{}
+const graphDarkBackground='#101827';
+const lightAxisColors=['#c64e65','#138d66','#4375cb'];
+const darkAxisColors=['#ff8196','#5de5ad','#8bb9ff'];
+function graphAxisColors(){return darkGraph?darkAxisColors:lightAxisColors}
 function draw2Axes(){
+ const [xColor,yColor]=graphAxisColors();
  const ox=project2(0,0)[0],oy=project2(0,0)[1];
- const numbers=[],grid=[],ticks=[],axes=[];
+ const numbers=[],grid=[],xTicks=[],yTicks=[];
  const axisX=Math.max(0,Math.min(CW,ox)),axisY=Math.max(0,Math.min(CH,oy));
  ctx.save();ctx.font='12px ui-monospace,monospace';
  const xt=visibleAxisTicks2D('x',65),yt=visibleAxisTicks2D('y',55);
  let lastRight=-Infinity;
  for(const x of xt){
   const px=project2(x,0)[0];if(gridLinesOn)grid.push([px,0,px,CH]);
-  if(axesOn&&oy>=0&&oy<CH)ticks.push([px,oy-3,px,oy+3]);
+  if(axesOn&&oy>=0&&oy<CH)xTicks.push([px,oy-3,px,oy+3]);
   if(!axisNumbersOn)continue;
   const val=formatNumber(x),textW=ctx.measureText(val).width,tx=Math.max(4,Math.min(CW-textW-3,px-textW/2));
   if(tx<lastRight+5)continue;lastRight=tx+textW;
@@ -5187,28 +5195,28 @@ function draw2Axes(){
  let lastY=Infinity;
  for(const y of yt){
   const py=project2(0,y)[1];if(gridLinesOn)grid.push([0,py,CW,py]);
-  if(axesOn&&ox>=0&&ox<CW)ticks.push([ox-3,py,ox+3,py]);
+  if(axesOn&&ox>=0&&ox<CW)yTicks.push([ox-3,py,ox+3,py]);
   if(!axisNumbersOn||Math.abs(y)<1e-12)continue;
   const text=formatNumber(y),px=Math.max(4,Math.min(CW-ctx.measureText(text).width-3,axisX+8)),ty=Math.max(13,Math.min(CH-4,py-5));
   if(lastY-ty<15)continue;lastY=ty;
   numbers.push([text,px,ty]);
  }
  if(axesOn){
-  if(ox>=0&&ox<CW)axes.push([ox,0,ox,CH]);
-  if(oy>=0&&oy<CH)axes.push([0,oy,CW,oy]);
+  if(ox>=0&&ox<CW)yTicks.push([ox,0,ox,CH]);
+  if(oy>=0&&oy<CH)xTicks.push([0,oy,CW,oy]);
  }
- for(const [segments,color,width] of [[grid,'#dfe7f0',1],[ticks,'#7c8ea7',1],[axes,'#7c8ea7',1.5]]){
+ for(const [segments,color,width] of [[grid,darkGraph?'rgba(255,255,255,.28)':'#dfe7f0',1],[xTicks,xColor,1.5],[yTicks,yColor,1.5]]){
   if(!segments.length)continue;
   beginGraphPath();
   for(const [x1,y1,x2,y2] of segments){moveGraphPath(x1,y1);lineGraphPath(x2,y2);}
   strokeGraphPath(color,width);
  }
- ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))]);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18]);}
+ ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))],xColor);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18],yColor);}
  return numbers;
 }
 function draw2AxisNumbers(numbers){
  if(!numbers.length)return;
- ctx.save();ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#71839b';
+ ctx.save();ctx.font='12px ui-monospace,monospace';ctx.fillStyle=darkGraph?'#dbe6f5':'#71839b';
  for(const [text,x,y] of numbers)ctx.fillText(text,x,y);
  ctx.restore();
 }
@@ -5228,14 +5236,14 @@ function draw3Axes(){
    const u=[i,j,0],v=[i,j,0];if(axis===0){u[0]=0;v[0]=1;u[1]=i;v[1]=i;u[2]=j;v[2]=j;}
    if(axis===1){u[0]=i;v[0]=i;u[1]=0;v[1]=1;u[2]=j;v[2]=j;}
    if(axis===2){u[0]=i;v[0]=i;u[1]=j;v[1]=j;u[2]=0;v[2]=1;}
-   const a=corner(...u),b=corner(...v);lineProjected(a,b,'rgba(92,112,140,.62)',1.15);
+   const a=corner(...u),b=corner(...v);lineProjected(a,b,darkGraph?'#ffffff':'rgba(92,112,140,.62)',1.15);
   }
  }
  // The xy grid follows z=0 while visible; otherwise use the nearest box face.
  const gridZ=Math.max(Z[0],Math.min(Z[1],0));
- if(gridLinesOn)for(const x of axisTicks('x')){const a=project3(x,Y[0],gridZ),b=project3(x,Y[1],gridZ);lineProjected(a,b,'rgba(175,187,204,.47)',.7)}
- if(gridLinesOn)for(const y of axisTicks('y')){const a=project3(X[0],y,gridZ),b=project3(X[1],y,gridZ);lineProjected(a,b,'rgba(175,187,204,.47)',.7)}
- const colors=['#c64e65','#138d66','#4375cb'];
+ if(gridLinesOn)for(const x of axisTicks('x')){const a=project3(x,Y[0],gridZ),b=project3(x,Y[1],gridZ);lineProjected(a,b,darkGraph?'rgba(255,255,255,.36)':'rgba(175,187,204,.47)',.7)}
+ if(gridLinesOn)for(const y of axisTicks('y')){const a=project3(X[0],y,gridZ),b=project3(X[1],y,gridZ);lineProjected(a,b,darkGraph?'rgba(255,255,255,.36)':'rgba(175,187,204,.47)',.7)}
+ const colors=graphAxisColors();
  for(const spec of vgAxisGeometry()){
   spec.color=colors[spec.index];const {index,lo,hi}=spec,a=project3(...lo),b=project3(...hi);
   if(axesOn)lineProjected(a,b,spec.color,2.3,-.00005);
@@ -7268,6 +7276,7 @@ function draw(){
  implicitJobs.wanted.clear();
  if(!(CW>0&&CH>0)||!canvas.width||!canvas.height)return;
  ctx.clearRect(0,0,CW,CH);
+ if(darkGraph){ctx.fillStyle=graphDarkBackground;ctx.fillRect(0,0,CW,CH)}
  gpuGeometry.resetFrame();
  vgAxisLabels=[];vgAxisLabelMasks=[];
  drawnPointHits=[];
@@ -7623,7 +7632,7 @@ function pure2DVectorSVG(){
   ctx.fillText=function(text,x,y){if(Number.isFinite(x)&&Number.isFinite(y))items.push(`<text x="${fmt(x)}" y="${fmt(y)}" fill="${svgEscape(ctx.fillStyle)}" font-size="12" font-family="ui-monospace,monospace">${svgEscape(text)}</text>`);};
   gpuCapture='svg';draw();
  }finally{gpuGeometry.line=oldLine;gpuGeometry.disk=oldDisk;gpuGeometry.polygon=oldPoly;gpuGeometry.present=oldPresent;withGPU=oldWithGPU;ctx.fillText=oldText;gpuCapture=oldCapture;schedule()}
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${fmt(CW)} ${fmt(CH)}"><rect width="100%" height="100%" fill="#fff"/><defs><clipPath id="plot"><rect width="${fmt(CW)}" height="${fmt(CH)}"/></clipPath></defs><g clip-path="url(#plot)">${items.join('')}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${fmt(CW)} ${fmt(CH)}"><rect width="100%" height="100%" fill="${darkGraph?graphDarkBackground:'#fff'}"/><defs><clipPath id="plot"><rect width="${fmt(CW)}" height="${fmt(CH)}"/></clipPath></defs><g clip-path="url(#plot)">${items.join('')}</g></svg>`;
 }
 function exportSVG(){
  const active=[...expressions,...constants].filter(e=>e.show&&e.text.trim());
@@ -7690,6 +7699,13 @@ let helpCollapsed=false;function applyHelp(){const el=$('graphHelp');el.classLis
  $('minimizeHelp').setAttribute('aria-expanded',String(!helpCollapsed));$('expandHelp').hidden=!helpCollapsed}
 $('minimizeHelp').onclick=()=>{helpCollapsed=true;applyHelp()};$('expandHelp').onclick=()=>{helpCollapsed=false;applyHelp()};applyHelp();window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
 function updateGraphVisibility(){for(const [id,name,on] of [['axes','Axes',axesOn],['axisNumbers','Numbers',axisNumbersOn],['gridLines','Grid',gridLinesOn]]){const b=$(id);b.textContent=name+': '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));}}
+$('graphTheme').setAttribute('aria-pressed',String(darkGraph));
+$('graphTheme').onclick=()=>{
+ darkGraph=!darkGraph;
+ $('graphTheme').setAttribute('aria-pressed',String(darkGraph));
+ try{localStorage.setItem(graphThemeKey,darkGraph?'dark':'light')}catch{}
+ schedule();
+};
 initial();updateGraphVisibility();setupRenderControls();rebuildDefinitions();installMathKeys();
 let boundsEditTimer=null;
 for(const a of ['x','y','z'])for(const side of ['min','max']){
