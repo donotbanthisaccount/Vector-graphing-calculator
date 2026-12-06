@@ -328,7 +328,7 @@ body.dark-ui .expr .math-live:hover,body.dark-ui .expr .math-live:focus{backgrou
 .graph-settings-menu{width:min(430px,calc(100% - 30px));max-height:calc(100% - 78px)}
 @media(max-width:510px){.quick-view-grid{grid-template-columns:1fr}}
 /* Underlying bright theme continues to be available via the toggle. */
-body.dark-ui{--bg:#05070c;--panel:#0b101a;--panel2:#141c29;--line:#2d3b52;--text:#ecf3ff;--muted:#91a6c1;--accent:#6ba8fb;--good:#64d7bc;--bad:#ff8899;background:var(--bg);color:var(--text);color-scheme:dark}
+body.dark-ui{--bg:#05070c;--panel:#0b101a;--panel2:#101724;--line:#2d3b52;--text:#ecf3ff;--muted:#91a6c1;--accent:#6ba8fb;--good:#64d7bc;--bad:#ff8899;background:var(--bg);color:var(--text);color-scheme:dark}
 body.dark-ui .sidebar,body.dark-ui .head,body.dark-ui .scroll,body.dark-ui .section,body.dark-ui .foot{background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:none}
 body.dark-ui .sidebar{border-right:1px solid #30405a}
 body.dark-ui .brand h1{color:#edf5ff}
@@ -341,7 +341,7 @@ body.dark-ui .btn.primary{background:#3979c5;color:white;border-color:#5a97e6}
 body.dark-ui .toggle{background:#253147;border-color:#33445e}
 body.dark-ui .toggle button{color:#b1c7e3}
 body.dark-ui .toggle button.active{background:#4a6fa9;color:white;box-shadow:0 1px 5px #0005}
-body.dark-ui .expr{background:#172133;border-color:#2b3a53;color:#edf5ff}
+body.dark-ui .expr{background:#101724;border-color:#2b3a53;color:#edf5ff}
 body.dark-ui .expr-main{color:#e7f1ff}
 body.dark-ui .math-view,body.dark-ui .math-live,body.dark-ui .math-area,body.dark-ui .constant-math{color:#e9f4ff}
 body.dark-ui .math-view .katex,body.dark-ui .constant-math .katex{color:inherit}
@@ -358,7 +358,7 @@ body.dark-ui .expression-style .style-close{background:#314461;color:#e4f0ff}
 body.dark-ui .expression-style input[type=color]{background:#1b293d;border-color:#496081}
 body.dark-ui .graph-settings-menu{background:#0c121df5;border-color:#3e516d;box-shadow:0 16px 36px #0008}
 body.dark-ui .graph-settings-menu .sectiontitle{background:#0c121d}
-body.dark-ui .graph-settings-menu .viewport-settings,body.dark-ui .graph-settings-menu .opacity-settings,body.dark-ui .graph-settings-menu .new-settings{background:#202d42;border-color:#3b4d69;color:#e9f2ff}
+body.dark-ui .graph-settings-menu .viewport-settings,body.dark-ui .graph-settings-menu .opacity-settings,body.dark-ui .graph-settings-menu .new-settings{background:#151e2c;border-color:#3b4d69;color:#e9f2ff}
 body.dark-ui .graph-settings-menu .vp-head strong,body.dark-ui .graph-settings-menu .setting-label,body.dark-ui .graph-settings-menu label,body.dark-ui .render-advanced summary,body.dark-ui .graph-settings-menu .fieldlabel{color:#dce9ff}
 body.dark-ui .graph-settings-menu .vp-head small,body.dark-ui .graph-settings-menu .setting-label output,body.dark-ui .graph-settings-menu .density-bound,body.dark-ui .graph-settings-menu .subtext,body.dark-ui .graph-settings-menu .render-advanced-note{color:#a0b5cd}
 body.dark-ui .graph-settings-menu .vp-bound-header,body.dark-ui .graph-settings-menu .vp-bound-row b{color:#a9c9e9}
@@ -568,12 +568,21 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .vg-graph-overlay.collapsed .legend-field-row>span:first-child{display:none}
 .vg-graph-overlay.collapsed .legend-field-row{grid-template-columns:1fr}
 .vg-graph-overlay.collapsed .legend-fields{margin:0}
+</style>
+<style>
+.head .graph-palette{position:absolute;inset-inline-end:8px;top:100%;z-index:1;width:min(330px,calc(100% - 16px));max-height:65dvh;overflow:auto;margin:0;background:var(--sidebar-surface,var(--panel));color:var(--sidebar-ink,var(--text));box-shadow:0 10px 28px #0005}
+.graph-palette-fields input[type=color]{box-sizing:border-box;width:36px;min-width:36px;height:26px;padding:2px}
+body .sidebar,body .sidebar :is(.head,.scroll,.section,.foot){background-color:var(--sidebar-surface,var(--panel))}
+body .sidebar .expr{background-color:var(--sidebar-rows,#fff)}
+body.dark-ui .sidebar .expr{background-color:var(--sidebar-rows,var(--panel2))}
+body .sidebar.custom-ink :is(.brand h1,.sectiontitle h2,.expr-main,.math-live,.math-view,.fieldlabel,.examples,.examples select,.btn,.constant-tile,.exp-text,.subtext,.syntax-guide,.syntax-guide summary){color:var(--sidebar-ink)}
 </style></head>
 <body class="dark-ui">
 <div class="app">
 <aside class="sidebar" id="sidebar">
 <div class="head">
-<div class="brand"><div class="row" style="gap:9px"><div><h1>VectorGraph <span class="chip">v1.0.3 · OFFLINE</span></h1></div></div><div class="brand-actions"><button class="btn ghost" id="themeToggle" type="button" aria-label="Toggle dark mode" aria-pressed="true" title="Switch light and dark interface">☾ Dark</button><button type="button" class="sidebar-button" id="collapseSidebar" aria-label="Collapse sidebar" title="Collapse sidebar (M)">☰ <kbd>M</kbd></button></div></div>
+<div class="brand"><div class="row" style="gap:9px"><div><h1>VectorGraph <span class="chip">v1.0.3 · OFFLINE</span></h1></div></div><div class="brand-actions"><button class="btn ghost" id="themeToggle" type="button" aria-label="Theme colors" aria-expanded="false" aria-controls="graphPalette" title="Click to edit colors. Double-click to switch light and dark with default colors.">☾ Dark</button><button type="button" class="sidebar-button" id="collapseSidebar" aria-label="Collapse sidebar" title="Collapse sidebar (M)">☰ <kbd>M</kbd></button></div></div>
+<div class="graph-palette" id="graphPalette" hidden><div class="graph-palette-fields"><label>Sidebar<input type="color" data-graph-color="sidebar"></label><label>Expression rows<input type="color" data-graph-color="rows"></label><label>Sidebar text<input type="color" data-graph-color="text"></label><label>Graph background<input type="color" data-graph-color="background"></label><label>Grid<input type="color" data-graph-color="grid"></label><label>Cube<input type="color" data-graph-color="cube"></label><label>X axis<input type="color" data-graph-color="x"></label><label>Y axis<input type="color" data-graph-color="y"></label><label>Z axis<input type="color" data-graph-color="z"></label><label>Tick labels<input type="color" data-graph-color="numbers"></label></div><button class="btn" id="resetGraphPalette" type="button">Reset colors</button></div>
 
 </div>
 <div class="scroll">
@@ -630,7 +639,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 </div><div class="foot">Numerical results may be approximate.</div>
 </aside>
 <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes: on</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers: on</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid: on</button><button class="btn" id="graphTheme" type="button" aria-expanded="false" aria-controls="graphPalette" title="Double-click to switch light and dark when using default colors">Graph colors</button></div><div class="graph-palette" id="graphPalette" hidden><div class="graph-palette-fields"><label>Background<input type="color" data-graph-color="background"></label><label>Grid<input type="color" data-graph-color="grid"></label><label>Cube<input type="color" data-graph-color="cube"></label><label>X axis<input type="color" data-graph-color="x"></label><label>Y axis<input type="color" data-graph-color="y"></label><label>Z axis<input type="color" data-graph-color="z"></label><label>Tick labels<input type="color" data-graph-color="numbers"></label></div><button class="btn" id="resetGraphPalette" type="button">Reset colors</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
+<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes: on</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers: on</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid: on</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
 <div class="cloud-setting"><div class="setting-label"><label for="cubeSize" class="visually-hidden">Cube size</label></div><input id="cubeSize" max="0.38" min="0.14" step="0.005" type="range" value="0.285"/></div></div>
 <div class="viewport-settings" title="Near/far face perspective; larger numbers approach orthographic projection"><div class="vp-head"><strong>Perspective</strong><output id="cameraDistanceValue">9× cube radius</output></div><div class="cloud-setting"><div class="setting-label"><label for="cameraDistance" class="visually-hidden">Camera distance</label></div><input id="cameraDistance" type="range" min="3.2" max="60" step="0.2" value="9"/></div></div>
 </div>
@@ -5174,14 +5183,14 @@ function visibleAxisTicks2D(axis,targetPx){
  const ticks=[];for(let i=first;i<=last&&ticks.length<180;i++)ticks.push(Number((i*step).toPrecision(13)));
  return ticks;
 }
-const graphThemeKey='vectorgraph-graph-theme';
+const themeKey='vectorgraph-ui-theme';
 const graphPaletteKey='vectorgraph-graph-palette';
-const lightGraphColors={background:'#ffffff',grid:'#afbbcc',cube:'#5c708c',x:'#c64e65',y:'#138d66',z:'#4375cb',numbers:'#71839b'};
-const darkGraphColors={background:'#05070c',grid:'#ffffff',cube:'#ffffff',x:'#ff8196',y:'#5de5ad',z:'#8bb9ff',numbers:'#dbe6f5'};
-let darkGraph=false;
+const lightGraphColors={background:'#ffffff',grid:'#afbbcc',cube:'#5c708c',x:'#c64e65',y:'#138d66',z:'#4375cb',numbers:'#71839b',sidebar:'#ffffff',rows:'#ffffff',text:'#24354c'};
+const darkGraphColors={background:'#05070c',grid:'#ffffff',cube:'#ffffff',x:'#ff8196',y:'#5de5ad',z:'#8bb9ff',numbers:'#dbe6f5',sidebar:'#0b101a',rows:'#101724',text:'#ecf3ff'};
+let darkGraph=true;
 const graphColorOverrides={};
 try{
- darkGraph=localStorage.getItem(graphThemeKey)==='dark';
+ darkGraph=localStorage.getItem(themeKey)!=='light';
  const stored=JSON.parse(localStorage.getItem(graphPaletteKey));
  for(const key of Object.keys(lightGraphColors)){
   if(typeof stored?.[key]==='string'&&/^#[0-9a-f]{6}$/i.test(stored[key]))graphColorOverrides[key]=stored[key].toLowerCase();
@@ -7719,7 +7728,22 @@ let helpCollapsed=false;function applyHelp(){const el=$('graphHelp');el.classLis
  $('minimizeHelp').setAttribute('aria-expanded',String(!helpCollapsed));$('expandHelp').hidden=!helpCollapsed}
 $('minimizeHelp').onclick=()=>{helpCollapsed=true;applyHelp()};$('expandHelp').onclick=()=>{helpCollapsed=false;applyHelp()};applyHelp();window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
 function updateGraphVisibility(){for(const [id,name,on] of [['axes','Axes',axesOn],['axisNumbers','Numbers',axisNumbersOn],['gridLines','Grid',gridLinesOn]]){const b=$(id);b.textContent=name+': '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));}}
-const graphColorButton=$('graphTheme'),graphPalette=$('graphPalette');
+const graphColorButton=$('themeToggle'),graphPalette=$('graphPalette');
+const sidebarColorProperties={sidebar:'--sidebar-surface',rows:'--sidebar-rows',text:'--sidebar-ink'};
+function applySidebarColors(){
+ const sidebar=$('sidebar');
+ for(const [key,property] of Object.entries(sidebarColorProperties)){
+  sidebar.style.setProperty(property,graphColorOverrides[key]??'');
+ }
+ sidebar.classList.toggle('custom-ink',Boolean(graphColorOverrides.text));
+}
+function applyTheme(){
+ document.body.classList.toggle('dark-ui',darkGraph);
+ document.body.classList.toggle('theme-light',!darkGraph);
+ graphColorButton.textContent=darkGraph?'☾ Dark':'☀ Light';
+}
+applyTheme();
+applySidebarColors();
 const graphColorInputs=[...graphPalette.querySelectorAll('[data-graph-color]')];
 function showGraphPalette(show){
  graphPalette.hidden=!show;
@@ -7733,10 +7757,12 @@ graphColorButton.ondblclick=()=>{
  if(Object.keys(graphColorOverrides).length)return;
  darkGraph=!darkGraph;
  showGraphPalette(false);
- try{localStorage.setItem(graphThemeKey,darkGraph?'dark':'light')}catch{}
+ applyTheme();
+ try{localStorage.setItem(themeKey,darkGraph?'dark':'light')}catch{}
  schedule();
 };
 function saveGraphPalette(){
+ applySidebarColors();
  try{localStorage.setItem(graphPaletteKey,JSON.stringify(graphColorOverrides))}catch{}
  schedule();
 }
@@ -7746,6 +7772,12 @@ for(const input of graphColorInputs)input.oninput=()=>{
  else graphColorOverrides[key]=input.value;
  saveGraphPalette();
 };
+document.addEventListener('click',event=>{
+ if(!graphPalette.hidden&&!graphPalette.contains(event.target)&&!graphColorButton.contains(event.target))showGraphPalette(false);
+});
+graphPalette.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){showGraphPalette(false);graphColorButton.focus()}
+});
 $('resetGraphPalette').onclick=()=>{
  for(const key of Object.keys(graphColorOverrides))delete graphColorOverrides[key];
  showGraphPalette(true);
@@ -7770,12 +7802,5 @@ $('decimals').onchange=()=>{numberSettings.decimals=clampInt($('decimals').value
 $('sciDigits').onchange=()=>{numberSettings.scientific=clampInt($('sciDigits').value,0,3,3);schedule();renderRows();save()};
 updateVectorFieldSettings();$('cameraDistance').value=cameraDistance;$('cameraDistanceValue').textContent=formatNumber(cameraDistance)+'× cube radius';$('span').value=span;$('mesh').value=quality;$('zeroSlice').checked=showZeroSlice;$('cloudDensity').value=cloudDensity;$('cloudOpacity').value=cloudOpacity;$('cloudThreshold').value=cloudThreshold;$('frameTime').value=frameTime;$('vectorLengthScale').value=vectorLengthScale;$('vectorLengthLabel').textContent=vectorLengthScale.toFixed(2)+'×';updateCloudControls();updateDensityLabel();$('cubeSize').value=cubeSize;$('cubeSizeValue').textContent=Math.round(cubeSize*200)+'%';renderRows();renderConstants();updateMode();updateCalcFields();initializeSettingEditors();setupSidebar();resize();
 </script>
-<script id="v14-theme">(()=>{
- const button=document.getElementById('themeToggle');
- const key='vectorgraph-ui-theme';
- const requested=(()=>{try{return localStorage.getItem(key)}catch{return null}})();
- const setTheme=dark=>{document.body.classList.toggle('dark-ui',dark);document.body.classList.toggle('theme-light',!dark);button.textContent=dark?'☾ Dark':'☀ Light';button.setAttribute('aria-pressed',String(dark));};
- setTheme(requested!=='light');
- button.addEventListener('click',()=>{const dark=!document.body.classList.contains('dark-ui');setTheme(dark);try{localStorage.setItem(key,dark?'dark':'light')}catch{}});
-})();</script></body>
+</body>
 </html>
