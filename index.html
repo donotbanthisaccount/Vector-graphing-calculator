@@ -576,6 +576,10 @@ body.dark-ui .vg-graph-overlay .help-restore{color:#e0edff}
 body .sidebar,body .sidebar :is(.head,.scroll,.section,.foot){background-color:var(--sidebar-surface,var(--panel))}
 body .sidebar .expr{background-color:var(--sidebar-rows,#fff)}
 body.dark-ui .sidebar .expr{background-color:var(--sidebar-rows,var(--panel2))}
+.graph-row-error{margin:4px 8px 4px 55px;padding:5px 8px;border-radius:5px;background:#fff0f1;color:#a12538;font-size:12px;overflow-wrap:anywhere}
+body.dark-ui .graph-row-error{background:#301925;color:#ffacb9}
+.constant-tile:has(>.graph-row-error:not([hidden])){height:auto;max-height:none}
+.constant-tile>.graph-row-error{margin:4px}
 body.theme-light{--text:#000}
 body:is(.theme-light,.custom-ink) .sidebar :is(.brand h1,.brand .chip,.sectiontitle h2,.expr-main,.math-live,.math-view,.fieldlabel,.examples,.examples summary,.examples select,.btn,.constant-tile,.exp-text,.subtext,.syntax-guide,.syntax-guide summary,.mathkey,.sidebar-button,.sidebar-button kbd,.foot),
 body:is(.theme-light,.custom-ink) .sidebar-reopen,
@@ -592,7 +596,6 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </div>
 <div class="scroll">
 <p id="vgSaveWarning" class="notice" role="status" aria-live="polite" hidden></p>
-<p id="vgRenderWarning" class="notice" role="status" aria-live="polite" hidden></p>
 <section class="section constants-section"><div class="sectiontitle"><h2>Constants</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearConstants" type="button" title="Clear constants">Clear</button><button class="btn ghost" id="addConstants" type="button" aria-label="Add constant" title="Add constant">+</button></div></div>
 <div aria-label="Compact constant expressions" id="constants"></div></section>
 <section class="section expression-section">
@@ -3910,7 +3913,8 @@ function renderRows(focusId=null,constantMode=false){
     else if(e.key==='Escape'){e.preventDefault();box.classList.remove('editing');input.blur()}
   };
   input.onblur=()=>{setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null}},110)};
-  box.append(line,result,err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
+  const graphError=document.createElement('div');graphError.className='graph-row-error';graphError.role='status';graphError.hidden=true;
+  box.append(line,result,err,graphError);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
   if(focusId===entry.id)enterExpressionEdit(box,input);
  });
 }
@@ -7325,6 +7329,20 @@ function drawExtrema(plottable){
  }
 }
 
+let previousGraphErrors=new Set();
+function showGraphRowErrors(errors){
+ for(const id of new Set([...previousGraphErrors,...errors.keys()])){
+  const row=document.querySelector(`.expr[data-id="${id}"]`);
+  if(!row)continue;
+  const error=row.querySelector('.graph-row-error'),validation=row.querySelector('.exprerror');
+  const message=errors.get(id);
+  const duplicate=validation.style.display==='block'&&validation.textContent===message;
+  error.hidden=!message||duplicate;
+  const text=error.hidden?'':'Graph error: '+message;
+  if(error.textContent!==text)error.textContent=text;
+ }
+ previousGraphErrors=new Set(errors.keys());
+}
 function draw(){
  drawPending=false;
  implicitJobs.wanted.clear();
@@ -7333,8 +7351,8 @@ function draw(){
  gpuGeometry.resetFrame();
  vgAxisLabels=[];vgAxisLabelMasks=[];
  drawnPointHits=[];
- let active=[...expressions,...constants].filter(e=>e.show&&e.text.trim()),plottable=[],renderErrors=[];
- const report=(e,ex)=>renderErrors.push((e.text||'Graph').slice(0,45)+': '+(ex?.message||String(ex)));
+ let active=[...expressions,...constants].filter(e=>e.show&&e.text.trim()),plottable=[],renderErrors=new Map();
+ const report=(entry,error)=>renderErrors.set(entry.id,error?.message||String(error));
  for(let e of active){try{const kind=resolvedKind(e),d=vgSplitDomain(e.text);plottable.push({entry:d.domain&&!kind.startsWith('inequality')?{...e,text:d.base,_vgDomain:vgPredicate(d.domain)}:e,kind})}catch{}}
  let legend=false,legendRange=0;
  if(mode==='2d'){
@@ -7417,7 +7435,7 @@ function draw(){
   ctx.fillRect(0,0,CW,CH);
   ctx.restore();
  }
- const warning=$('vgRenderWarning');if(warning){warning.hidden=!renderErrors.length;warning.textContent=renderErrors.length?'Graph error ('+renderErrors.length+'): '+renderErrors[0]:'';}
+ if(renderErrors.size||previousGraphErrors.size)showGraphRowErrors(renderErrors);
  refreshBoundsInputs();updateCloudLegend(legend,plottable,mode==='2d');
  const categories=mode==='2d'?['axes','lines','points','vectors']:['axes','lines','points','vectors','surfaces'];
  const geometrySummary=categories.some(key=>vgPrefersGPU(key))?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):mode==='2d'?'Canvas 2D geometry':'CPU geometry';
