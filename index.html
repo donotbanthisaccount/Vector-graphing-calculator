@@ -1171,7 +1171,7 @@ function sourceDefinition(raw){
  const lhs=normalizedLhs,rhs=cleaned.slice(lhsSplit+1).trim();
  const fn=/^([A-Za-z][A-Za-z0-9_]*)\s*\(\s*([A-Za-z][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_]*)*)\s*\)$/.exec(lhs);
  if(fn)return {name:fn[1],args:fn[2].split(',').map(x=>x.trim()),rhs,accent,domain:split.domain,kind:'function'};
- if(/^[A-Za-z][A-Za-z0-9_]*$/.test(lhs))return {name:lhs,rhs,accent,kind:'constant'};
+ if(/^[A-Za-z][A-Za-z0-9_]*$/.test(lhs))return {name:lhs,rhs,accent,domain:split.domain,kind:'constant'};
  return null;
 }
 function pointComponentsFromText(rhs){
@@ -1260,7 +1260,7 @@ function rebuildDefinitions(){
  for(let n of scalarDefs.keys())try{get(n)}catch(e){scalarVals[n]=NaN}
  // Parsed expressions depend on identifier names and expanded definitions.
  // Unrelated edits do not invalidate every cached graph.
- const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent])));
+ const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent,d.domain])));
  if(signature!==vgDefinitionSignature){
   vgDefinitionSignature=signature;plotCache.clear();vgDomainCache.clear();vgKindCache.clear();
   try{curveEvaluatorCache.clear()}catch{}
@@ -1574,9 +1574,11 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
  const integrand=work?body.replace(/(?:\\cdot|[·⋅]|\bdot)\s*$/,'').trim():body;
  if(!work&&differential!=='s')throw Error('Use ds for a scalar line integral or F·d\\vec{r} for work');
  let path,velocity,ranges=()=>[[0,1]],domainKey='';
- if(curve&&curve.args.length===1){
-  const parameter=curve.args[0],upper=(high||'').trim();
-  const inlineDomain=embedded?low.slice(embedded.end).trim():'';
+ const inlineDomain=embedded?low.slice(embedded.end).trim():'';
+ const parameter=curve?.args?.length===1?curve.args[0]:
+  curve&&!curve.args?.length&&vectorVariableNames(curve.rhs).has('t')?'t':null;
+ if(parameter){
+  const upper=(high||'').trim();
   const upperHit=vgFindForall(upper);if(upper&&!upperHit)throw Error('Integral bounds: use ∀ '+parameter+' ∈ [a,b] instead of (a,b)');
   const upperDomain=upperHit?upper.slice(upperHit.end).trim():'';
   const domains=[upperDomain,inlineDomain,externalDomain].filter(Boolean);
@@ -1589,7 +1591,30 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
   if(externalDomain||embedded)throw Error('Use a defined curve for parameter interval bounds');
   const endpoints=()=>{const A=evalVector(low,{}),B=evalVector(high,{});return [A,B.map((x,i)=>x-A[i])]};path=t=>{const [A,D]=endpoints();return A.map((x,i)=>x+t*D[i])};velocity=()=>endpoints()[1];
  }
- return registerScalarOp('line:'+low+'|'+high+'|'+body+'|'+differential+'|'+domainKey,[],()=>ranges().reduce((sum,[from,to])=>sum+vgQuadrature(t=>{const r=path(t,{}),v=velocity(t,{}),p={x:r[0],y:r[1],z:r[2],t};if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);return evaluate(compiled(integrand),p)*Math.hypot(...v)},from,to),0));
+ const key=JSON.stringify(['line',low,high,body,differential,domainKey,parameter]);
+ return registerScalarOp(key,[],()=>{
+  // A bare z can refer to a unique height graph along a planar named curve.
+  // Space curves still use their own z coordinate, and ds measures the given path.
+  let scalar;
+  if(!work){
+   const heights=!parameter||integrand.trim()!=='z'?[]:[...expressions,...constants].flatMap(entry=>{
+    const def=sourceDefinition(entry.text);
+    if(def?.kind!=='constant'||def.name!=='z'||def.accent)return [];
+    try{return resolvedKind(entry)==='surface'?[def]:[];}catch{return [];}
+   });
+   const useHeight=heights.length&&compiledCurveEvaluator({text:vgVectorDefinition(name).rhs}).vgZeroZ;
+   if(useHeight&&heights.length>1)throw Error('More than one z surface is defined. Enter the height formula directly in the integral.');
+   const height=useHeight?heights[0]:null;
+   const ast=checkVariables(compiled(height?height.rhs:integrand));
+   const domain=height?.domain?vgPredicate(height.domain):null;
+   scalar=p=>domain&&!domain.test(p).included?NaN:evaluate(ast,p);
+  }
+  return ranges().reduce((sum,[from,to])=>sum+vgQuadrature(t=>{
+   const r=path(t,{}),v=velocity(t,{}),p={x:r[0],y:r[1],z:r[2],t};
+   if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);
+   return scalar(p)*Math.hypot(...v);
+  },from,to),0);
+ });
 }
 function latexPlain(source){
  let s=canonicalGreek(rewriteDerivativeLaTex(rewriteScalarNotation(vgBigOperators(source)))).replace(/\b(?:DOT|CROSS)\b/g,'*').trim().replace(/−/g,'-').replace(/π/g,'pi').replace(/×/g,'*').replace(/·/g,'*').replace(/÷/g,'/').replace(/∞/g,'infinity').replace(/\\infty(?![A-Za-z])/g,'infinity ').replace(/√/g,'sqrt').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/\\(?:leq?|geq?)(?![A-Za-z])/g,m=>m[1]==='l'?'<=':'>=');
@@ -2282,7 +2307,9 @@ function inferKind(text){
   if(isPointDefinition(raw,def))return 'point';
   if(def.accent||looksVector(def.rhs)){
    // Named constant vectors are drawable as well as reusable.
-   return vectorVariableNames(def.rhs).size===0?'vector3':'vdef';
+   const vars=vectorVariableNames(def.rhs);
+   if(vars.size===1&&vars.has('t')&&split.domain)return splitComponents(vectorNotationPlain(def.rhs)).length===2?'curve2':'curve3';
+   return vars.size===0?'vector3':'vdef';
   }
   return 'parameter';
  }
