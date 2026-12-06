@@ -518,7 +518,8 @@ body.dark-ui .graph-settings-menu .new-settings .opacity-settings{background:tra
 </style><style id="v103-controls">
 .vg-section-actions{display:flex;align-items:center;gap:6px}.vg-section-actions .vg-clear{height:28px;padding:0 8px;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}.vg-clear:hover{color:var(--bad)}
 #addConstants,#add,#addBottom{font-size:0!important;position:relative;display:inline-flex!important;align-items:center;justify-content:center;padding:0!important;background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)!important}
-#addConstants:hover,#add:hover,#addBottom:hover{border-color:var(--accent)!important}#addConstants::before,#add::before,#addBottom::before,#addConstants::after,#add::after,#addBottom::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:1px}#addConstants::before,#add::before,#addBottom::before{width:12px;height:2px}#addConstants::after,#add::after,#addBottom::after{width:2px;height:12px}#addBottom{display:flex!important}
+#addConstants:hover,#add:hover,#addBottom:hover{border-color:var(--accent)!important}#addConstants::before,#add::before,#addBottom::before,#addConstants::after,#add::after,#addBottom::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:1px}#addConstants::before,#add::before,#addBottom::before{width:12px;height:2px}#addConstants::after,#add::after,#addBottom::after{width:2px;height:12px}#addBottom{display:flex!important;font-size:18px!important;margin-top:4px}
+#addBottom::before,#addBottom::after{content:none}
 html:has(body.dark-ui){color-scheme:dark}html:has(body.theme-light){color-scheme:light}
 body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expression-style select{color-scheme:dark;background:#101a2b!important;color:#edf2fb!important;border-color:#40516a!important}body.dark-ui select option{background:#101a2b!important;color:#edf2fb!important}body.theme-light select,body.theme-light select option{color-scheme:light;background:#fff;color:#24354c}select option:hover,select option:focus,select option:checked{background:#347bc7!important;color:#fff!important}
 .expression-style .vg-size input[type=number]{width:62px;flex:none;text-align:right;padding:4px 6px}
@@ -548,7 +549,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 #expressions .expr.vg-drop-before{box-shadow:inset 0 2px #4f96d3}
 #expressions .expr.vg-drop-after{box-shadow:inset 0 -2px #4f96d3}
 .vg-sidebar-tools{padding-inline:14px}
-.mathkeys-wrap summary{cursor:pointer;margin-bottom:6px}
+.mathkeys-wrap summary{cursor:pointer;margin:0;padding-block:3px}
+.expression-section .mathkeys-wrap{padding-top:4px}
+.expression-section .vg-sidebar-tools{padding-top:5px}
+.expression-section .vg-sidebar-tools .preset{margin-top:0}
+#projectTools .actions{margin:0}
+#projectStatus:empty{display:none}
 
 .vg-graph-overlay{position:absolute;top:10px;right:10px;z-index:2;display:grid;justify-items:end;gap:5px;max-width:calc(100% - 20px);pointer-events:none}
 .vg-graph-overlay .info,.vg-graph-overlay .cloud-legend{position:static;pointer-events:auto;margin:0}
@@ -596,7 +602,7 @@ body .sidebar.custom-ink :is(.brand h1,.sectiontitle h2,.expr-main,.math-live,.m
 <button class="btn add-row-bottom" id="addBottom" type="button" aria-label="Add expression" title="Add expression">↓</button>
 <details class="mathkeys-wrap examples"><summary>Math keyboard</summary><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></details>
 <div class="examples vg-sidebar-tools"><div class="preset"><label class="fieldlabel" for="preset">Load a graph</label><select id="preset"><option value="">Choose an example…</option><option value="showcase">3D: Vector-field &amp; surface showcase</option><option value="basis">3D: i, j, k and normalized vectors</option><option value="frenet">3D: Frenet T̂, N̂, B̂ frame</option><option value="cloud">3D: f(x,y,z)=xyz · scalar cloud</option><option value="slice">2D: field heatmap and z=0 contour</option><option value="surface">3D: Ripple surface</option><option value="saddle">3D: Saddle + gradient</option><option value="helix">3D: Helix</option><option value="field">3D: Rotating vector field</option><option value="sine">2D: Sine and parabola</option><option value="circle">2D: Implicit circle</option><option value="param2">2D: Parametric curve</option></select></div></div>
-<div class="examples vg-sidebar-tools" id="projectTools"><div class="actions" style="margin:9px 0"><button class="btn" type="button" id="saveProject">↓ Save</button><button class="btn" type="button" id="openProject">↑ Open</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
+<div class="examples vg-sidebar-tools" id="projectTools"><div class="actions"><button class="btn" type="button" id="saveProject">↓ Save</button><button class="btn" type="button" id="openProject">↑ Open</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
 
 </section>
 
@@ -5186,14 +5192,16 @@ function visibleAxisTicks2D(axis,targetPx){
 const themeKey='vectorgraph-ui-theme';
 const graphPaletteKey='vectorgraph-graph-palette';
 const lightGraphColors={background:'#ffffff',grid:'#afbbcc',cube:'#5c708c',x:'#c64e65',y:'#138d66',z:'#4375cb',numbers:'#71839b',sidebar:'#ffffff',rows:'#ffffff',text:'#24354c'};
-const darkGraphColors={background:'#05070c',grid:'#ffffff',cube:'#ffffff',x:'#ff8196',y:'#5de5ad',z:'#8bb9ff',numbers:'#dbe6f5',sidebar:'#0b101a',rows:'#101724',text:'#ecf3ff'};
+const darkGraphColors={background:'#05070c',grid:'#ffffff',cube:'#ffffff',x:'#ff0000',y:'#00ff64',z:'#0066ff',numbers:'#dbe6f5',sidebar:'#0b101a',rows:'#101724',text:'#ecf3ff'};
 let darkGraph=true;
 const graphColorOverrides={};
 try{
  darkGraph=localStorage.getItem(themeKey)!=='light';
  const stored=JSON.parse(localStorage.getItem(graphPaletteKey));
  for(const key of Object.keys(lightGraphColors)){
-  if(typeof stored?.[key]==='string'&&/^#[0-9a-f]{6}$/i.test(stored[key]))graphColorOverrides[key]=stored[key].toLowerCase();
+  if(typeof stored?.[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(stored[key]))continue;
+  const color=stored[key].toLowerCase();
+  if(color!==graphDefaultColors()[key])graphColorOverrides[key]=color;
  }
 }catch{}
 function graphDefaultColors(){return darkGraph?darkGraphColors:lightGraphColors}
@@ -7740,7 +7748,7 @@ function applySidebarColors(){
 function applyTheme(){
  document.body.classList.toggle('dark-ui',darkGraph);
  document.body.classList.toggle('theme-light',!darkGraph);
- graphColorButton.textContent=darkGraph?'☾ Dark':'☀ Light';
+ graphColorButton.textContent=Object.keys(graphColorOverrides).length?'Custom':darkGraph?'☾ Dark':'☀ Light';
 }
 applyTheme();
 applySidebarColors();
@@ -7762,6 +7770,7 @@ graphColorButton.ondblclick=()=>{
  schedule();
 };
 function saveGraphPalette(){
+ applyTheme();
  applySidebarColors();
  try{localStorage.setItem(graphPaletteKey,JSON.stringify(graphColorOverrides))}catch{}
  schedule();
