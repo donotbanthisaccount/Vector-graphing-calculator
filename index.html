@@ -181,8 +181,8 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .vp-actions{display:flex;flex-wrap:wrap;gap:7px}.vp-actions button{font-size:12px;padding:7px 10px}.vp-error{font-size:11px;color:#c34c54}.vp-error:empty{display:none}
 
 /* VectorGraph v8 */
-.graph-settings-menu{position:absolute;z-index:12;top:58px;left:17px;width:min(415px,calc(100% - 32px));max-height:calc(100% - 85px);overflow:auto;background:#151b2bea;border:1px solid #40516d;border-radius:12px;box-shadow:0 18px 60px #03071399;backdrop-filter:blur(16px)}
-.graph-settings-menu[hidden]{display:none!important}.graph-settings-menu>.section{padding:13px 16px;border:0}.graph-settings-menu .sectiontitle{position:sticky;top:-13px;background:#151b2b;z-index:1;padding:8px 0}.graph-settings-menu input[type=color]{width:100%;height:32px;border-radius:6px;border:1px solid #42546e;background:#1e2c40}
+.graph-settings-menu{position:absolute;z-index:12;top:58px;left:17px;width:min(415px,calc(100% - 32px));max-height:calc(100% - 85px);overflow:auto;background:#f7faff;border:1px solid #cbd7e5;border-radius:12px;box-shadow:0 18px 60px #20344d33;backdrop-filter:blur(16px)}
+.graph-settings-menu[hidden]{display:none!important}.graph-settings-menu>.section{padding:13px 16px;border:0}.graph-settings-menu .sectiontitle{position:sticky;top:-13px;background:#f7faff;z-index:1;padding:8px 0}.graph-settings-menu input[type=color]{width:100%;height:32px;border-radius:6px;border:1px solid #42546e;background:#1e2c40}
 .constants-section{padding-top:12px;padding-bottom:12px}.constants-hint{font-size:10px;color:#9daec7;margin:0 0 8px;line-height:1.4}
 .constant-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:6px}.constant-cell{min-width:0;background:#f5f8fd;border:1px solid #dce5f1;border-radius:7px;padding:5px 4px}.constant-input-row{display:flex;align-items:center;min-width:0;gap:3px}.constant-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;padding:0;border:1px solid #fff9}.constant-input{background:transparent;border:0;border-bottom:1px solid #c6d2e1;color:#21334a;font:11px ui-monospace,monospace;width:100%;min-width:0;outline:0;padding:4px 0}.constant-input:focus{border-bottom:1px solid #91b1ff}.constant-remove{background:transparent;border:0;color:#7890ae;padding:0;font-size:14px;line-height:14px}.constant-preview{font:10px ui-monospace,monospace;color:#177a61;min-height:12px;margin:2px 0 0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.constant-preview.bad{color:#bd3252}.constant-slider{width:100%;height:9px;accent-color:#6586ca;margin:3px 0 0}.cloud-legend .legend-bar{background:linear-gradient(90deg,#2874c1,transparent,#e95747)}
 @media(max-width:700px){.graph-settings-menu{left:10px;top:53px;max-height:calc(100% - 66px)}}
@@ -198,6 +198,12 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .render-advanced-note{font-size:11px;color:#6e819b;line-height:1.55;margin:9px 0}
 .render-settings-grid{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}
 .render-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#384960;border:1px solid #dae4ee;background:#f7faff;padding:7px 8px;border-radius:7px}
+.graph-palette{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.graph-palette[hidden]{display:none}
+.graph-palette-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin-bottom:8px}
+.graph-palette-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
+.graph-palette-fields input{width:36px;height:26px;padding:2px}
+.render-settings-help{margin:10px 0 0;font-size:12px;line-height:1.45}
 .render-setting>span{flex:1}
 .render-setting select{max-width:140px;width:140px;border:1px solid #cbd7e5;border-radius:6px;padding:5px;background:#fff;color:#334762;font-size:11px}
 /* A single expression-style control on the LEFT, never a detached color chip. */
@@ -322,7 +328,7 @@ body.dark-ui .expr .math-live:hover,body.dark-ui .expr .math-live:focus{backgrou
 .graph-settings-menu{width:min(430px,calc(100% - 30px));max-height:calc(100% - 78px)}
 @media(max-width:510px){.quick-view-grid{grid-template-columns:1fr}}
 /* Underlying bright theme continues to be available via the toggle. */
-body.dark-ui{--bg:#0b1220;--panel:#141c2b;--panel2:#1c2638;--line:#2d3b52;--text:#ecf3ff;--muted:#91a6c1;--accent:#6ba8fb;--good:#64d7bc;--bad:#ff8899;background:#0b1220;color:var(--text);color-scheme:dark}
+body.dark-ui{--bg:#05070c;--panel:#0b101a;--panel2:#101724;--line:#2d3b52;--text:#ecf3ff;--muted:#91a6c1;--accent:#6ba8fb;--good:#64d7bc;--bad:#ff8899;background:var(--bg);color:var(--text);color-scheme:dark}
 body.dark-ui .sidebar,body.dark-ui .head,body.dark-ui .scroll,body.dark-ui .section,body.dark-ui .foot{background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:none}
 body.dark-ui .sidebar{border-right:1px solid #30405a}
 body.dark-ui .brand h1{color:#edf5ff}
@@ -335,7 +341,7 @@ body.dark-ui .btn.primary{background:#3979c5;color:white;border-color:#5a97e6}
 body.dark-ui .toggle{background:#253147;border-color:#33445e}
 body.dark-ui .toggle button{color:#b1c7e3}
 body.dark-ui .toggle button.active{background:#4a6fa9;color:white;box-shadow:0 1px 5px #0005}
-body.dark-ui .expr{background:#172133;border-color:#2b3a53;color:#edf5ff}
+body.dark-ui .expr{background:#101724;border-color:#2b3a53;color:#edf5ff}
 body.dark-ui .expr-main{color:#e7f1ff}
 body.dark-ui .math-view,body.dark-ui .math-live,body.dark-ui .math-area,body.dark-ui .constant-math{color:#e9f4ff}
 body.dark-ui .math-view .katex,body.dark-ui .constant-math .katex{color:inherit}
@@ -350,9 +356,9 @@ body.dark-ui .expression-style .style-heading{color:#deebff}
 body.dark-ui .expression-style .style-divider{background:#3b4c63}
 body.dark-ui .expression-style .style-close{background:#314461;color:#e4f0ff}
 body.dark-ui .expression-style input[type=color]{background:#1b293d;border-color:#496081}
-body.dark-ui .graph-settings-menu{background:#172132f2;border-color:#3e516d;box-shadow:0 16px 36px #0008}
-body.dark-ui .graph-settings-menu .sectiontitle{background:#172132}
-body.dark-ui .graph-settings-menu .viewport-settings,body.dark-ui .graph-settings-menu .opacity-settings,body.dark-ui .graph-settings-menu .new-settings{background:#202d42;border-color:#3b4d69;color:#e9f2ff}
+body.dark-ui .graph-settings-menu{background:#0c121df5;border-color:#3e516d;box-shadow:0 16px 36px #0008}
+body.dark-ui .graph-settings-menu .sectiontitle{background:#0c121d}
+body.dark-ui .graph-settings-menu .viewport-settings,body.dark-ui .graph-settings-menu .opacity-settings,body.dark-ui .graph-settings-menu .new-settings{background:#151e2c;border-color:#3b4d69;color:#e9f2ff}
 body.dark-ui .graph-settings-menu .vp-head strong,body.dark-ui .graph-settings-menu .setting-label,body.dark-ui .graph-settings-menu label,body.dark-ui .render-advanced summary,body.dark-ui .graph-settings-menu .fieldlabel{color:#dce9ff}
 body.dark-ui .graph-settings-menu .vp-head small,body.dark-ui .graph-settings-menu .setting-label output,body.dark-ui .graph-settings-menu .density-bound,body.dark-ui .graph-settings-menu .subtext,body.dark-ui .graph-settings-menu .render-advanced-note{color:#a0b5cd}
 body.dark-ui .graph-settings-menu .vp-bound-header,body.dark-ui .graph-settings-menu .vp-bound-row b{color:#a9c9e9}
@@ -402,11 +408,10 @@ body.theme-light .export-dropdown button{color:#293a53}body.theme-light .export-
 .info{pointer-events:auto;min-width:160px;transition:width .12s}
 .info .help-head{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .info .help-head strong{min-width:0}
-.info .help-collapse,.info .help-restore{font-weight:700;cursor:pointer;color:inherit;border:1px solid currentColor;background:transparent;border-radius:6px;min-height:24px;min-width:26px;opacity:.88}
-.info .help-collapse:hover,.info .help-restore:hover{opacity:1}
-.info.collapsed{min-width:0;width:auto;padding:6px;max-width:none}
-.info.collapsed .help-head,.info.collapsed p{display:none}
-.info.collapsed .help-restore{display:block!important;min-width:30px;min-height:30px}
+.info .help-collapse,.vg-graph-overlay .help-restore{font-weight:700;cursor:pointer;color:inherit;border:1px solid currentColor;background:transparent;border-radius:6px;min-height:24px;min-width:26px;opacity:.88}
+.info .help-collapse:hover,.vg-graph-overlay .help-restore:hover{opacity:1}
+
+
 @media(max-width:800px){.app.sidebar-closed .toolbar{left:66px;max-width:calc(100% - 76px)}}
 
 /* The mathematical cursor is rendered at its semantic insertion position by KaTeX.
@@ -440,16 +445,16 @@ body.theme-light .export-dropdown button{color:#293a53}body.theme-light .export-
 kbd,.vg-key-number{font:600 11px ui-monospace,Consolas,monospace;border:1px solid currentColor;border-radius:4px;padding:2px 5px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center;opacity:.85}
 .expr-idx.vg-key-number{width:22px;min-width:22px;height:22px;padding:0;justify-self:center;align-self:center}
 .sidebar-reopen{width:auto!important;min-width:0;padding:5px 7px!important;white-space:nowrap}.sidebar-reopen kbd{margin-left:3px}
-.info .dimension-head{display:flex;gap:5px;align-items:center;justify-content:flex-end;margin-bottom:6px}.info.collapsed .dimension-head{margin:0}.info .dimension-toggle{width:auto;min-width:0;flex:none;display:flex;gap:2px;padding:2px}.info .dimension-toggle button{width:auto;padding:4px 8px;font-size:12px;line-height:1.1}.info .help-restore[hidden]{display:none!important}.info.collapsed .help-restore{display:block!important;min-width:24px;min-height:24px}.info{min-width:0}.axes-setting{margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px}.axes-setting .btn{flex:1 1 auto;padding:6px 8px;white-space:nowrap}.axes-setting .btn[aria-pressed="false"]{opacity:.68}.toolbar .export-control .export-dropdown{pointer-events:auto;left:0;right:auto}.toolbar .export-control{pointer-events:auto}
-@media(max-width:800px){.info{display:block;top:10px;right:10px;max-width:190px;padding:5px}.info:not(.collapsed) #viewdesc{display:none}.info:not(.collapsed) .help-head{display:flex;justify-content:flex-end}.info .help-head strong{display:none}.toolbar{max-width:calc(100% - 150px)}.app.sidebar-closed .toolbar{left:80px;max-width:calc(100% - 220px)}}
+.info .dimension-head{display:flex;gap:5px;align-items:center;justify-content:flex-end;margin-bottom:6px}.info .dimension-toggle{width:auto;min-width:0;flex:none;display:flex;gap:2px;padding:2px}.info .dimension-toggle button{width:auto;padding:4px 8px;font-size:12px;line-height:1.1}.info{min-width:0}.axes-setting{margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px}.axes-setting .btn{flex:1 1 auto;padding:6px 8px;white-space:nowrap}.axes-setting .btn[aria-pressed="false"]{opacity:.68}.toolbar .export-control .export-dropdown{pointer-events:auto;left:0;right:auto}.toolbar .export-control{pointer-events:auto}
+@media(max-width:800px){.info{display:block;top:10px;right:10px;max-width:190px;padding:5px}.info #viewdesc{display:none}.info .help-head{display:flex;justify-content:flex-end}.info .help-head strong{display:none}.toolbar{max-width:calc(100% - 150px)}.app.sidebar-closed .toolbar{left:80px;max-width:calc(100% - 220px)}}
 
 /* v17.16: compact, consistent controls and fixed-size constants */
 .toolbar{gap:7px;align-items:center}.toolbar .btn,#reopenSidebar{height:34px;min-height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 9px!important;line-height:1;font-size:12px;white-space:nowrap}#reopenSidebar{top:16px;left:17px;width:52px!important;background:#162237dc;border:1px solid #374761;color:#edf2fb}#reopenSidebar kbd,#collapseSidebar kbd{margin:0;line-height:1;min-width:17px;padding:2px 3px}#collapseSidebar{height:34px;min-height:34px;justify-content:center;gap:4px}.app.sidebar-closed .toolbar{left:76px;max-width:calc(100% - 84px)}
-.info{padding:7px 8px;min-width:0;max-width:240px}.info .dimension-head{margin:0;gap:5px;align-items:center;justify-content:flex-end}.info .dimension-toggle{padding:2px}.info .help-collapse,.info .help-restore,.info.collapsed .help-restore{width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1}.info:not(.collapsed) .help-restore[hidden],.info.collapsed .help-collapse{display:none!important}.info .help-head{margin-top:6px;display:block}.info.collapsed .help-head{display:none}.info p{margin-top:4px}
+.info{padding:7px 8px;min-width:0;max-width:240px}.info .dimension-head{margin:0;gap:5px;align-items:center;justify-content:flex-end}.info .dimension-toggle{padding:2px}.info .help-collapse,.vg-graph-overlay .help-restore{width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1}.info .help-head{margin-top:6px;display:block}.info p{margin-top:4px}
 .expression-section .expr{padding:5px 8px 5px 5px}.expression-section .expr-main{min-height:30px;align-items:center;grid-template-columns:27px 22px minmax(0,1fr) auto;gap:5px}.expr .math-area{min-height:0}.expr .math-view{min-height:28px;padding:3px 2px;line-height:1.35}.expr .color-dot{height:28px;width:22px}.expr .row-actions{flex-direction:row;gap:3px;align-items:center;justify-content:flex-end}.expr .row-actions .iconbtn{font-size:14px;line-height:1;padding:3px;min-width:16px;min-height:20px}.expr .extend3d{font-size:10px;min-width:0;margin:0;padding:3px 4px}.expr.editing .expr-main{align-items:start}.expr .value-result{padding:1px 8px 4px 55px}.expr .frame-anchor{font-size:9px;white-space:nowrap}.expr .frame-anchor[hidden]{display:none!important}
 .constants-section{padding:9px 14px}.constants-section .sectiontitle{margin-bottom:6px}#constants{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;align-items:start}.constant-tile{height:39px;min-height:39px;max-height:39px;border:1px solid #cad7e5!important;border-radius:6px!important;padding:2px 3px;margin:0;min-width:0;overflow:visible;position:relative}.constant-tile .expr-main{display:grid;grid-template-columns:13px minmax(0,1fr) 17px;gap:2px;align-items:center;height:33px;min-height:0}.constant-tile .expr-idx,.constant-tile .extend3d,.constant-tile .frame-anchor,.constant-tile .math-editor-modes,.constant-tile .latex-input,.constant-tile>.value-result,.constant-tile>.exprerror{display:none!important}.constant-tile .color-dot{width:13px;height:27px}.constant-tile .color-dot .dot-fill{width:8px;height:8px}.constant-tile .math-view,.constant-tile .math-live{font-size:14px;min-height:27px;max-height:30px;padding:3px 2px;line-height:1.25;overflow:auto;white-space:nowrap;scrollbar-width:none}.constant-tile .math-edit{padding:0;gap:0;background:transparent;border:0}.constant-tile .math-command-menu{position:absolute;left:0;top:100%;width:220px;max-height:180px;z-index:91}.constant-tile.editing,.constant-tile.style-open{z-index:20}.constant-tile .row-actions{display:flex;flex-direction:row;gap:0}.constant-tile .row-actions .iconbtn{font-size:13px;padding:2px;min-width:15px}.constant-tile .expression-style{left:0;top:100%;width:285px;max-width:85vw}.constant-tile .math-live:focus{outline:none}.constant-tile .math-editor-error{position:absolute;top:100%;left:0;z-index:50;background:#182235}.constant-tile .math-editor-error[hidden]{display:none!important}
 body.dark-ui .constant-tile{border-color:#354761!important;background:#1b273b}.graph-settings-menu .quick-view-grid .vp-head output{display:none}.graph-settings-menu .quick-view-grid .vp-head .slider-text{width:58px;min-width:45px;padding:3px 4px;font-size:11px}.graph-settings-menu .quick-view-grid .slider-pair input[type=range]{width:100%;flex:1}.graph-settings-menu .quick-view-grid .viewport-settings{padding:6px 9px;gap:4px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{height:auto;min-height:0;justify-content:flex-end}.graph-settings-menu .viewport-settings:has(#heatOpacity){gap:2px}.graph-settings-menu .viewport-settings:has(#heatOpacity) .vp-head{position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{position:absolute;right:10px;top:0}.graph-settings-menu .viewport-settings:has(#heatOpacity){position:relative}.graph-settings-menu .viewport-settings:has(#heatOpacity) .setting-label{top:8px}
-@media(max-width:800px){#reopenSidebar{top:10px;left:10px}.app.sidebar-closed .toolbar{left:69px;max-width:calc(100% - 210px)}.info{max-width:190px;padding:5px}.info .dimension-head{gap:3px}.info .dimension-toggle button{padding:4px 6px}.toolbar .btn{height:34px}.info:not(.collapsed) .help-head{display:none}}
+@media(max-width:800px){#reopenSidebar{top:10px;left:10px}.app.sidebar-closed .toolbar{left:69px;max-width:calc(100% - 210px)}.info{max-width:190px;padding:5px}.info .dimension-head{gap:3px}.info .dimension-toggle button{padding:4px 6px}.toolbar .btn{height:34px}.info .help-head{display:none}}
 /* v17.16: balanced expression rows, original readable math scale. */
 #expressions>.expr{padding:6px 9px 6px 6px}
 #expressions>.expr .expr-main{min-height:47px;grid-template-columns:33px 24px minmax(0,1fr) auto;gap:6px;align-items:center}
@@ -512,7 +517,8 @@ body.dark-ui .graph-settings-menu .new-settings .opacity-settings{background:tra
 </style><style id="v103-controls">
 .vg-section-actions{display:flex;align-items:center;gap:6px}.vg-section-actions .vg-clear{height:28px;padding:0 8px;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}.vg-clear:hover{color:var(--bad)}
 #addConstants,#add,#addBottom{font-size:0!important;position:relative;display:inline-flex!important;align-items:center;justify-content:center;padding:0!important;background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)!important}
-#addConstants:hover,#add:hover,#addBottom:hover{border-color:var(--accent)!important}#addConstants::before,#add::before,#addBottom::before,#addConstants::after,#add::after,#addBottom::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:1px}#addConstants::before,#add::before,#addBottom::before{width:12px;height:2px}#addConstants::after,#add::after,#addBottom::after{width:2px;height:12px}#addBottom{display:flex!important}
+#addConstants:hover,#add:hover,#addBottom:hover{border-color:var(--accent)!important}#addConstants::before,#add::before,#addBottom::before,#addConstants::after,#add::after,#addBottom::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:1px}#addConstants::before,#add::before,#addBottom::before{width:12px;height:2px}#addConstants::after,#add::after,#addBottom::after{width:2px;height:12px}#addBottom{display:flex!important;font-size:18px!important;margin-top:4px}
+#addBottom::before,#addBottom::after{content:none}
 html:has(body.dark-ui){color-scheme:dark}html:has(body.theme-light){color-scheme:light}
 body.dark-ui select,body.dark-ui .graph-settings-menu select,body.dark-ui .expression-style select{color-scheme:dark;background:#101a2b!important;color:#edf2fb!important;border-color:#40516a!important}body.dark-ui select option{background:#101a2b!important;color:#edf2fb!important}body.theme-light select,body.theme-light select option{color-scheme:light;background:#fff;color:#24354c}select option:hover,select option:focus,select option:checked{background:#347bc7!important;color:#fff!important}
 .expression-style .vg-size input[type=number]{width:62px;flex:none;text-align:right;padding:4px 6px}
@@ -542,12 +548,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 #expressions .expr.vg-drop-before{box-shadow:inset 0 2px #4f96d3}
 #expressions .expr.vg-drop-after{box-shadow:inset 0 -2px #4f96d3}
 .vg-sidebar-tools{padding-inline:14px}
-.mathkeys-wrap summary{cursor:pointer;margin-bottom:6px}
+.mathkeys-wrap summary{cursor:pointer;margin:0;padding-block:3px}
+.expression-section .mathkeys-wrap{padding-top:4px}
+.expression-section .vg-sidebar-tools{padding-top:5px}
+.expression-section .vg-sidebar-tools .preset{margin-top:0}
+#projectTools .actions{margin:0}
+#projectStatus:empty{display:none}
 
 .vg-graph-overlay{position:absolute;top:10px;right:10px;z-index:2;display:grid;justify-items:end;gap:5px;max-width:calc(100% - 20px);pointer-events:none}
-.vg-graph-overlay .info,.vg-graph-overlay .cloud-legend{position:static;pointer-events:auto;margin:0}
-.vg-graph-overlay .info:not(.collapsed) .dimension-head{float:right;margin:0 0 3px 8px}
-.vg-graph-overlay .info:not(.collapsed) .help-head{display:block;margin-top:4px}
+.vg-graph-overlay .info,.vg-graph-overlay .cloud-legend,.vg-graph-overlay .help-restore{position:static;pointer-events:auto;margin:0}
+body.dark-ui .vg-graph-overlay .help-restore{color:#e0edff}
+.vg-graph-overlay > [hidden],.vg-graph-overlay.collapsed .cloud-legend{display:none!important}
+.vg-graph-overlay .info .dimension-head{float:right;margin:0 0 3px 8px}
+.vg-graph-overlay .info .help-head{display:block;margin-top:4px}
 .vg-graph-overlay .info .help-head strong{display:inline}
 .vg-graph-overlay .info p{clear:both;margin:3px 0 0;line-height:1.35}
 .vg-graph-overlay .cloud-legend{min-width:145px;padding:7px 9px}
@@ -556,23 +569,33 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .vg-graph-overlay .legend-scale{position:relative}
 .vg-graph-overlay #legendZero{position:absolute;transform:translateX(-50%)}
 .vg-graph-overlay .legend-fields[hidden],.vg-graph-overlay .legend-bar[hidden]{display:none}
-.vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-toggle,
-.vg-graph-overlay.collapsed:has(.cloud-legend:not([hidden])) .dimension-head kbd,
-.vg-graph-overlay.collapsed .legend-title,
-.vg-graph-overlay.collapsed .legend-field-row>span:first-child{display:none}
-.vg-graph-overlay.collapsed .legend-field-row{grid-template-columns:1fr}
-.vg-graph-overlay.collapsed .legend-fields{margin:0}
+</style>
+<style>
+.head .graph-palette{position:absolute;inset-inline-end:8px;top:100%;z-index:1;width:min(330px,calc(100% - 16px));max-height:65dvh;overflow:auto;margin:0;background:var(--sidebar-surface,var(--panel));color:var(--sidebar-ink,var(--text));box-shadow:0 10px 28px #0005}
+.graph-palette-fields input[type=color]{box-sizing:border-box;width:36px;min-width:36px;height:26px;padding:2px}
+body .sidebar,body .sidebar :is(.head,.scroll,.section,.foot){background-color:var(--sidebar-surface,var(--panel))}
+body .sidebar .expr{background-color:var(--sidebar-rows,#fff)}
+body.dark-ui .sidebar .expr{background-color:var(--sidebar-rows,var(--panel2))}
+.graph-row-error{margin:4px 8px 4px 55px;padding:5px 8px;border-radius:5px;background:#fff0f1;color:#a12538;font-size:12px;overflow-wrap:anywhere}
+body.dark-ui .graph-row-error{background:#301925;color:#ffacb9}
+.constant-tile:has(>.graph-row-error:not([hidden])){height:auto;max-height:none}
+.constant-tile>.graph-row-error{margin:4px}
+body.theme-light{--text:#000}
+body:is(.theme-light,.custom-ink) .sidebar :is(.brand h1,.brand .chip,.sectiontitle h2,.expr-main,.math-live,.math-view,.fieldlabel,.examples,.examples summary,.examples select,.btn,.constant-tile,.exp-text,.subtext,.syntax-guide,.syntax-guide summary,.mathkey,.sidebar-button,.sidebar-button kbd,.foot),
+body:is(.theme-light,.custom-ink) .sidebar-reopen,
+body:is(.theme-light,.custom-ink) .sidebar-reopen kbd{color:var(--sidebar-ink,var(--text))}
+body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.info .dimension-toggle button){color:var(--text)}
 </style></head>
 <body class="dark-ui">
 <div class="app">
 <aside class="sidebar" id="sidebar">
 <div class="head">
-<div class="brand"><div class="row" style="gap:9px"><div><h1>VectorGraph <span class="chip">v1.0.3 · OFFLINE</span></h1></div></div><div class="brand-actions"><button class="btn ghost" id="themeToggle" type="button" aria-label="Toggle dark mode" aria-pressed="true" title="Switch light and dark interface">☾ Dark</button><button type="button" class="sidebar-button" id="collapseSidebar" aria-label="Collapse sidebar" title="Collapse sidebar (M)">☰ <kbd>M</kbd></button></div></div>
+<div class="brand"><div class="row" style="gap:9px"><div><h1>VectorGraph <span class="chip">v1.0.3 · OFFLINE</span></h1></div></div><div class="brand-actions"><button class="btn ghost" id="themeToggle" type="button" aria-label="Theme colors" aria-expanded="false" aria-controls="graphPalette" title="Click to edit colors. Double-click to switch light and dark with default colors.">☾ Dark</button><button type="button" class="sidebar-button" id="collapseSidebar" aria-label="Collapse sidebar" title="Collapse sidebar (M)">☰ <kbd>M</kbd></button></div></div>
+<div class="graph-palette" id="graphPalette" hidden><div class="graph-palette-fields"><label>Sidebar<input type="color" data-graph-color="sidebar"></label><label>Expression rows<input type="color" data-graph-color="rows"></label><label>Sidebar text<input type="color" data-graph-color="text"></label><label>Graph background<input type="color" data-graph-color="background"></label><label>Grid<input type="color" data-graph-color="grid"></label><label>Cube<input type="color" data-graph-color="cube"></label><label>X axis<input type="color" data-graph-color="x"></label><label>Y axis<input type="color" data-graph-color="y"></label><label>Z axis<input type="color" data-graph-color="z"></label><label>Tick labels<input type="color" data-graph-color="numbers"></label></div><button class="btn" id="resetGraphPalette" type="button">Reset colors</button></div>
 
 </div>
 <div class="scroll">
 <p id="vgSaveWarning" class="notice" role="status" aria-live="polite" hidden></p>
-<p id="vgRenderWarning" class="notice" role="status" aria-live="polite" hidden></p>
 <section class="section constants-section"><div class="sectiontitle"><h2>Constants</h2><div class="vg-section-actions"><button class="btn ghost vg-clear" id="clearConstants" type="button" title="Clear constants">Clear</button><button class="btn ghost" id="addConstants" type="button" aria-label="Add constant" title="Add constant">+</button></div></div>
 <div aria-label="Compact constant expressions" id="constants"></div></section>
 <section class="section expression-section">
@@ -581,7 +604,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <button class="btn add-row-bottom" id="addBottom" type="button" aria-label="Add expression" title="Add expression">↓</button>
 <details class="mathkeys-wrap examples"><summary>Math keyboard</summary><div aria-label="LaTeX symbol toolbar" class="mathkeys" id="mathkeys"></div></details>
 <div class="examples vg-sidebar-tools"><div class="preset"><label class="fieldlabel" for="preset">Load a graph</label><select id="preset"><option value="">Choose an example…</option><option value="showcase">3D: Vector-field &amp; surface showcase</option><option value="basis">3D: i, j, k and normalized vectors</option><option value="frenet">3D: Frenet T̂, N̂, B̂ frame</option><option value="cloud">3D: f(x,y,z)=xyz · scalar cloud</option><option value="slice">2D: field heatmap and z=0 contour</option><option value="surface">3D: Ripple surface</option><option value="saddle">3D: Saddle + gradient</option><option value="helix">3D: Helix</option><option value="field">3D: Rotating vector field</option><option value="sine">2D: Sine and parabola</option><option value="circle">2D: Implicit circle</option><option value="param2">2D: Parametric curve</option></select></div></div>
-<div class="examples vg-sidebar-tools" id="projectTools"><div class="actions" style="margin:9px 0"><button class="btn" type="button" id="saveProject">↓ Save project</button><button class="btn" type="button" id="openProject">↑ Open project</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
+<div class="examples vg-sidebar-tools" id="projectTools"><div class="actions"><button class="btn" type="button" id="saveProject">↓ Save</button><button class="btn" type="button" id="openProject">↑ Open</button><input type="file" id="projectFile" accept=".json,.vgproject,application/json" hidden></div><p class="subtext" id="projectStatus" role="status" aria-live="polite"></p></div>
 
 </section>
 
@@ -618,7 +641,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
 <h3>5. Graph and workspace tips</h3><p>Vector length: Actual uses magnitude, Relative scales to the largest visible vector, and Constant makes lengths equal. Grid aligned uses rounded coordinate intervals; Box aligned samples the visible box. Change each field’s density and opacity via its colored circle. In 2D, 3D graphs are sliced at z = 0. GPU rendering automatically falls back to CPU when unavailable.</p>
 <p>Use <code>comp(v,u)</code> for the scalar component of <var>u</var> along <var>v</var>, and <code>proj(v,u)</code> for the projection vector. The math keyboard also offers subscript templates. Type <code>D_</code>, enter a vector, then press Tab and enter the function. This computes the vector dotted with the gradient.</p>
-<p>Click a colored circle for appearance and visibility options. Outside the editor, press <kbd>D</kbd> to switch dimensions, <kbd>M</kbd> to toggle the sidebar or <kbd>1</kbd>–<kbd>9</kbd> to focus an expression. Use Save project to save editable work, or PNG/SVG to export an image. Numerical calculus is approximate.</p>
+<p>Click a colored circle for appearance and visibility options. Outside the editor, press <kbd>D</kbd> to switch dimensions, <kbd>M</kbd> to toggle the sidebar or <kbd>1</kbd>–<kbd>9</kbd> to focus an expression. Use Save to save editable work, or PNG/SVG to export an image. Numerical calculus is approximate.</p>
 <h3>6. Copyable LaTeX examples</h3>
 <div class="syntax-grid"><div><strong>Variables &amp; functions</strong><code>a=2</code><code>f(x)=a\sin(x)</code><code>g(x,y)=x^2+y^2</code></div><div><strong>Basis &amp; named vectors</strong><code>2\hat{\imath}+3\hat{\jmath}-\hat{k}</code><code>\vec{v}=3i+4j</code><code>\hat{v}</code></div><div><strong>Unit Frenet frame</strong><code>\vec{v}(t)=\langle\cos(t),\sin(t),t\rangle</code><code>\hat{T}_{\vec{v}}(1)</code><code>\hat{N}_{\vec{v}}(1)</code><code>\hat{B}_{\vec{v}}(1)</code></div><div><strong>Calculus in expressions</strong><code>diff(f,x), laplacian(f)</code><code>\nabla f, \nabla\cdot\vec{F}</code><code>integral(f,x,0,1)</code></div><div><strong>Curve domains &amp; line integrals</strong><code>\vec{r}(t)=\langle\cos(t),\sin(t),0\rangle\forall t\in[0,2\pi]</code><code>\int_{\vec{r}}1ds</code><code>\int_{\vec{r}}^{\forall t\in[0,\pi]}1ds</code><code>\int_{\vec{r}}1ds\forall t\in[0,\pi]</code></div></div><p class="key-hint">Frenet vectors take an explicit argument, e.g. \hat{T}_{\vec{v}}(1). Omit the subscript when exactly one vector function is defined. Use curvature κ(t) and torsion τ(t). A hat normalizes a nonzero vector. Scalar parameters are independent of x, y, z, and t.</p></div></details>
 </div><div class="foot">Numerical results may be approximate.</div>
@@ -649,9 +672,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 
 
-</div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced · rendering engines</summary>
+</div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced</summary>
 
-<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">GPU · WebGL 2</option><option value="cpu">CPU · Canvas</option></select></label></div></details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button class="help-restore" id="expandHelp" type="button" title="Show graph instructions" aria-label="Show graph instructions" hidden>+</button><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
+<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
+<p class="render-settings-help"><strong>Auto</strong> uses Canvas in 2D and WebGL 2 in 3D. <strong>Canvas</strong> draws through the browser’s drawing API. <strong>WebGL 2</strong> uses graphics acceleration and falls back to Canvas when needed.</p>
+</details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><button class="help-restore" id="expandHelp" type="button" title="Expand graph panel" aria-label="Expand graph panel" aria-controls="graphHelp" hidden>+</button><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
 </div>
 <script>
 (()=>{class u0{constructor(e,t,a){this.lexer=void 0,this.start=void 0,this.end=void 0,this.lexer=e,this.start=t,this.end=a}static range(e,t){return t?!e||!e.loc||!t.loc||e.loc.lexer!==t.loc.lexer?null:new u0(e.loc.lexer,e.loc.start,t.loc.end):e&&e.loc}}class m0{constructor(e,t){this.text=void 0,this.loc=void 0,this.noexpand=void 0,this.treatAsRelax=void 0,this.text=e,this.loc=t}range(e,t){return new m0(t,u0.range(this,e))}}class M{constructor(e,t){this.name=void 0,this.position=void 0,this.length=void 0,this.rawMessage=void 0;var a="KaTeX parse error: "+e,n,s,u=t&&t.loc;if(u&&u.start<=u.end){var h=u.lexer.input;n=u.start,s=u.end,n===h.length?a+=" at end of input: ":a+=" at position "+(n+1)+": ";var c=h.slice(n,s).replace(/[^]/g,"$&̲"),p;n>15?p="…"+h.slice(n-15,n):p=h.slice(0,n);var g;s+15<h.length?g=h.slice(s,s+15)+"…":g=h.slice(s),a+=p+c+g}var y=new Error(a);return y.name="ParseError",y.__proto__=M.prototype,y.position=n,n!=null&&s!=null&&(y.length=s-n),y.rawMessage=e,y}}M.prototype.__proto__=Error.prototype;var fa=function(e,t){return e===void 0?t:e},pa=/([A-Z])/g,va=function(e){return e.replace(pa,"-$1").toLowerCase()},ga={"&":"&amp;",">":"&gt;","<":"&lt;",'"':"&quot;","'":"&#x27;"},ba=/[&><"']/g;function ya(r){return String(r).replace(ba,e=>ga[e])}var vr=function r(e){return e.type==="ordgroup"||e.type==="color"?e.body.length===1?r(e.body[0]):e:e.type==="font"?r(e.body):e},xa=function(e){var t=vr(e);return t.type==="mathord"||t.type==="textord"||t.type==="atom"},wa=function(e){if(!e)throw new Error("Expected non-null, but got "+String(e));return e},ka=function(e){var t=/^[\x00-\x20]*([^\\/#?]*?)(:|&#0*58|&#x0*3a|&colon)/i.exec(e);return t?t[2]!==":"||!/^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(t[1])?null:t[1].toLowerCase():"_relative"},V={deflt:fa,escape:ya,hyphenate:va,getBaseElem:vr,isCharacterBox:xa,protocolFromUrl:ka},ze={displayMode:{type:"boolean",description:"Render math in display mode, which puts the math in display style (so \\int and \\sum are large, for example), and centers the math on the page on its own line.",cli:"-d, --display-mode"},output:{type:{enum:["htmlAndMathml","html","mathml"]},description:"Determines the markup language of the output.",cli:"-F, --format <type>"},leqno:{type:"boolean",description:"Render display math in leqno style (left-justified tags)."},fleqn:{type:"boolean",description:"Render display math flush left."},throwOnError:{type:"boolean",default:!0,cli:"-t, --no-throw-on-error",cliDescription:"Render errors (in the color given by --error-color) instead of throwing a ParseError exception when encountering an error."},errorColor:{type:"string",default:"#cc0000",cli:"-c, --error-color <color>",cliDescription:"A color string given in the format 'rgb' or 'rrggbb' (no #). This option determines the color of errors rendered by the -t option.",cliProcessor:r=>"#"+r},macros:{type:"object",cli:"-m, --macro <def>",cliDescription:"Define custom macro of the form '\\foo:expansion' (use multiple -m arguments for multiple macros).",cliDefault:[],cliProcessor:(r,e)=>(e.push(r),e)},minRuleThickness:{type:"number",description:"Specifies a minimum thickness, in ems, for fraction lines, `\\sqrt` top lines, `{array}` vertical lines, `\\hline`, `\\hdashline`, `\\underline`, `\\overline`, and the borders of `\\fbox`, `\\boxed`, and `\\fcolorbox`.",processor:r=>Math.max(0,r),cli:"--min-rule-thickness <size>",cliProcessor:parseFloat},colorIsTextColor:{type:"boolean",description:"Makes \\color behave like LaTeX's 2-argument \\textcolor, instead of LaTeX's one-argument \\color mode change.",cli:"-b, --color-is-text-color"},strict:{type:[{enum:["warn","ignore","error"]},"boolean","function"],description:"Turn on strict / LaTeX faithfulness mode, which throws an error if the input uses features that are not supported by LaTeX.",cli:"-S, --strict",cliDefault:!1},trust:{type:["boolean","function"],description:"Trust the input, enabling all HTML features such as \\url.",cli:"-T, --trust"},maxSize:{type:"number",default:1/0,description:"If non-zero, all user-specified sizes, e.g. in \\rule{500em}{500em}, will be capped to maxSize ems. Otherwise, elements and spaces can be arbitrarily large",processor:r=>Math.max(0,r),cli:"-s, --max-size <n>",cliProcessor:parseInt},maxExpand:{type:"number",default:1e3,description:"Limit the number of macro expansions to the specified number, to prevent e.g. infinite macro loops. If set to Infinity, the macro expander will try to fully expand as in LaTeX.",processor:r=>Math.max(0,r),cli:"-e, --max-expand <n>",cliProcessor:r=>r==="Infinity"?1/0:parseInt(r)},globalGroup:{type:"boolean",cli:!1}};function Sa(r){if(r.default)return r.default;var e=r.type,t=Array.isArray(e)?e[0]:e;if(typeof t!="string")return t.enum[0];switch(t){case"boolean":return!1;case"string":return"";case"number":return 0;case"object":return{}}}class dt{constructor(e){this.displayMode=void 0,this.output=void 0,this.leqno=void 0,this.fleqn=void 0,this.throwOnError=void 0,this.errorColor=void 0,this.macros=void 0,this.minRuleThickness=void 0,this.colorIsTextColor=void 0,this.strict=void 0,this.trust=void 0,this.maxSize=void 0,this.maxExpand=void 0,this.globalGroup=void 0,e=e||{};for(var t in ze)if(ze.hasOwnProperty(t)){var a=ze[t];this[t]=e[t]!==void 0?a.processor?a.processor(e[t]):e[t]:Sa(a)}}reportNonstrict(e,t,a){var n=this.strict;if(typeof n=="function"&&(n=n(e,t,a)),!(!n||n==="ignore")){if(n===!0||n==="error")throw new M("LaTeX-incompatible input and strict mode is set to 'error': "+(t+" ["+e+"]"),a);n==="warn"?typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to 'warn': "+(t+" ["+e+"]")):typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to "+("unrecognized '"+n+"': "+t+" ["+e+"]"))}}useStrictBehavior(e,t,a){var n=this.strict;if(typeof n=="function")try{n=n(e,t,a)}catch{n="error"}return!n||n==="ignore"?!1:n===!0||n==="error"?!0:n==="warn"?(typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to 'warn': "+(t+" ["+e+"]")),!1):(typeof console<"u"&&console.warn("LaTeX-incompatible input and strict mode is set to "+("unrecognized '"+n+"': "+t+" ["+e+"]")),!1)}isTrusted(e){if(e.url&&!e.protocol){var t=V.protocolFromUrl(e.url);if(t==null)return!1;e.protocol=t}var a=typeof this.trust=="function"?this.trust(e):this.trust;return!!a}}class O0{constructor(e,t,a){this.id=void 0,this.size=void 0,this.cramped=void 0,this.id=e,this.size=t,this.cramped=a}sup(){return y0[Ma[this.id]]}sub(){return y0[za[this.id]]}fracNum(){return y0[Aa[this.id]]}fracDen(){return y0[Ta[this.id]]}cramp(){return y0[Ba[this.id]]}text(){return y0[Da[this.id]]}isTight(){return this.size>=2}}var ft=0,Te=1,ee=2,B0=3,le=4,f0=5,te=6,n0=7,y0=[new O0(ft,0,!1),new O0(Te,0,!0),new O0(ee,1,!1),new O0(B0,1,!0),new O0(le,2,!1),new O0(f0,2,!0),new O0(te,3,!1),new O0(n0,3,!0)],Ma=[le,f0,le,f0,te,n0,te,n0],za=[f0,f0,f0,f0,n0,n0,n0,n0],Aa=[ee,B0,le,f0,te,n0,te,n0],Ta=[B0,B0,f0,f0,n0,n0,n0,n0],Ba=[Te,Te,B0,B0,f0,f0,n0,n0],Da=[ft,Te,ee,B0,ee,B0,ee,B0],R={DISPLAY:y0[ft],TEXT:y0[ee],SCRIPT:y0[le],SCRIPTSCRIPT:y0[te]},nt=[{name:"latin",blocks:[[256,591],[768,879]]},{name:"cyrillic",blocks:[[1024,1279]]},{name:"armenian",blocks:[[1328,1423]]},{name:"brahmic",blocks:[[2304,4255]]},{name:"georgian",blocks:[[4256,4351]]},{name:"cjk",blocks:[[12288,12543],[19968,40879],[65280,65376]]},{name:"hangul",blocks:[[44032,55215]]}];function Ca(r){for(var e=0;e<nt.length;e++)for(var t=nt[e],a=0;a<t.blocks.length;a++){var n=t.blocks[a];if(r>=n[0]&&r<=n[1])return t.name}return null}var Ae=[];nt.forEach(r=>r.blocks.forEach(e=>Ae.push(...e)));function gr(r){for(var e=0;e<Ae.length;e+=2)if(r>=Ae[e]&&r<=Ae[e+1])return!0;return!1}var _0=80,Na=function(e,t){return"M95,"+(622+e+t)+`
@@ -1171,7 +1196,7 @@ function sourceDefinition(raw){
  const lhs=normalizedLhs,rhs=cleaned.slice(lhsSplit+1).trim();
  const fn=/^([A-Za-z][A-Za-z0-9_]*)\s*\(\s*([A-Za-z][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_]*)*)\s*\)$/.exec(lhs);
  if(fn)return {name:fn[1],args:fn[2].split(',').map(x=>x.trim()),rhs,accent,domain:split.domain,kind:'function'};
- if(/^[A-Za-z][A-Za-z0-9_]*$/.test(lhs))return {name:lhs,rhs,accent,kind:'constant'};
+ if(/^[A-Za-z][A-Za-z0-9_]*$/.test(lhs))return {name:lhs,rhs,accent,domain:split.domain,kind:'constant'};
  return null;
 }
 function pointComponentsFromText(rhs){
@@ -1260,7 +1285,7 @@ function rebuildDefinitions(){
  for(let n of scalarDefs.keys())try{get(n)}catch(e){scalarVals[n]=NaN}
  // Parsed expressions depend on identifier names and expanded definitions.
  // Unrelated edits do not invalidate every cached graph.
- const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent])));
+ const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent,d.domain])));
  if(signature!==vgDefinitionSignature){
   vgDefinitionSignature=signature;plotCache.clear();vgDomainCache.clear();vgKindCache.clear();
   try{curveEvaluatorCache.clear()}catch{}
@@ -1574,9 +1599,11 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
  const integrand=work?body.replace(/(?:\\cdot|[·⋅]|\bdot)\s*$/,'').trim():body;
  if(!work&&differential!=='s')throw Error('Use ds for a scalar line integral or F·d\\vec{r} for work');
  let path,velocity,ranges=()=>[[0,1]],domainKey='';
- if(curve&&curve.args.length===1){
-  const parameter=curve.args[0],upper=(high||'').trim();
-  const inlineDomain=embedded?low.slice(embedded.end).trim():'';
+ const inlineDomain=embedded?low.slice(embedded.end).trim():'';
+ const parameter=curve?.args?.length===1?curve.args[0]:
+  curve&&!curve.args?.length&&vectorVariableNames(curve.rhs).has('t')?'t':null;
+ if(parameter){
+  const upper=(high||'').trim();
   const upperHit=vgFindForall(upper);if(upper&&!upperHit)throw Error('Integral bounds: use ∀ '+parameter+' ∈ [a,b] instead of (a,b)');
   const upperDomain=upperHit?upper.slice(upperHit.end).trim():'';
   const domains=[upperDomain,inlineDomain,externalDomain].filter(Boolean);
@@ -1589,7 +1616,30 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
   if(externalDomain||embedded)throw Error('Use a defined curve for parameter interval bounds');
   const endpoints=()=>{const A=evalVector(low,{}),B=evalVector(high,{});return [A,B.map((x,i)=>x-A[i])]};path=t=>{const [A,D]=endpoints();return A.map((x,i)=>x+t*D[i])};velocity=()=>endpoints()[1];
  }
- return registerScalarOp('line:'+low+'|'+high+'|'+body+'|'+differential+'|'+domainKey,[],()=>ranges().reduce((sum,[from,to])=>sum+vgQuadrature(t=>{const r=path(t,{}),v=velocity(t,{}),p={x:r[0],y:r[1],z:r[2],t};if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);return evaluate(compiled(integrand),p)*Math.hypot(...v)},from,to),0));
+ const key=JSON.stringify(['line',low,high,body,differential,domainKey,parameter]);
+ return registerScalarOp(key,[],()=>{
+  // A bare z can refer to a unique height graph along a planar named curve.
+  // Space curves still use their own z coordinate, and ds measures the given path.
+  let scalar;
+  if(!work){
+   const heights=!parameter||integrand.trim()!=='z'?[]:[...expressions,...constants].flatMap(entry=>{
+    const def=sourceDefinition(entry.text);
+    if(def?.kind!=='constant'||def.name!=='z'||def.accent)return [];
+    try{return resolvedKind(entry)==='surface'?[def]:[];}catch{return [];}
+   });
+   const useHeight=heights.length&&compiledCurveEvaluator({text:vgVectorDefinition(name).rhs}).vgZeroZ;
+   if(useHeight&&heights.length>1)throw Error('More than one z surface is defined. Enter the height formula directly in the integral.');
+   const height=useHeight?heights[0]:null;
+   const ast=checkVariables(compiled(height?height.rhs:integrand));
+   const domain=height?.domain?vgPredicate(height.domain):null;
+   scalar=p=>domain&&!domain.test(p).included?NaN:evaluate(ast,p);
+  }
+  return ranges().reduce((sum,[from,to])=>sum+vgQuadrature(t=>{
+   const r=path(t,{}),v=velocity(t,{}),p={x:r[0],y:r[1],z:r[2],t};
+   if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);
+   return scalar(p)*Math.hypot(...v);
+  },from,to),0);
+ });
 }
 function latexPlain(source){
  let s=canonicalGreek(rewriteDerivativeLaTex(rewriteScalarNotation(vgBigOperators(source)))).replace(/\b(?:DOT|CROSS)\b/g,'*').trim().replace(/−/g,'-').replace(/π/g,'pi').replace(/×/g,'*').replace(/·/g,'*').replace(/÷/g,'/').replace(/∞/g,'infinity').replace(/\\infty(?![A-Za-z])/g,'infinity ').replace(/√/g,'sqrt').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/\\(?:leq?|geq?)(?![A-Za-z])/g,m=>m[1]==='l'?'<=':'>=');
@@ -2282,7 +2332,9 @@ function inferKind(text){
   if(isPointDefinition(raw,def))return 'point';
   if(def.accent||looksVector(def.rhs)){
    // Named constant vectors are drawable as well as reusable.
-   return vectorVariableNames(def.rhs).size===0?'vector3':'vdef';
+   const vars=vectorVariableNames(def.rhs);
+   if(vars.size===1&&vars.has('t')&&split.domain)return splitComponents(vectorNotationPlain(def.rhs)).length===2?'curve2':'curve3';
+   return vars.size===0?'vector3':'vdef';
   }
   return 'parameter';
  }
@@ -3328,6 +3380,7 @@ function vgConnectRowHandle(box,handle,entry,index){
  handle.onclick=event=>{handle.focus({preventScroll:true});vgSelectExpression(entry.id,event.shiftKey);};
  handle.onkeydown=event=>{
   if(event.key==='Delete'&&vgSelectedRows.size){event.preventDefault();vgDeleteRows(false,new Set(vgSelectedRows));}
+  else vgDeleteBlankExpression(event,entry.id);
  };
  handle.ondragstart=event=>{
   vgDraggedRows=vgSelectedRows.has(entry.id)?new Set(vgSelectedRows):new Set([entry.id]);
@@ -3382,6 +3435,27 @@ function vgDeleteRows(constantMode,ids){
  if(activeEditor?.closest('.expr')&&ids.has(Number(activeEditor.closest('.expr').dataset.id)))activeEditor=null;
  if(constantMode)constants=list.filter(e=>!ids.has(e.id));else{expressions=list.filter(e=>!ids.has(e.id));for(const id of ids)vgSelectedRows.delete(id);if(ids.has(vgRowAnchor))vgRowAnchor=null;}
  if(ids.has(hoveredPointId))hoveredPointId=null;vgRefreshRemovedRows();
+}
+function vgDeleteBlankExpression(event,id,input){
+ const backward=event.key==='Backspace';
+ if((!backward&&event.key!=='Delete')||event.repeat||event.isComposing||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return false;
+ const index=expressions.findIndex(entry=>entry.id===id),entry=expressions[index];
+ if(!entry)return false;
+ const text=input?.value??entry.text,blank=!text.trim(),step=backward?-1:1;
+ const at=input?.selectionStart??(backward?0:text.length);
+ if(!blank&&input&&(at!==input.selectionEnd||at!==(backward?0:text.length)))return false;
+ const neighbor=expressions[index+step],removed=blank?entry:neighbor;
+ if(!removed||(!blank&&removed.text.trim()))return false;
+ const next=blank?(neighbor??expressions[index-step]):entry;
+ event.preventDefault();
+ vgDeleteRows(false,new Set([removed.id]));
+ if(next){
+  const box=$('expressions').querySelector('[data-id="'+next.id+'"]'),editor=box.querySelector('.latex-input');
+  const cursor=blank?(backward?editor.value.length:0):at;
+  editor.setSelectionRange(cursor,cursor);
+  enterExpressionEdit(box,editor);
+ }else $('addBottom').focus();
+ return true;
 }
 function vgRefreshRemovedRows(){activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();schedule();save()}
 function vgUndoRows(){
@@ -3795,6 +3869,7 @@ function renderRows(focusId=null,constantMode=false){
     if(ev.key===' '){ev.preventDefault();commitCommand(optionsForCommand()[easyCommandChoice]);return;}
     const exact=optionsForCommand().find(q=>q[0]===easyCommandQuery.toLowerCase());if(exact&&ev.key.length===1&&ev.key!=='\\'){commitCommand(exact);return live.onkeydown(ev);}
    }
+   if(!constantMode&&!easyCommandOpen&&vgDeleteBlankExpression(ev,entry.id,input))return;
    if(ev.key==='\\'){ev.preventDefault();easyCommandOpen=true;easyCommandQuery='';easyCommandChoice=0;updateCommandMenu();return;}
    if(ev.key==='Enter'){
     ev.preventDefault();if(constantMode){live.blur();box.classList.remove('editing');return;}addExpr('',undefined,true);const last=expressions.at(-1),newBox=host.querySelector('[data-id="'+last.id+'"]');
@@ -3822,13 +3897,14 @@ function renderRows(focusId=null,constantMode=false){
    }
    });
   };
-  view.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterExpressionEdit(box,input)}};
+  view.onkeydown=e=>{if(!constantMode&&vgDeleteBlankExpression(e,entry.id))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();enterExpressionEdit(box,input)}};
   input.onfocus=()=>{activeEditor=input;box.classList.add('editing')};
   input.oninput=()=>{if(box.dataset.editorMode==='latex')input._easyAuto=null;if(box.dataset.editorMode==='easy'&&!input._easyPaste&&mathEditorAutocommands(input))return;entry.text=input.value;
    stopAnimation();
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
    rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
   input.onkeydown=e=>{
+    if(!constantMode&&vgDeleteBlankExpression(e,entry.id,input))return;
     if(!constantMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
      e.preventDefault();if(!easyMathStructuralKey(input,e.key)&&vgCanStepExpression(input))vgStepExpression(entry.id,e.key==='ArrowDown'?1:-1);return;
     }
@@ -3837,7 +3913,8 @@ function renderRows(focusId=null,constantMode=false){
     else if(e.key==='Escape'){e.preventDefault();box.classList.remove('editing');input.blur()}
   };
   input.onblur=()=>{setTimeout(()=>{if(!box.contains(document.activeElement)){box.classList.remove('editing');if(activeEditor===input)activeEditor=null}},110)};
-  box.append(line,result,err);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
+  const graphError=document.createElement('div');graphError.className='graph-row-error';graphError.role='status';graphError.hidden=true;
+  box.append(line,result,err,graphError);host.append(box);refresh();refreshSlider();if(constantMode)entry.updatePreview=()=>{if(document.activeElement!==live)refresh();refreshSlider()};
   if(focusId===entry.id)enterExpressionEdit(box,input);
  });
 }
@@ -4951,26 +5028,42 @@ function installMathKeys(){
   input.setRangeText(snippet,start,end,'end');let cursor=start+offset;input.setSelectionRange(cursor,cursor);input.dispatchEvent(new Event('input',{bubbles:true}));const box=input.closest('.expr');if(box?.dataset.editorMode==='easy')box.querySelector('.math-live')?.focus();else input.focus();
  };host.append(btn)}
 }
-const renderCategories={surfaces:'Surfaces',lines:'Lines & parametric curves',vectors:'Vectors & vector fields',points:'Points & implicit samples',axes:'Cube, axes & grid',volume:'3D volumetric clouds',heatmap:'2D scalar heatmaps'};
-const renderDefaults=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,'gpu']));
+const renderDefaults={surfaces:'gpu',lines:'auto',vectors:'auto',points:'auto',axes:'auto',volume:'gpu',heatmap:'gpu'};
+function vgLoadRenderModes(saved){
+ const entries=Object.entries(renderDefaults);
+ // Older projects serialized every default as GPU. Adopt the new defaults
+ // for that profile; recover other saved CPU and GPU choices as written.
+ if(entries.every(([key])=>saved?.[key]==='gpu'))return {...renderDefaults};
+ return Object.fromEntries(entries.map(([key,fallback])=>{
+  const preference=saved?.[key];
+  return [key,preference==='cpu'||preference==='gpu'?preference:fallback];
+ }));
+}
+function vgRenderOverrides(modes){
+ return Object.fromEntries(Object.entries(modes).filter(([key,preference])=>preference!==renderDefaults[key]));
+}
+function vgPrefersGPU(category,view=mode){
+ const preference=renderModes[category];
+ return preference==='gpu'||preference==='auto'&&view==='3d';
+}
 let renderModes={...renderDefaults};
 function setupRenderControls(){
- for(const [key,label] of Object.entries(renderCategories)){
+ for(const key of Object.keys(renderDefaults)){
   const el=document.getElementById('renderMode-'+key);
   if(!el)continue;
-  el.value=renderModes[key]==='cpu'?'cpu':'gpu';
+  el.value=renderModes[key];
   el.addEventListener('change',()=>{renderModes[key]=el.value;gpuGeometry.resetFrame();schedule();save()});
  }
  const advanced=document.getElementById('rendererAdvanced');
  advanced?.addEventListener('toggle',()=>{if(advanced.open)requestAnimationFrame(()=>{$('graphMenu').scrollTop=$('graphMenu').scrollHeight})});
 }
-function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,numberSettings,renderModes}}
+function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
 function save(){
  const status=$('vgSaveWarning');
  try{localStorage.setItem('vectorgraph-v1',JSON.stringify(projectSnapshot()));if(status)status.hidden=true;}
  catch(ex){if(status){status.hidden=false;status.textContent='Autosave failed. Export a project file to preserve your work.';}console.warn('VectorGraph autosave failed:',ex.message);}
 }
-function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=Object.fromEntries(Object.keys(renderCategories).map(k=>[k,s.renderModes?.[k]==='cpu'?'cpu':'gpu']));expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
+function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=vgLoadRenderModes(s.renderModes);expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
  cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
@@ -5123,16 +5216,35 @@ function visibleAxisTicks2D(axis,targetPx){
  const ticks=[];for(let i=first;i<=last&&ticks.length<180;i++)ticks.push(Number((i*step).toPrecision(13)));
  return ticks;
 }
+const themeKey='vectorgraph-ui-theme';
+const graphPaletteKey='vectorgraph-graph-palette';
+const lightGraphColors={background:'#ffffff',grid:'#afbbcc',cube:'#5c708c',x:'#c64e65',y:'#138d66',z:'#4375cb',numbers:'#71839b',sidebar:'#ffffff',rows:'#ffffff',text:'#000000'};
+const darkGraphColors={background:'#05070c',grid:'#ffffff',cube:'#ffffff',x:'#ff0000',y:'#00ff64',z:'#0066ff',numbers:'#dbe6f5',sidebar:'#0b101a',rows:'#101724',text:'#ecf3ff'};
+let darkGraph=true;
+const graphColorOverrides={};
+try{
+ darkGraph=localStorage.getItem(themeKey)!=='light';
+ const stored=JSON.parse(localStorage.getItem(graphPaletteKey));
+ for(const key of Object.keys(lightGraphColors)){
+  if(typeof stored?.[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(stored[key]))continue;
+  const color=stored[key].toLowerCase();
+  if(color!==graphDefaultColors()[key])graphColorOverrides[key]=color;
+ }
+}catch{}
+function graphDefaultColors(){return darkGraph?darkGraphColors:lightGraphColors}
+function graphColor(key){return graphColorOverrides[key]??graphDefaultColors()[key]}
+function graphLineColor(key,opacity){return `rgba(${hexRgb(graphColor(key)).join(',')},${opacity})`}
 function draw2Axes(){
+ const xColor=graphColor('x'),yColor=graphColor('y');
  const ox=project2(0,0)[0],oy=project2(0,0)[1];
- const numbers=[];
+ const numbers=[],grid=[],xTicks=[],yTicks=[];
  const axisX=Math.max(0,Math.min(CW,ox)),axisY=Math.max(0,Math.min(CH,oy));
  ctx.save();ctx.font='12px ui-monospace,monospace';
  const xt=visibleAxisTicks2D('x',65),yt=visibleAxisTicks2D('y',55);
  let lastRight=-Infinity;
  for(const x of xt){
-  const px=project2(x,0)[0];if(gridLinesOn)line(px,0,px,CH,'#dfe7f0',1);
-  if(axesOn&&oy>=0&&oy<CH)line(px,oy-3,px,oy+3,'#7c8ea7',1);
+  const px=project2(x,0)[0];if(gridLinesOn)grid.push([px,0,px,CH]);
+  if(axesOn&&oy>=0&&oy<CH)xTicks.push([px,oy-3,px,oy+3]);
   if(!axisNumbersOn)continue;
   const val=formatNumber(x),textW=ctx.measureText(val).width,tx=Math.max(4,Math.min(CW-textW-3,px-textW/2));
   if(tx<lastRight+5)continue;lastRight=tx+textW;
@@ -5140,23 +5252,29 @@ function draw2Axes(){
  }
  let lastY=Infinity;
  for(const y of yt){
-  const py=project2(0,y)[1];if(gridLinesOn)line(0,py,CW,py,'#dfe7f0',1);
-  if(axesOn&&ox>=0&&ox<CW)line(ox-3,py,ox+3,py,'#7c8ea7',1);
+  const py=project2(0,y)[1];if(gridLinesOn)grid.push([0,py,CW,py]);
+  if(axesOn&&ox>=0&&ox<CW)yTicks.push([ox-3,py,ox+3,py]);
   if(!axisNumbersOn||Math.abs(y)<1e-12)continue;
   const text=formatNumber(y),px=Math.max(4,Math.min(CW-ctx.measureText(text).width-3,axisX+8)),ty=Math.max(13,Math.min(CH-4,py-5));
   if(lastY-ty<15)continue;lastY=ty;
   numbers.push([text,px,ty]);
  }
  if(axesOn){
-  if(ox>=0&&ox<CW)line(ox,0,ox,CH,'#7c8ea7',1.5);
-  if(oy>=0&&oy<CH)line(0,oy,CW,oy,'#7c8ea7',1.5);
+  if(ox>=0&&ox<CW)yTicks.push([ox,0,ox,CH]);
+  if(oy>=0&&oy<CH)xTicks.push([0,oy,CW,oy]);
  }
- ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))]);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18]);}
+ for(const [segments,color,width] of [[grid,graphLineColor('grid',darkGraph ? .22 : .4),1],[xTicks,xColor,1.5],[yTicks,yColor,1.5]]){
+  if(!segments.length)continue;
+  beginGraphPath();
+  for(const [x1,y1,x2,y2] of segments){moveGraphPath(x1,y1);lineGraphPath(x2,y2);}
+  strokeGraphPath(color,width);
+ }
+ ctx.restore();if(axesOn){label('x',[CW-24,Math.max(20,Math.min(CH-20,oy-10))],xColor);label('y',[Math.max(5,Math.min(CW-24,ox+7)),18],yColor);}
  return numbers;
 }
 function draw2AxisNumbers(numbers){
  if(!numbers.length)return;
- ctx.save();ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#71839b';
+ ctx.save();ctx.font='12px ui-monospace,monospace';ctx.fillStyle=graphColor('numbers');
  for(const [text,x,y] of numbers)ctx.fillText(text,x,y);
  ctx.restore();
 }
@@ -5176,16 +5294,16 @@ function draw3Axes(){
    const u=[i,j,0],v=[i,j,0];if(axis===0){u[0]=0;v[0]=1;u[1]=i;v[1]=i;u[2]=j;v[2]=j;}
    if(axis===1){u[0]=i;v[0]=i;u[1]=0;v[1]=1;u[2]=j;v[2]=j;}
    if(axis===2){u[0]=i;v[0]=i;u[1]=j;v[1]=j;u[2]=0;v[2]=1;}
-   const a=corner(...u),b=corner(...v);lineProjected(a,b,'rgba(92,112,140,.62)',1.15);
+   const a=corner(...u),b=corner(...v);lineProjected(a,b,graphLineColor('cube',darkGraph?1:.62),1.15);
   }
  }
  // The xy grid follows z=0 while visible; otherwise use the nearest box face.
  const gridZ=Math.max(Z[0],Math.min(Z[1],0));
- if(gridLinesOn)for(const x of axisTicks('x')){const a=project3(x,Y[0],gridZ),b=project3(x,Y[1],gridZ);lineProjected(a,b,'rgba(175,187,204,.47)',.7)}
- if(gridLinesOn)for(const y of axisTicks('y')){const a=project3(X[0],y,gridZ),b=project3(X[1],y,gridZ);lineProjected(a,b,'rgba(175,187,204,.47)',.7)}
- const colors=['#c64e65','#138d66','#4375cb'];
+ const gridColor=graphLineColor('grid',darkGraph ? .28 : .47);
+ if(gridLinesOn)for(const x of axisTicks('x')){const a=project3(x,Y[0],gridZ),b=project3(x,Y[1],gridZ);lineProjected(a,b,gridColor,.7)}
+ if(gridLinesOn)for(const y of axisTicks('y')){const a=project3(X[0],y,gridZ),b=project3(X[1],y,gridZ);lineProjected(a,b,gridColor,.7)}
  for(const spec of vgAxisGeometry()){
-  spec.color=colors[spec.index];const {index,lo,hi}=spec,a=project3(...lo),b=project3(...hi);
+  spec.color=graphColor(spec.name);const {index,lo,hi}=spec,a=project3(...lo),b=project3(...hi);
   if(axesOn)lineProjected(a,b,spec.color,2.3,-.00005);
   const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<10)continue;const nx=-dy/length,ny=dx/length;
   ctx.font='11px ui-monospace,monospace';ctx.textBaseline='middle';
@@ -5249,7 +5367,7 @@ function vgQueueAxisLabelsGPU(needsVolumeMask){
  }
 }
 function vgCanUseGPULabels(plottable){
- if(!vgAxisLabels.length||renderModes.axes!=='gpu')return false;
+ if(!vgAxisLabels.length||!vgPrefersGPU('axes'))return false;
  // In mixed CPU/GPU scenes, the GPU depth buffer cannot see CPU objects.
  // Preserve the old depth-aware label pass rather than drawing over them.
  for(const {entry:e,kind} of plottable){
@@ -5258,7 +5376,7 @@ function vgCanUseGPULabels(plottable){
   else if(['func2','implicit2','curve3'].includes(kind))category='lines';
   else if(['vector3','field3','field2'].includes(kind))category='vectors';
   else if(kind==='point')category='points';
-  if(category&&renderModes[category]!=='gpu')return false;
+  if(category&&!vgPrefersGPU(category))return false;
  }
  return gpuGeometry.ready();
 }
@@ -5368,9 +5486,9 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
  const implicit=kind==='implicit3',extruded=kind==='func2'||kind==='implicit2';
  const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));
  const plane=usePlane&&!domain?clippedSurfacePlane(ast,box,kind):null;
- if(extruded&&!plane)return rememberSurfaceMesh(surfaceMeshCache,key,null);
  let polygons;
  if(plane)polygons=plane.length<3?[]:[{p:plane,shade:implicit?implicitSurfaceShade(plane):1}];
+ else if(extruded)polygons=extruded2DPolygons(e,kind).map(p=>({p,shade:1}));
  else if(implicit){
   const preview=allowPreview&&requestImplicitMesh(e,ast,box);
   if(preview){
@@ -5381,13 +5499,8 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
   polygons=(domain?triangles.filter(p=>p.every(v=>domain.test(vgCoords(...v)).included)):triangles)
    .map(p=>({p,shade:implicitSurfaceShade(p)}));
  }else polygons=heightSurfacePolygons(ast,box,domain);
-  const grid=implicit?0:kind==='implicit2'?Math.max(48,Math.min(130,quality*2)):extruded?Math.max(80,quality*3):quality;
- let gridStyle=plane&&grid>0?1:0;
- if(extruded){
-  const width=i=>{const values=plane.map(p=>p[i]);return (Math.max(...values)-Math.min(...values))/half[i];};
-  gridStyle=kind==='implicit2'&&plane.length&&width(1)>width(0)?3:2;
- }
- return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,plane:!!plane,gridStyle,grid,opacity:implicit?1:extruded?.86:.87,origin,half});
+ const gridStyle=implicit||extruded?2:plane?1:0;
+ return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,plane:!!plane,gridStyle,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half});
 }
 function projectSurfaceMesh(mesh){
  const vertices=new Map();
@@ -5396,13 +5509,44 @@ function projectSurfaceMesh(mesh){
   return vertices.get(v);
  })}));
 }
+// Intersect a face with the same coordinate grid used by the world-space shader.
+function surfaceGridLines(p,mesh){
+ const grid=p.map(v=>v.map((n,i)=>(1+(n-mesh.origin[i])/mesh.half[i])*.5*mesh.grid));
+ const normal=vecCross(grid[1].map((n,i)=>n-grid[0][i]),grid[2].map((n,i)=>n-grid[0][i]));
+ const length=Math.hypot(...normal);
+ if(!length)return [];
+ const lines=[];
+ for(let axis=0;axis<3;axis++){
+  // Fade lines for coordinates that are nearly constant on this face.
+  const t=Math.max(0,Math.min(1,(Math.abs(normal[axis])/length-.55)/.3));
+  const alpha=1-t*t*(3-2*t);
+  if(alpha<.01)continue;
+  const coords=grid.map(v=>v[axis]),segments=[],last=Math.floor(Math.max(...coords));
+  for(let level=Math.floor(Math.min(...coords))+1;level<=last;level++){
+   const crossings=[];
+   for(let i=0;i<p.length;i++){
+    const j=(i+1)%p.length,a=coords[i],b=coords[j];
+    if((a<level)===(b<level))continue;
+    const u=(level-a)/(b-a);
+    crossings.push(p[i].map((n,k)=>n+u*(p[j][k]-n)));
+   }
+   if(crossings.length===2)segments.push(crossings);
+  }
+  if(segments.length)lines.push({alpha,segments});
+ }
+ return lines;
+}
 function drawSurfaceMesh(e,mesh,polygons,arr){
  const rgb=hexRgb(e.color),alpha=entryAlpha(e),fillAlpha=mesh.opacity*alpha;
+ const worldGrid=mesh.gridStyle===2;
+ if(worldGrid)mesh.canvasGrid??=mesh.polygons.map(({p})=>surfaceGridLines(p,mesh));
  const stroke=`rgba(${rgb.join(',')},${.14*alpha})`;
- for(const {p,shade} of polygons){
-  const depth=p.reduce((sum,q)=>sum+q[2],0)/p.length;
+ const gridRgb=worldGrid?rgb.map(v=>Math.round(v*.8+51)).join(','):null;
+ for(let i=0;i<polygons.length;i++){
+  const {p,shade}=polygons[i],depth=p.reduce((sum,q)=>sum+q[2],0)/p.length;
   const fill=`rgba(${rgb.map(v=>Math.round(v*shade)).join(',')},${fillAlpha})`;
-  arr.push({depth,fill,stroke:mesh.grid?stroke:fill,p});
+  const gridLines=worldGrid?mesh.canvasGrid[i]:null;
+  arr.push({depth,fill,stroke:worldGrid?fill:stroke,p,gridLines,gridRgb,gridAlpha:.2*alpha});
  }
 }
 function extruded2DPolygons(entry,kind){
@@ -5436,13 +5580,18 @@ function extruded2DPolygons(entry,kind){
  }
  return quads;
 }
-function drawExtruded2D(entry,kind,arr){
- const rgb=hexRgb(entry.color);for(const quad of extruded2DPolygons(entry,kind)){
-  const pts=quad.map(p=>project3(...p)),depth=pts.reduce((s,p)=>s+p[2],0)/4;
-  arr.push({depth,fill:`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${.86*entryAlpha(entry)})`,stroke:`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${.13*entryAlpha(entry)})`,p:pts});
+function drawPolygon(q){
+ if(gpuCapture){gpuGeometry.polygon(q.p,q.fill,q.iso?null:q.stroke);return}
+ const p=q.p;
+ ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)ctx.lineTo(p[k][0],p[k][1]);
+ ctx.closePath();ctx.fillStyle=q.fill;ctx.fill();
+ if(q.stroke){ctx.strokeStyle=q.stroke;ctx.lineWidth=.55;ctx.stroke()}
+ for(const {alpha,segments} of q.gridLines??[]){
+  ctx.beginPath();
+  for(const [a,b] of segments){const A=project3(...a),B=project3(...b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);}
+  ctx.strokeStyle=`rgba(${q.gridRgb},${q.gridAlpha*alpha})`;ctx.lineWidth=.75;ctx.stroke();
  }
 }
-function drawPolygon(q){if(gpuCapture){gpuGeometry.polygon(q.p,q.fill,q.iso?null:q.stroke);return}let p=q.p;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)ctx.lineTo(p[k][0],p[k][1]);ctx.closePath();ctx.fillStyle=q.fill;ctx.fill();if(q.stroke){ctx.strokeStyle=q.stroke;ctx.lineWidth=.55;ctx.stroke()}}
 // Parametric curves are sampled over the *visible* mathematical region, not a fixed t interval.
 // Estimate persistent linear drift at +/-2π (periodic components cancel); use it
 // to adapt parameter extent and clip every segment to the actual plotting box.
@@ -5635,31 +5784,48 @@ function vgAdaptiveGraphSegments(sample,width,height,breaks=[]){
  if(!(width>0&&height>0))return [];
  const n=Math.min(4096,Math.max(1,Math.ceil(width/4))),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
  const edges=breaks.length?[...new Set([...breaks,...Array.from({length:n+1},(_,i)=>width*i/n)])].sort((a,b)=>a-b):null;
+ const positions=(lo,hi)=>[lo,lo+(hi-lo)/4,lo+(hi-lo)/2,lo+3*(hi-lo)/4,hi];
+ const finish=(ps,lo,hi,depth)=>{
+  if(ps.includes(null))return true;
+  let count=0;
+  for(const p of ps)if(p.valid)count++;
+  if(!count)return true;
+  if(count===5){
+   const y0=ps[0].sy,change=(ps[4].sy-y0)/4;
+   const error=Math.max(Math.abs(ps[1].sy-(y0+change)),Math.abs(ps[2].sy-(y0+2*change)),Math.abs(ps[3].sy-(y0+3*change)));
+   if(error<=.65){out.push([ps[0],ps[4]]);return true;}
+   if(ps.every(p=>p.sy< -24)||ps.every(p=>p.sy>height+24))return true;
+   if(depth>=8||hi-lo<=.015625){if(error<=1.5)out.push([ps[0],ps[4]]);return true;}
+  }else if(depth>=8||hi-lo<=.015625){
+   // Keep finite domain transitions for boundary markers; do not bridge gaps.
+   for(let k=0;k<4;k++){
+    const u=ps[k],v=ps[k+1];
+    if(u.valid!==v.valid||u.valid&&v.valid&&Math.abs(v.sy-u.sy)<=height*1.5)out.push([u,v]);
+   }
+   return true;
+  }
+  return false;
+ };
  let left=sample(0);
- for(let i=0;i<(edges?edges.length-1:n);i++){
-  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n,cache=new Map([[a,left]]);
-  left=sample(b);cache.set(b,left);
+ const intervals=edges?edges.length-1:n;
+ for(let i=0;i<intervals;i++){
+  const a=edges?edges[i]:width*i/n,b=edges?edges[i+1]:width*(i+1)/n;
+  const xs=positions(a,b),right=sample(b);
+  const ps=[left,sample(xs[1]),sample(xs[2]),sample(xs[3]),right];
+  left=right;
+  // The coarse samples already resolve smooth regions. Allocate a sample
+  // cache only when an interval actually needs to be subdivided.
+  if(finish(ps,a,b,0))continue;
+  const cache=new Map(xs.map((x,j)=>[x,ps[j]]));
   const at=x=>{if(cache.has(x))return cache.get(x);if(cache.size>=limit)return null;const p=sample(x);cache.set(x,p);return p;};
   const inspect=(lo,hi,depth)=>{
-   const mid=lo+(hi-lo)/2,xs=[lo,lo+(hi-lo)/4,mid,lo+3*(hi-lo)/4,hi],ps=xs.map(at);
-   if(ps.some(p=>p===null))return;
-   const count=ps.filter(p=>p.valid).length;
-   if(!count)return;
-   if(count===5){
-    const ys=ps.map(p=>p.sy);
-    const err=Math.max(...ys.slice(1,4).map((y,k)=>Math.abs(y-(ys[0]+(ys[4]-ys[0])*(k+1)/4))));
-    if(err<=.65){out.push([ps[0],ps[4]]);return;}
-    if(ys.every(y=>y< -24)||ys.every(y=>y>height+24))return;
-    if(depth>=8||hi-lo<=.015625){if(err<=1.5)out.push([ps[0],ps[4]]);return;}
-   }else if(depth>=8||hi-lo<=.015625){
-    // Keep finite domain transitions for boundary markers; do not bridge gaps.
-    for(let k=0;k<4;k++){const u=ps[k],v=ps[k+1];if(u.valid!==v.valid||u.valid&&v.valid&&Math.abs(v.sy-u.sy)<=height*1.5)out.push([u,v]);}
-    return;
-   }
+   if(finish(positions(lo,hi).map(at),lo,hi,depth))return;
+   const mid=lo+(hi-lo)/2;
    if(mid===lo||mid===hi)return;
    inspect(lo,mid,depth+1);inspect(mid,hi,depth+1);
   };
-  inspect(a,b,0);
+  const mid=xs[2];
+  if(mid!==a&&mid!==b){inspect(a,mid,1);inspect(mid,b,1);}
  }
  return out;
 }
@@ -5674,7 +5840,9 @@ function vgClipGraphSegment(a,b,height){
  return [at(u),at(v)];
 }
 // Preserve isolated zeros of affine bases even when no regular sample lands on them.
+const vgZeroPowerRootCache=new WeakMap();
 function vgZeroPowerRoots(ast){
+ if(vgZeroPowerRootCache.has(ast))return vgZeroPowerRootCache.get(ast);
  const roots=new Set(),axes=['x','t'],at=x=>vgCoords(x,0,0,x),fixed=at(0);
  function visit(node){
   const power=node.k==='o'&&node.s==='^'?[node.a,node.b]:node.k==='f'&&node.s==='pow'?node.args:null;
@@ -5691,21 +5859,22 @@ function vgZeroPowerRoots(ast){
   if(node.k==='f')node.args.forEach(visit);
  }
  visit(ast);
- return roots;
+ vgZeroPowerRootCache.set(ast,roots);return roots;
 }
 function vgFunctionGraph(e,is3){
  const segments=[],ends=[];
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
+ const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
  const roots=new Map();
  for(const x of vgZeroPowerRoots(ast)){
-  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*screenX();
+  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*scaleX;
   if(sx>=0&&sx<=CW)roots.set(sx,x);
  }
  const sample=sx=>{
-  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/screenX());
-  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):project2(x,y)[1];
+  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/scaleX);
+  const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):CH/2-(y-pan.y)*scaleY;
   return {sx,x,y,sy,valid:Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};
  };
  const addEnd=(sx,x,y,sy,strict)=>{
@@ -6314,11 +6483,6 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
     geo.triangle(p[0],p[m],p[m+1],surface.mesh.opacity*opacity);
    }
   }
-  if(!surface&&canExtend3D(kind)&&kind!=='field2'&&extends3D(e)){
-   for(const quad of extruded2DPolygons(e,kind)){
-    const p=quad.map(v=>project3(...v));geo.triangle(p[0],p[1],p[2],.86*opacity);geo.triangle(p[0],p[2],p[3],.86*opacity);
-   }
-  }
   if(kind==='inequality3'||kind==='inequality2'){
    const region=vgRegion(e.text);
    if(region)for(const tri of implicitSurfaceTriangles(e,region)){const p=tri.map(v=>project3(...v));geo.triangle(p[0],p[1],p[2],.35*opacity)}
@@ -6326,18 +6490,18 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
   if(kind==='point'){const p=pointFromExpression(e);if(p&&p.coord.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])){const q=project3(...p.coord),r=vgPointSize(e)/2;geo.disk(q,r+1.25,opacity);}}
   if((kind==='func2'||kind==='implicit2')&&!extends3D(e)){
    const graph=kind==='func2'?vgFunctionGraph(e,true):{segments:vgImplicitSegments(e,kind,true),ends:[]};
-   const gpu=renderModes.lines==='gpu'&&!gpuGeometry.failed;
+   const gpu=vgPrefersGPU('lines','3d')&&!gpuGeometry.failed;
    for(const [a,b] of graph.segments)geo.segment(a,b,vgLineWeight(e,kind==='func2'?2.5:2.4),opacity,gpu);
    for(const {q} of graph.ends)geo.disk(q,4.2,opacity);
   }
   if(kind==='curve3'||kind==='curve2'){
-   for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,renderModes.lines==='gpu'&&!gpuGeometry.failed);
+   for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,vgPrefersGPU('lines','3d')&&!gpuGeometry.failed);
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
    for(const [a0,b0] of vectorArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
-    const width=vgLineWeight(e,field?1.6:3),gpu=renderModes.vectors==='gpu'&&!gpuGeometry.failed;
+    const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
     for(const [p,q] of arrowSegments(a,b,width))geo.segment(p,q,width,opacity,gpu);
     if(!field)geo.disk(a,3,opacity);
    }
@@ -6711,7 +6875,7 @@ uniform vec2 uCamera; // focal length in CSS pixels, camera distance
 uniform vec4 uMaterial;
 uniform float uGrid;
 out vec4 vColor;out float vEdge;out float vHalf;
-out vec2 vGrid;
+out vec3 vGrid;
 void main(){
  if(uWorld){
   float side=-uRotation.x*aPosition.x+uRotation.y*aPosition.y;
@@ -6722,19 +6886,19 @@ void main(){
   float z=clamp(0.5-0.5/max(0.05,ray),-0.98,0.98);
   gl_Position=vec4(2.0*uCamera.x*vec2(side,up)/uViewport,z*ray,ray);
   vColor=vec4(uMaterial.rgb*aEdge,uMaterial.a);
-  vGrid=(aPosition+1.0)*0.5*uGrid;
+  vGrid=(vec3(aPosition,aDepth)+1.0)*0.5*uGrid;
   vEdge=0.0;vHalf=0.0;
  }else{
   gl_Position=vec4(2.0*aPosition.x/uViewport.x-1.0,1.0-2.0*aPosition.y/uViewport.y,aDepth,1.0);
-  vColor=aColor;vEdge=aEdge;vHalf=aHalf;vGrid=vec2(0.0);
+  vColor=aColor;vEdge=aEdge;vHalf=aHalf;vGrid=vec3(0.0);
  }
 }`;
    const frag=`#version 300 es
 precision highp float;
 in vec4 vColor;in float vEdge;in float vHalf;out vec4 fragColor;
-in vec2 vGrid;
+in vec3 vGrid;
 uniform float uGrid;uniform vec4 uMaterial;uniform float uPixelRatio;
-uniform int uGridStyle; // 0=sampled, 1=planar height, 2=extruded X, 3=extruded Y
+uniform int uGridStyle; // 0=sampled height, 1=planar height, 2=world-space grid
 uniform int uStrokePass; // 0=solid triangles, 1=opaque stroke cores, 2=antialiased edges
 uniform int uPeel; // 0=normal, 1=first transparent layer, 2=subsequent layer
 uniform sampler2D uOpaqueDepth;uniform sampler2D uPreviousDepth;
@@ -6748,17 +6912,23 @@ void main(){
  vec3 color=vColor.rgb;
  if(uGrid>0.0){
    if(uGridStyle==1){
-     vec2 cell=clamp(floor(vGrid),vec2(0.0),vec2(uGrid-1.0));
+     vec2 cell=clamp(floor(vGrid.xy),vec2(0.0),vec2(uGrid-1.0));
      color*=0.78+0.1*sin((cell.x+cell.y)*0.13);
    }
-   vec2 dx=dFdx(vGrid),dy=dFdy(vGrid);
-   vec2 slope=max(sqrt(dx*dx+dy*dy),vec2(0.00001));
-   vec2 d=abs(fract(vGrid+0.5)-0.5)/slope;
-   vec2 edge=(1.0-smoothstep(vec2(0.0),vec2(1.2*uPixelRatio),d))*(1.0-smoothstep(0.25,0.6,slope));
-   float gridCoverage=uGridStyle==2?edge.x:uGridStyle==3?edge.y:max(edge.x,edge.y);
-   float lineAlpha=gridCoverage*0.16*uMaterial.a;
+   vec3 dx=dFdx(vGrid),dy=dFdy(vGrid);
+   vec3 slope=max(sqrt(dx*dx+dy*dy),vec3(0.00001));
+   vec3 d=abs(fract(vGrid+0.5)-0.5)/slope;
+   vec3 edge=(1.0-smoothstep(vec3(0.0),vec3(1.2*uPixelRatio),d))*(1.0-smoothstep(0.25,0.6,slope));
+   float gridCoverage=max(edge.x,edge.y);
+   if(uGridStyle==2){
+     vec3 normal=cross(dx,dy);
+     edge*=1.0-smoothstep(0.55,0.85,abs(normal)/max(length(normal),0.000001));
+     gridCoverage=max(max(edge.x,edge.y),edge.z);
+   }
+   float lineAlpha=gridCoverage*(uGridStyle==2?0.2:0.16)*uMaterial.a;
+   vec3 gridColor=uGridStyle==2?mix(uMaterial.rgb,vec3(1.0),0.2):uMaterial.rgb;
    float combined=alpha+lineAlpha*(1.0-alpha);
-   color=mix(color,uMaterial.rgb,lineAlpha/combined);
+   color=mix(color,gridColor,lineAlpha/combined);
    alpha=combined;
  }
  if(uPeel>0){
@@ -6939,7 +7109,7 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
  }
 };
 let gpuCapture=null,recordedPath=[],pathCursor=null;
-function useGPU(category){return renderModes[category]==='gpu'&&gpuGeometry.ready()}
+function useGPU(category){return vgPrefersGPU(category)&&gpuGeometry.ready()}
 function withGPU(category,callback){const before=gpuCapture;gpuCapture=useGPU(category)?category:null;try{return callback()}finally{gpuCapture=before}}
 function beginGraphPath(){recordedPath=[];pathCursor=null;if(!gpuCapture)ctx.beginPath()}
 function moveGraphPath(x,y,z){if(gpuCapture){pathCursor=[x,y,z];return}ctx.moveTo(x,y)}
@@ -7191,6 +7361,20 @@ function drawExtrema(plottable){
  }
 }
 
+let previousGraphErrors=new Set();
+function showGraphRowErrors(errors){
+ for(const id of new Set([...previousGraphErrors,...errors.keys()])){
+  const row=document.querySelector(`.expr[data-id="${id}"]`);
+  if(!row)continue;
+  const error=row.querySelector('.graph-row-error'),validation=row.querySelector('.exprerror');
+  const message=errors.get(id);
+  const duplicate=validation.style.display==='block'&&validation.textContent===message;
+  error.hidden=!message||duplicate;
+  const text=error.hidden?'':'Graph error: '+message;
+  if(error.textContent!==text)error.textContent=text;
+ }
+ previousGraphErrors=new Set(errors.keys());
+}
 function draw(){
  drawPending=false;
  implicitJobs.wanted.clear();
@@ -7199,8 +7383,8 @@ function draw(){
  gpuGeometry.resetFrame();
  vgAxisLabels=[];vgAxisLabelMasks=[];
  drawnPointHits=[];
- let active=[...expressions,...constants].filter(e=>e.show&&e.text.trim()),plottable=[],renderErrors=[];
- const report=(e,ex)=>renderErrors.push((e.text||'Graph').slice(0,45)+': '+(ex?.message||String(ex)));
+ let active=[...expressions,...constants].filter(e=>e.show&&e.text.trim()),plottable=[],renderErrors=new Map();
+ const report=(entry,error)=>renderErrors.set(entry.id,error?.message||String(error));
  for(let e of active){try{const kind=resolvedKind(e),d=vgSplitDomain(e.text);plottable.push({entry:d.domain&&!kind.startsWith('inequality')?{...e,text:d.base,_vgDomain:vgPredicate(d.domain)}:e,kind})}catch{}}
  let legend=false,legendRange=0;
  if(mode==='2d'){
@@ -7241,17 +7425,18 @@ function draw(){
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
   for(let {entry:e,kind} of plottable){try{
-   const extrudedPlane=(kind==='func2'||kind==='implicit2')&&surfacesOnGPU&&extends3D(e);
-   const isSurface=kind==='surface'||kind==='scalar2'||kind==='implicit3'||extrudedPlane;
+   const extruded=(kind==='func2'||kind==='implicit2')&&extends3D(e);
+   const isSurface=kind==='surface'||kind==='scalar2'||kind==='implicit3'||extruded;
    if(isSurface&&entryAlpha(e)<=0)continue;
+   // Extrusions share the surface pass so the grid is shaded with each face,
+   // without separate edge strokes competing for depth at the seams.
    const mesh=isSurface?surfaceMesh(e,kind,surfacesOnGPU,true):null;
    if(mesh){
     const frame={mesh};
     surfaceFrames.set(e,frame);
     if(surfacesOnGPU)gpuGeometry.queueSurface(mesh,e);
     else{frame.projected=projectSurfaceMesh(mesh);drawSurfaceMesh(e,mesh,frame.projected,renderables);}
-   }else if((kind==='func2'||kind==='implicit2')&&extends3D(e))drawExtruded2D(e,kind,renderables);
-   else if(kind==='inequality3'||kind==='inequality2')drawInequality3(e,renderables);
+   }else if(kind==='inequality3'||kind==='inequality2')drawInequality3(e,renderables);
   }catch(ex){report(e,ex)}}
   renderables.sort((a,b)=>b.depth-a.depth);
   for(let q of renderables){if(q.kind==='cloud')withGPU('points',()=>drawCloudPoint(q));else withGPU('surfaces',()=>drawPolygon(q))}
@@ -7276,9 +7461,17 @@ function draw(){
  }
  runImplicitJob();
  vgPaintPointLabels();
- const warning=$('vgRenderWarning');if(warning){warning.hidden=!renderErrors.length;warning.textContent=renderErrors.length?'Graph error ('+renderErrors.length+'): '+renderErrors[0]:'';}
+ if(darkGraph||graphColorOverrides.background){
+  ctx.save();
+  ctx.globalCompositeOperation='destination-over';
+  ctx.fillStyle=graphColor('background');
+  ctx.fillRect(0,0,CW,CH);
+  ctx.restore();
+ }
+ if(renderErrors.size||previousGraphErrors.size)showGraphRowErrors(renderErrors);
  refreshBoundsInputs();updateCloudLegend(legend,plottable,mode==='2d');
- const geometrySummary=Object.values(renderModes).some(s=>s==='gpu')?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):'CPU geometry';
+ const categories=mode==='2d'?['axes','lines','points','vectors']:['axes','lines','points','vectors','surfaces'];
+ const geometrySummary=categories.some(key=>vgPrefersGPU(key))?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):mode==='2d'?'Canvas 2D geometry':'CPU geometry';
  $('hud').textContent=(mode==='3d'?`3D · orbit ${Math.round(yaw*180/Math.PI)}° / ${Math.round(pitch*180/Math.PI)}°`:`2D · zoom ${Math.round(scale*100)}%`)+` · x ${formatNumber(axisZoom.x)}× y ${formatNumber(axisZoom.y)}× z ${formatNumber(axisZoom.z)}× · ${geometrySummary}`+(gpuStatus?' · '+gpuStatus:'');
 }
 
@@ -7456,13 +7649,13 @@ function zoomBy(mult){
  else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
 }
 function moveConstrained(dx,dy){
- const keys=activeAxisNames().length<=2?activeAxisNames():[],u=unit();
+ const axes=activeAxisNames(),keys=axes.length<=2?axes:[];
  if(mode==='2d'){
   if(!keys.length||keys.includes('x'))pan.x-=dx/screenX();
   if(!keys.length||keys.includes('y'))pan.y+=dy/screenY();
   return;
  }
- const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const u=unit(),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const projections={x:[-cy*u/viewHalf('x'),sy*sp*u/viewHalf('x')],y:[sy*u/viewHalf('y'),cy*sp*u/viewHalf('y')],z:[0,-cp*u/viewHalf('z')]};
  if(keys.length===1){const [a,b]=projections[keys[0]],value=(a*dx+b*dy)/(a*a+b*b||1);pan[keys[0]]-=value;return;}
  if(keys.length===2){const [a,b]=projections[keys[0]],[c,d]=projections[keys[1]],det=a*d-b*c;
@@ -7550,7 +7743,7 @@ function pure2DVectorSVG(){
   ctx.fillText=function(text,x,y){if(Number.isFinite(x)&&Number.isFinite(y))items.push(`<text x="${fmt(x)}" y="${fmt(y)}" fill="${svgEscape(ctx.fillStyle)}" font-size="12" font-family="ui-monospace,monospace">${svgEscape(text)}</text>`);};
   gpuCapture='svg';draw();
  }finally{gpuGeometry.line=oldLine;gpuGeometry.disk=oldDisk;gpuGeometry.polygon=oldPoly;gpuGeometry.present=oldPresent;withGPU=oldWithGPU;ctx.fillText=oldText;gpuCapture=oldCapture;schedule()}
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${fmt(CW)} ${fmt(CH)}"><rect width="100%" height="100%" fill="#fff"/><defs><clipPath id="plot"><rect width="${fmt(CW)}" height="${fmt(CH)}"/></clipPath></defs><g clip-path="url(#plot)">${items.join('')}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${fmt(CW)} ${fmt(CH)}"><rect width="100%" height="100%" fill="${graphColor('background')}"/><defs><clipPath id="plot"><rect width="${fmt(CW)}" height="${fmt(CH)}"/></clipPath></defs><g clip-path="url(#plot)">${items.join('')}</g></svg>`;
 }
 function exportSVG(){
  const active=[...expressions,...constants].filter(e=>e.show&&e.text.trim());
@@ -7586,7 +7779,7 @@ function validateProject(doc){
  for(const k of ['pan','axisZoom'])if(view[k]!=null){if(!obj(view[k]))throw Error('Invalid camera '+k);numbers(view[k],['x','y','z']);}
  numbers(optionalObject('numberSettings'),['decimals','scientific']);
  const bindings=optionalObject('settingBindings');for(const value of Object.values(bindings))if(typeof value!=='string'||value.length>20000)throw Error('Invalid setting expression.');
- const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['cpu','gpu'].includes(value))throw Error('Invalid render mode.');
+ const modes=optionalObject('renderModes');for(const value of Object.values(modes))if(!['auto','cpu','gpu'].includes(value))throw Error('Invalid render mode.');
  for(const e of [...w.expressions,...w.constants]){
   numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod','animationRate']);
   if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
@@ -7613,10 +7806,73 @@ $('projectFile').onchange=async()=>{
 $('export').onclick=()=>doExport(exportFormat);
 $('exportPng').onclick=()=>doExport('png');$('exportSvg').onclick=()=>doExport('svg');$('export').addEventListener('mouseenter',()=>$('exportControl').classList.remove('dismissed'));$('export').addEventListener('focus',()=>$('exportControl').classList.remove('dismissed'));setExportFormat(exportFormat);
 // The help panel is separately collapsible and never covers the toolbar.
-let helpCollapsed=false;function applyHelp(){const el=$('graphHelp');el.classList.toggle('collapsed',helpCollapsed);$('graphOverlay').classList.toggle('collapsed',helpCollapsed);
- $('minimizeHelp').setAttribute('aria-expanded',String(!helpCollapsed));$('expandHelp').hidden=!helpCollapsed}
-$('minimizeHelp').onclick=()=>{helpCollapsed=true;applyHelp()};$('expandHelp').onclick=()=>{helpCollapsed=false;applyHelp()};applyHelp();window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
+function setGraphPanelCollapsed(collapsed){
+ $('graphHelp').hidden=collapsed;
+ $('graphOverlay').classList.toggle('collapsed',collapsed);
+ $('expandHelp').hidden=!collapsed;
+ $(collapsed?'expandHelp':'minimizeHelp').focus();
+}
+$('minimizeHelp').onclick=()=>setGraphPanelCollapsed(true);
+$('expandHelp').onclick=()=>setGraphPanelCollapsed(false);
+window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
 function updateGraphVisibility(){for(const [id,name,on] of [['axes','Axes',axesOn],['axisNumbers','Numbers',axisNumbersOn],['gridLines','Grid',gridLinesOn]]){const b=$(id);b.textContent=name+': '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));}}
+const graphColorButton=$('themeToggle'),graphPalette=$('graphPalette');
+const sidebarColorProperties={sidebar:'--sidebar-surface',rows:'--sidebar-rows',text:'--sidebar-ink'};
+function applySidebarColors(){
+ const sidebar=$('sidebar');
+ for(const [key,property] of Object.entries(sidebarColorProperties)){
+  const target=key==='text'?document.body:sidebar;
+  target.style.setProperty(property,graphColorOverrides[key]??'');
+ }
+ document.body.classList.toggle('custom-ink',Boolean(graphColorOverrides.text));
+}
+function applyTheme(){
+ document.body.classList.toggle('dark-ui',darkGraph);
+ document.body.classList.toggle('theme-light',!darkGraph);
+ graphColorButton.textContent=Object.keys(graphColorOverrides).length?'Custom':darkGraph?'☾ Dark':'☀ Light';
+}
+applyTheme();
+applySidebarColors();
+const graphColorInputs=[...graphPalette.querySelectorAll('[data-graph-color]')];
+function showGraphPalette(show){
+ graphPalette.hidden=!show;
+ graphColorButton.setAttribute('aria-expanded',String(show));
+ if(show)for(const input of graphColorInputs)input.value=graphColor(input.dataset.graphColor);
+}
+graphColorButton.onclick=event=>{
+ if(event.detail<2)showGraphPalette(graphPalette.hidden);
+};
+graphColorButton.ondblclick=()=>{
+ if(Object.keys(graphColorOverrides).length)return;
+ darkGraph=!darkGraph;
+ showGraphPalette(false);
+ applyTheme();
+ try{localStorage.setItem(themeKey,darkGraph?'dark':'light')}catch{}
+ schedule();
+};
+function saveGraphPalette(){
+ applyTheme();
+ applySidebarColors();
+ try{localStorage.setItem(graphPaletteKey,JSON.stringify(graphColorOverrides))}catch{}
+ schedule();
+}
+for(const input of graphColorInputs)input.oninput=()=>{
+ const key=input.dataset.graphColor;
+ if(input.value===graphDefaultColors()[key])delete graphColorOverrides[key];
+ else graphColorOverrides[key]=input.value;
+ saveGraphPalette();
+};
+document.addEventListener('click',event=>{
+ if(!graphPalette.hidden&&!graphPalette.contains(event.target)&&!graphColorButton.contains(event.target))showGraphPalette(false);
+});
+graphPalette.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){showGraphPalette(false);graphColorButton.focus()}
+});
+$('resetGraphPalette').onclick=()=>{
+ for(const key of Object.keys(graphColorOverrides))delete graphColorOverrides[key];
+ showGraphPalette(true);
+ saveGraphPalette();
+};
 initial();updateGraphVisibility();setupRenderControls();rebuildDefinitions();installMathKeys();
 let boundsEditTimer=null;
 for(const a of ['x','y','z'])for(const side of ['min','max']){
@@ -7636,12 +7892,5 @@ $('decimals').onchange=()=>{numberSettings.decimals=clampInt($('decimals').value
 $('sciDigits').onchange=()=>{numberSettings.scientific=clampInt($('sciDigits').value,0,3,3);schedule();renderRows();save()};
 updateVectorFieldSettings();$('cameraDistance').value=cameraDistance;$('cameraDistanceValue').textContent=formatNumber(cameraDistance)+'× cube radius';$('span').value=span;$('mesh').value=quality;$('zeroSlice').checked=showZeroSlice;$('cloudDensity').value=cloudDensity;$('cloudOpacity').value=cloudOpacity;$('cloudThreshold').value=cloudThreshold;$('frameTime').value=frameTime;$('vectorLengthScale').value=vectorLengthScale;$('vectorLengthLabel').textContent=vectorLengthScale.toFixed(2)+'×';updateCloudControls();updateDensityLabel();$('cubeSize').value=cubeSize;$('cubeSizeValue').textContent=Math.round(cubeSize*200)+'%';renderRows();renderConstants();updateMode();updateCalcFields();initializeSettingEditors();setupSidebar();resize();
 </script>
-<script id="v14-theme">(()=>{
- const button=document.getElementById('themeToggle');
- const key='vectorgraph-ui-theme';
- const requested=(()=>{try{return localStorage.getItem(key)}catch{return null}})();
- const setTheme=dark=>{document.body.classList.toggle('dark-ui',dark);document.body.classList.toggle('theme-light',!dark);button.textContent=dark?'☾ Dark':'☀ Light';button.setAttribute('aria-pressed',String(dark));};
- setTheme(requested!=='light');
- button.addEventListener('click',()=>{const dark=!document.body.classList.contains('dark-ui');setTheme(dark);try{localStorage.setItem(key,dark?'dark':'light')}catch{}});
-})();</script></body>
+</body>
 </html>
