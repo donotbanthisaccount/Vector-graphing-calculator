@@ -5167,7 +5167,7 @@ function applyBoundsFromSettings(){
   if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi<=lo||hi-lo<1e-12||hi-lo>1e12){$('boundsError').textContent='Each maximum must exceed its minimum (range 10⁻¹² to 10¹²).';return false}
   next[a]=[lo,hi];
  }
- $('boundsError').textContent='';scale=1;
+ $('boundsError').textContent='';zoomMotion=null;scale=1;
  for(const a of ['x','y','z']){pan[a]=(next[a][0]+next[a][1])/2;axisZoom[a]=2*span/(next[a][1]-next[a][0]);}
  schedule();save();return true;
 }
@@ -7475,8 +7475,16 @@ function draw(){
  $('hud').textContent=(mode==='3d'?`3D · orbit ${Math.round(yaw*180/Math.PI)}° / ${Math.round(pitch*180/Math.PI)}°`:`2D · zoom ${Math.round(scale*100)}%`)+` · x ${formatNumber(axisZoom.x)}× y ${formatNumber(axisZoom.y)}× z ${formatNumber(axisZoom.z)}× · ${geometrySummary}`+(gpuStatus?' · '+gpuStatus:'');
 }
 
-function schedule(){if(!drawPending){drawPending=true;requestAnimationFrame(draw)}}
-function reset(){yaw=.6;pitch=.58;pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;schedule();save()}
+function schedule(){
+ if(drawPending)return;
+ drawPending=true;
+ requestAnimationFrame(now=>{
+  advanceZoom(now);
+  draw();
+  if(zoomMotion)schedule();
+ });
+}
+function reset(){zoomMotion=null;yaw=.6;pitch=.58;pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;schedule();save()}
 function updateCalcFields(){let o=$('op').value,vec=['div','curl','jacobian','dot'].includes(o),int=['integral','double'].includes(o);$('scalarBlock').classList.toggle('hidden',vec);$('vectorBlock').classList.toggle('hidden',!vec);$('otherVectorBlock').classList.toggle('hidden',o!=='dot');$('partialBlock').classList.toggle('hidden',o!=='partial');$('directionBlock').classList.toggle('hidden',o!=='direction');$('boundsBlock').classList.toggle('hidden',!int);$('boundsYBlock').classList.toggle('hidden',o!=='double');$('plotresult').disabled=true;lastCalc=null}
 let gpuStatus='';
 const fmt=n=>formatNumber(n),fvec=a=>'('+a.map(fmt).join(', ')+')',scope=()=>({x:+$('px').value||0,y:+$('py').value||0,z:+$('pz').value||0,t:0}),V=a=>evaluate(a,scope());
@@ -7637,16 +7645,42 @@ $('mode3').onclick=()=>{mode='3d';updateMode()};$('mode2').onclick=()=>{mode='2d
  $('fieldGridMode').onchange=()=>{fieldGridMode=$('fieldGridMode').value;schedule();save()};
  $('fieldFixedFraction').oninput=()=>{fieldFixedFraction=Number($('fieldFixedFraction').value);updateVectorFieldSettings();schedule();save()};
  $('fieldRelativeFraction').oninput=()=>{fieldRelativeFraction=Number($('fieldRelativeFraction').value);updateVectorFieldSettings();schedule();save()};
- $('vectorLengthScale').oninput=()=>{vectorLengthScale=Number($('vectorLengthScale').value);$('vectorLengthLabel').textContent=vectorLengthScale.toFixed(2)+'×';schedule();save()};$('frameTime').oninput=()=>{frameTime=Number($('frameTime').value);updateCloudControls();schedule();save()};$('op').onchange=updateCalcFields;$('compute').onclick=compute;$('plotresult').onclick=plotCalc;$('zoomin').onclick=()=>{scale=Math.min(1e8,scale*1.25);schedule();save()};$('zoomout').onclick=()=>{scale=Math.max(1e-8,scale/1.25);schedule();save()};
+ $('vectorLengthScale').oninput=()=>{vectorLengthScale=Number($('vectorLengthScale').value);$('vectorLengthLabel').textContent=vectorLengthScale.toFixed(2)+'×';schedule();save()};$('frameTime').oninput=()=>{frameTime=Number($('frameTime').value);updateCloudControls();schedule();save()};$('op').onchange=updateCalcFields;$('compute').onclick=compute;$('plotresult').onclick=plotCalc;$('zoomin').onclick=()=>zoomBy(1.25,[]);$('zoomout').onclick=()=>zoomBy(1/1.25,[]);
 window.addEventListener('keydown',e=>{if(!e.defaultPrevented&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='z'&&!typingTarget(e.target)&&vgUndoRows())e.preventDefault()});
 function typingTarget(el){return !!(el&&el.closest&&el.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]'));}
 window.addEventListener('keydown',e=>{if(typingTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;const a=e.key.toLowerCase();if(!e.repeat&&a==='d'){e.preventDefault();mode=mode==='3d'?'2d':'3d';updateMode();return;}if(!e.repeat&&a==='m'){e.preventDefault();$(sidebarCollapsed?'reopenSidebar':'collapseSidebar').click();return;}if(!e.repeat&&/^[1-9]$/.test(a)){const row=$('expressions').children[Number(a)-1];if(row){e.preventDefault();if(sidebarCollapsed)$('reopenSidebar').click();enterExpressionEdit(row,row.querySelector('.latex-input'));row.scrollIntoView({block:'nearest'});}return;}if('xyz'.includes(a)&&a.length===1){pressedAxes.add(a);axisStatus();e.preventDefault()}});
 window.addEventListener('keyup',e=>{if('xyz'.includes(e.key.toLowerCase())&&e.key.length===1){pressedAxes.delete(e.key.toLowerCase());axisStatus()}});
 window.addEventListener('blur',()=>{pressedAxes.clear();axisStatus()});
-function zoomBy(mult){
- const keys=activeAxisNames();
- if(keys.length){for(const key of keys)axisZoom[key]=Math.max(1e-8,Math.min(1e8,axisZoom[key]*mult));}
- else scale=Math.max(1e-8,Math.min(1e8,scale*mult));
+function zoomBy(mult,keys=activeAxisNames()){
+ const current={scale,...axisZoom};
+ const target={...(zoomMotion?.target??current)};
+ for(const key of keys.length?keys:['scale'])target[key]=Math.max(1e-8,Math.min(1e8,target[key]*mult));
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+  zoomMotion=null;
+  applyZoom(target);
+  schedule();save();
+  return;
+ }
+ zoomMotion={current,target,started:performance.now()};
+ schedule();
+}
+let zoomMotion=null;
+function applyZoom(view){
+ scale=view.scale;
+ for(const axis of ['x','y','z'])axisZoom[axis]=view[axis];
+}
+function advanceZoom(now){
+ if(!zoomMotion)return;
+ const {current,target,started}=zoomMotion,t=Math.max(0,Math.min(1,(now-started)/135));
+ if(t===1){
+  applyZoom(target);
+  zoomMotion=null;
+  save();
+  return;
+ }
+ // Ease the scale ratio so zoom-in and zoom-out travel at the same perceived speed.
+ const eased=1-(1-t)**3;
+ applyZoom(Object.fromEntries(Object.keys(current).map(key=>[key,current[key]*(target[key]/current[key])**eased])));
 }
 function moveConstrained(dx,dy){
  const axes=activeAxisNames(),keys=axes.length<=2?axes:[];
@@ -7714,7 +7748,6 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0012));
- schedule();save();
 },{passive:false});
 // Download formats are intentionally independent of the display renderer.
 // 2D ordinary geometry exports as editable SVG strokes and shapes. Scenes
@@ -7886,7 +7919,7 @@ for(const a of ['x','y','z'])for(const side of ['min','max']){
  el.addEventListener('keydown',evt=>{if(evt.key==='Enter'){clearTimeout(boundsEditTimer);applyBoundsFromSettings();el.blur();evt.preventDefault()}});
 }
 
-$('resetBounds').onclick=()=>{pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;refreshBoundsInputs();schedule();save()};
+$('resetBounds').onclick=()=>{zoomMotion=null;pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;refreshBoundsInputs();schedule();save()};
 $('decimals').value=numberSettings.decimals;$('sciDigits').value=numberSettings.scientific;
 $('decimals').onchange=()=>{numberSettings.decimals=clampInt($('decimals').value,0,4,4);schedule();renderRows();save()};
 $('sciDigits').onchange=()=>{numberSettings.scientific=clampInt($('sciDigits').value,0,3,3);schedule();renderRows();save()};
