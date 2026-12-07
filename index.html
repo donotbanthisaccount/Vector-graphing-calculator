@@ -6050,20 +6050,23 @@ function niceFieldStep(raw){
  const p=Math.pow(10,Math.floor(Math.log10(raw))),options=[.25,.5,1,2,2.5,5,10,20].map(n=>n*p);
  return options.reduce((best,v)=>Math.abs(Math.log(v/raw))<Math.abs(Math.log(best/raw))?v:best,options[0]);
 }
-function fieldAxisSamples(axis,count,is3=true){
+function fieldAxisSamples(axis,count,is3,reach,maxExtra){
  const [lo,hi]=plotBounds(axis,is3);
- if(fieldGridMode==='box'){
-  // Cover the whole visible axis; retain a little margin at each end for arrows.
-  const pad=(hi-lo)*.025;
-  return Array.from({length:count},(_,i)=>lo+pad+(hi-lo-2*pad)*(i+.5)/count);
- }
- const step=niceFieldStep((hi-lo)/Math.max(1,count-1));
- const start=Math.ceil((lo-1e-10*step)/step),finish=Math.floor((hi+1e-10*step)/step),values=[];
- for(let i=start;i<=finish&&values.length<65;i++)values.push(Number((i*step).toPrecision(14)));
- return values;
+ const box=fieldGridMode==='box';
+ const step=box?(hi-lo)*.95/count:niceFieldStep((hi-lo)/Math.max(1,count-1));
+ if(!Number.isFinite(step)||step<=0)return [];
+ const first=box?lo+(hi-lo)*.025+step/2:0;
+ const start=box?0:Math.ceil((lo-1e-10*step)/step);
+ const finish=box?count-1:Math.min(start+64,Math.floor((hi+1e-10*step)/step));
+ // Add nearby lattice rows without changing the visible grid's spacing or phase.
+ const extra=Math.min(maxExtra,Math.ceil(reach/step));
+ return Array.from({length:finish-start+1+2*extra},(_,offset)=>{
+  const value=first+(start-extra+offset)*step;
+  return box?value:Number(value.toPrecision(14));
+ });
 }
 function fieldEntryDensity(entry){const n=Number(entry?.fieldDensity??6);return Number.isFinite(n)?Math.max(3,Math.min(12,Math.round(n))):6;}
-function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
+function fieldSamplePositions(is3,field2D,extend3D=true,density=6,reach=0){
  const n=Math.max(3,Math.min(12,Math.round(density)));
  // In 2D, field density is per world-distance rather than per unscaled bounds.
  // A wide viewport receives proportionally more columns instead of dead margins.
@@ -6071,19 +6074,38 @@ function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
  const basis=Math.max(1e-9,Math.min(xWidth,yWidth));
  const nx=is3?n:Math.max(3,Math.min(65,Math.round(n*xWidth/basis)));
  const ny=is3?n:Math.max(3,Math.min(65,Math.round(n*yWidth/basis)));
- const xs=fieldAxisSamples('x',nx,is3),ys=fieldAxisSamples('y',ny,is3),
-  zs=is3&&(!field2D||extend3D)?fieldAxisSamples('z',n,true):[0];
+ const lattice=maxExtra=>[
+  fieldAxisSamples('x',nx,is3,reach,maxExtra),
+  fieldAxisSamples('y',ny,is3,reach,maxExtra),
+  is3&&(!field2D||extend3D)?fieldAxisSamples('z',n,true,reach,maxExtra):[0]
+ ];
+ let maxExtra=is3?2:12,samples=lattice(maxExtra);
+ while(maxExtra>0&&samples.reduce((count,axis)=>count*axis.length,1)>4096)samples=lattice(--maxExtra);
+ const [xs,ys,zs]=samples;
  // Bound work regardless of zoom and floating-point extremes.
  const points=[];for(const z of zs)for(const y of ys)for(const x of xs){if(points.length>=4096)return points;points.push({x,y,z,t:frameTime})}
  return points;
 }
 function vectorArrows(entry,is3,field,field2D=false){
- let positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry)):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}],raw=[];
- for(let pos of positions){try{
+ const axes=is3?['x','y','z']:['x','y'];
+ const size=Math.min(...axes.map(a=>2*viewHalf(a)));
+ const fraction=fieldLengthMode==='constant'?fieldFixedFraction:fieldRelativeFraction;
+ const reach=fieldLengthMode==='actual'?size:size*fraction*vectorLengthScale;
+ const positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry),reach):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}];
+ const raw=[];
+ const relative=field&&fieldLengthMode==='relative';
+ const visibleBounds=relative?axes.map(axis=>plotBounds(axis,is3)):null;
+ let maxVisible=0,maxSampled=1e-12;
+ for(const pos of positions){try{
   if(!vgAllows(entry,pos))continue;const vec=evalVector(entry.text,pos),mag=Math.hypot(...vec);
-  if(Number.isFinite(mag)&&mag>1e-10)raw.push({pos,vec,mag});
+  if(!Number.isFinite(mag)||mag<=1e-10)continue;
+  raw.push({pos,vec,mag});
+  if(relative){
+   maxSampled=Math.max(maxSampled,mag);
+   if(visibleBounds.every(([lo,hi],i)=>pos[axes[i]]>=lo&&pos[axes[i]]<=hi))maxVisible=Math.max(maxVisible,mag);
+  }
  }catch{}}
- const maxMag=Math.max(1e-12,...raw.map(v=>v.mag)),size=Math.min(...['x','y',...(is3?['z']:[])].map(a=>2*viewHalf(a)));
+ const maxMag=maxVisible||maxSampled;
  const arrows=[];
  for(const {pos:origin,vec,mag} of raw){let pos={...origin};
   if(!field){const fr=frameReference(vectorNotationPlain(entry.text));
@@ -6096,7 +6118,7 @@ function vectorArrows(entry,is3,field,field2D=false){
    if(!field)length=mag;
    else if(fieldLengthMode==='actual')length=mag*vectorLengthScale;
   else if(fieldLengthMode==='constant')length=size*fieldFixedFraction*vectorLengthScale;
-  else length=size*fieldRelativeFraction*vectorLengthScale*mag/maxMag;
+  else length=size*fieldRelativeFraction*vectorLengthScale*Math.min(1,mag/maxMag);
   const dir=vec.map(v=>v*length/mag),from=[pos.x,pos.y,pos.z],to=from.map((v,i)=>v+dir[i]);
   const clipped=clipParametricSegment(from,to,is3);
   if(clipped)arrows.push(clipped);
