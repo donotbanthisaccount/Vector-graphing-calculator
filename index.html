@@ -5753,12 +5753,8 @@ function drawParametricSlice2(entry){
    if(shaft){
     const [from,to]=shaft.map(p=>project2(p[0],p[1]));
     const color=entryRGBA(entry),width=vgLineWeight(entry,2.7);
-    lineProjected(from,to,color,width);
-    // Keep the arrowhead at the true endpoint, even when the shaft is clipped.
-    if(q[0]>=0&&q[0]<=CW&&q[1]>=0&&q[1]<=CH){
-     for(const [a,b] of arrowSegments(origin,q,width).slice(1))lineProjected(a,b,color,width);
-    }
-    if(origin[0]>=0&&origin[0]<=CW&&origin[1]>=0&&origin[1]<=CH)dot(origin,color,3);
+    arrow(from,to,color,width);
+    dot(from,color,3);
    }
    break;
   }
