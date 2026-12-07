@@ -672,8 +672,8 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </div><div class="viewport-settings" id="vectorFieldControls">
 <div class="vp-head"><strong>Vector fields</strong></div>
 <div class="field-mode-grid"><div class="cloud-setting"><label class="fieldlabel" for="fieldLengthMode">Vector length</label><select id="fieldLengthMode"><option value="actual">Actual</option><option value="relative">Relative</option><option value="constant">Constant</option></select></div><div class="cloud-setting"><label class="fieldlabel" for="fieldGridMode">Tail positions</label><select id="fieldGridMode"><option value="box">Box aligned</option><option value="world">Grid aligned</option></select></div></div>
-<div class="cloud-setting" id="fieldFixedRow"><div class="setting-label"><label for="fieldFixedFraction">Constant vector length</label><output id="fieldFixedFractionValue">14% of box</output></div><input id="fieldFixedFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.14"/></div>
-<div class="cloud-setting" id="fieldRelativeRow"><div class="setting-label"><label for="fieldRelativeFraction">Maximum vector length</label><output id="fieldRelativeFractionValue">22% of box</output></div><input id="fieldRelativeFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.22"/></div>
+<div class="cloud-setting" id="fieldFixedRow"><div class="setting-label"><label for="fieldFixedFraction">Length</label><output>% of box</output></div><input id="fieldFixedFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.14"/></div>
+<div class="cloud-setting" id="fieldRelativeRow"><div class="setting-label"><label for="fieldRelativeFraction">Max Length</label><output>% of box</output></div><input id="fieldRelativeFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.22"/></div>
 
 
 
@@ -5204,14 +5204,15 @@ function line(x1,y1,x2,y2,color,width=1,depth1,depth2,bias=0){
 // Screen-space drawing preserves camera depth at both endpoints for GPU rasterization.
 function lineProjected(a,b,color,width=1,bias=0){line(a[0],a[1],b[0],b[1],color,width,a[2],b[2],bias);}
 // Shared projected geometry: the fog mask must never be wider than the arrow itself.
-function arrowSegments(a,b,width){
+function arrowSegments(a,b,width,headFrom=a,tip=b){
  if(!a.every(Number.isFinite)||!b.every(Number.isFinite))return [];
- const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+ if(!headFrom.every(Number.isFinite)||!tip.every(Number.isFinite))return [[a,b]];
+ const dx=tip[0]-headFrom[0],dy=tip[1]-headFrom[1],length=Math.hypot(dx,dy);
  if(length<.001)return [];
  const ang=Math.atan2(dy,dx),size=Math.min(7+width*.8,length*.65);
- return [[a,b],...[-.5,.5].map(side=>[b,[b[0]-size*Math.cos(ang+side),b[1]-size*Math.sin(ang+side),b[2]]])];
+ return [[a,b],...[-.5,.5].map(side=>[tip,[tip[0]-size*Math.cos(ang+side),tip[1]-size*Math.sin(ang+side),tip[2]]])];
 }
-function arrow(a,b,color,width=2){for(const [p,q] of arrowSegments(a,b,width))lineProjected(p,q,color,width)}
+function arrow(a,b,color,width=2,headFrom=a,tip=b){for(const [p,q] of arrowSegments(a,b,width,headFrom,tip))lineProjected(p,q,color,width)}
 function dot(p,color,r=3){if(gpuCapture){gpuGeometry.disk(p,color,r);return}ctx.beginPath();ctx.arc(p[0],p[1],r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
 function label(text,p,color='#7387a3'){ctx.fillStyle=color;ctx.font='12px ui-monospace, monospace';ctx.fillText(text,p[0]+5,p[1]-7)}
 function niceStep(){return niceIncrement(2*span,200)}
@@ -5758,8 +5759,7 @@ function drawParametricSlice2(entry){
    if(shaft&&(offscreenVectors||shaft[0][0]===0&&shaft[0][1]===0)){
     const [from,to]=shaft.map(p=>project2(p[0],p[1]));
     const color=entryRGBA(entry),width=vgLineWeight(entry,2.7);
-    const tipVisible=q[0]>=0&&q[0]<=CW&&q[1]>=0&&q[1]<=CH;
-    (offscreenArrowheads||tipVisible?arrow:lineProjected)(from,to,color,width);
+    arrow(from,to,color,width,...(offscreenArrowheads?[]:[origin,q]));
     dot(from,color,3);
    }
    break;
@@ -6131,15 +6131,16 @@ function vectorArrows(entry,is3,field,field2D=false){
   const tailVisible=clipped[0].every((value,i)=>value===from[i]);
   if(!offscreenVectors&&!tailVisible)continue;
   const tipVisible=clipped[1].every((value,i)=>value===to[i]);
-  arrows.push(offscreenArrowheads||tipVisible?clipped:[...clipped,false]);
+  arrows.push(offscreenArrowheads||tailVisible&&tipVisible?clipped:[...clipped,[from,to]]);
  }
  return arrows;
 }
 function drawVec(e,is3,field,field2D=false){
- for(const [a,b,head=true] of vectorArrows(e,is3,field,field2D)){
-  const from=is3?project3(...a):project2(...a),to=is3?project3(...b):project2(...b);
+ const project=is3?project3:project2;
+ for(const [a,b,original=[]] of vectorArrows(e,is3,field,field2D)){
+  const from=project(...a),to=project(...b);
   const color=entryRGBA(e),width=vgLineWeight(e,field?1.6:3);
-  (head?arrow:lineProjected)(from,to,color,width);if(!field)dot(from,color,3);
+  arrow(from,to,color,width,...original.map(p=>project(...p)));if(!field)dot(from,color,3);
  }
 }
 
@@ -6547,10 +6548,10 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
-   for(const [a0,b0,head=true] of vectorArrows(e,true,field,kind==='field2')){
+   for(const [a0,b0,original=[]] of vectorArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
     const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
-    for(const [p,q] of (head?arrowSegments(a,b,width):[[a,b]]))geo.segment(p,q,width,opacity,gpu);
+    for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))geo.segment(p,q,width,opacity,gpu);
     if(!field)geo.disk(a,3,opacity);
    }
 
@@ -7611,8 +7612,8 @@ function preset(name){
 function updateCloudControls(){$('opacitySettings').hidden=false;$('cloudOpacityValue').textContent=Math.round(cloudOpacity*100)+'%';$('cloudThresholdValue').textContent=Math.round(cloudThreshold*100)+'%';$('frameTimeValue').textContent=Number(frameTime.toPrecision(4))}
 function updateVectorFieldSettings(){
  $('fieldLengthMode').value=fieldLengthMode;$('fieldGridMode').value=fieldGridMode;
- $('fieldFixedFraction').value=fieldFixedFraction;$('fieldFixedFractionValue').textContent=Math.round(fieldFixedFraction*100)+'% of box';
- $('fieldRelativeFraction').value=fieldRelativeFraction;$('fieldRelativeFractionValue').textContent=Math.round(fieldRelativeFraction*100)+'% of box';
+ $('fieldFixedFraction').value=fieldFixedFraction;
+ $('fieldRelativeFraction').value=fieldRelativeFraction;
  $('fieldFixedRow').hidden=fieldLengthMode!=='constant';$('fieldRelativeRow').hidden=fieldLengthMode!=='relative';
 }
 
