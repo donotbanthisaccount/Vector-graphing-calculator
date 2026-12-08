@@ -1739,7 +1739,7 @@ function vgPredicate(raw){
 }
 function vgRegion(raw){const {base,domain}=vgSplitDomain(raw);if(!base)return domain?vgPredicate(domain):null;if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*(?:\\forall[\s\S]*|$)/.test(base))return null;const clean=vgRelationSource(base).replace(/<[^<>]*,[^<>]*>/g,'');if(!/[<>∈]/.test(clean))return null; // angle-bracket vectors are not relations
  if(/\\(?:langle|rangle)/.test(base)&&!/[<>]/.test(clean))return null;
- const a=vgPredicate(base);if(!domain)return a;const b=vgPredicate(domain);return {axes:new Set([...a.axes,...b.axes]),test:p=>{const A=a.test(p),B=b.test(p),q=A.m<=B.m?A:B;return {...q,included:A.included&&B.included}}};}
+ const a=vgPredicate(base);if(!domain)return a;const b=vgPredicate(domain);return {axes:new Set([...a.axes,...b.axes]),groups:a.groups.flatMap(group=>b.groups.map(restriction=>[...group,...restriction])),test:p=>{const A=a.test(p),B=b.test(p),q=A.m<=B.m?A:B;return {...q,included:A.included&&B.included}}};}
 function vgAllows(entry,p){const d=entry._vgDomain||vgSplitDomain(entry.text).domain;return !d||(typeof d==='string'?vgPredicate(d):d).test(p).included;}
 function vgCoords(x,y,z=0,t=frameTime){return {x,y,z,t};}
 function inequalityParts(raw){
@@ -3611,8 +3611,18 @@ function renderRows(focusId=null,constantMode=false){
  const posLine=document.createElement('label');posLine.textContent='Positive';const pos=document.createElement('input');pos.type='color';pos.value=entry.positiveColor||positiveColor;
  pos.oninput=()=>{entry.positiveColor=pos.value;schedule();save()};posLine.append(pos);fieldGroup.append(posLine);
  const boundaryColorLine=document.createElement('label');boundaryColorLine.textContent='Exclusive boundary color';const boundaryColor=document.createElement('input');boundaryColor.type='color';boundaryColor.value=entry.boundaryColor||'#ffffff';boundaryColor.oninput=()=>{entry.boundaryColor=boundaryColor.value;schedule();save()};boundaryColorLine.append(boundaryColor);stylePanel.append(boundaryColorLine);
+ const regionOpacityControl=(key,title,fallback)=>{
+  const label=document.createElement('label');label.className='style-range-line';label.textContent=title;
+  const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='1';slider.step='.01';
+  slider.setAttribute('aria-label',title);slider.value=vgClampSize(entry[key],fallback,0,1);
+  const text=document.createElement('span');text.className='range-value';text.textContent=Math.round(slider.value*100)+'%';
+  slider.oninput=()=>{entry[key]=Number(slider.value);text.textContent=Math.round(slider.value*100)+'%';schedule();save()};
+  label.append(slider,text);stylePanel.append(label);return label;
+ };
+ const boundaryOpacityLine=regionOpacityControl('boundaryOpacity','Exclusive opacity',.48);
+ const regionOpacityLine=regionOpacityControl('regionOpacity','Cloud opacity',.65);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;patternLine.hidden=!(kind==='inequality2'||kind==='inequality3');const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3');if(spatialRegion)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!spatialRegion;const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -5562,7 +5572,7 @@ function drawSurfaceMesh(e,mesh,polygons,arr){
  const rgb=hexRgb(e.color),alpha=entryAlpha(e),fillAlpha=mesh.opacity*alpha;
  const worldGrid=mesh.gridStyle===2;
  if(worldGrid)mesh.canvasGrid??=mesh.polygons.map(({p})=>surfaceGridLines(p,mesh));
- const stroke=`rgba(${rgb.join(',')},${.14*alpha})`;
+ const stroke=mesh.grid?`rgba(${rgb.join(',')},${.14*alpha})`:null;
  const gridRgb=worldGrid?rgb.map(v=>Math.round(v*.8+51)).join(','):null;
  for(let i=0;i<polygons.length;i++){
   const {p,shade}=polygons[i],depth=p.reduce((sum,q)=>sum+q[2],0)/p.length;
@@ -5603,7 +5613,6 @@ function extruded2DPolygons(entry,kind){
  return quads;
 }
 function drawPolygon(q){
- if(gpuCapture){gpuGeometry.polygon(q.p,q.fill,q.iso?null:q.stroke);return}
  const p=q.p;
  ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)ctx.lineTo(p[k][0],p[k][1]);
  ctx.closePath();ctx.fillStyle=q.fill;ctx.fill();
@@ -5813,7 +5822,93 @@ function drawInequality2(entry){
  function chains(segments){const map=new Map(),key=p=>p.map(x=>Math.round(x*100)).join(',');segments.forEach((s,i)=>s.forEach(p=>{const k=key(p);if(!map.has(k))map.set(k,[]);map.get(k).push(i)}));const used=new Set(),out=[];for(let i=0;i<segments.length;i++){if(used.has(i))continue;const chain=segments[i].slice();used.add(i);for(const side of [0,1])while(true){const p=side?chain.at(-1):chain[0],k=key(p),j=(map.get(k)||[]).find(x=>!used.has(x));if(j===undefined)break;used.add(j);const q=segments[j].find(v=>key(v)!==k);if(!q)break;side?chain.push(q):chain.unshift(q)}out.push(chain)}return out;}
  for(let strict=0;strict<2;strict++){const paths=chains(lines[strict]);const stroke=(color,dash)=>{ctx.beginPath();for(const path of paths){ctx.moveTo(...path[0]);for(const p of path.slice(1))ctx.lineTo(...p)}ctx.strokeStyle=color;ctx.lineWidth=vgLineWeight(entry,2.5);ctx.lineCap='round';ctx.setLineDash(dash);ctx.stroke()};if(strict){stroke(entryRGBA(entry),[2,5])}else stroke(entryRGBA(entry),[])}ctx.restore();
 }
-function drawInequality3(entry,arr){const region=vgRegion(entry.text);if(!region)return;const pattern=entry.boundaryPattern||'checker',alt=entry.boundaryColor||'#ffffff';for(const tri of implicitSurfaceTriangles(entry,region)){const center=[0,1,2].map(k=>tri.reduce((a,p)=>a+p[k],0)/3),strict=region.test(vgCoords(...center)).strict,p=tri.map(q=>project3(...q)),depth=p.reduce((a,q)=>a+q[2],0)/3;const stripe=Math.floor(center[0]*4)+Math.floor(center[1]*4)+Math.floor(center[2]*4),secondary=strict&&stripe%2===0;let fill=entryRGBA(entry,.22),stroke=null;if(strict&&pattern==='checker'){const rgb=hexRgb(alt);fill=secondary?`rgba(${rgb.join(',')},${.48*entryAlpha(entry)})`:entryRGBA(entry,.46);}if(strict&&pattern==='wireframe')stroke=alt;if(strict&&pattern==='dotted'&&secondary)arr.push({kind:'cloud',p:project3(...center),depth,fill:alt,r:1.7,alpha:.9});arr.push({kind:'polygon',p,depth,fill,stroke,iso:!stroke});}}
+function vgRegionMargin(region){
+ const join=(name,terms)=>terms.length===1?terms[0]:call(name,...terms);
+ return join('max',region.groups.map(group=>join('min',group.flatMap(({asts,ops})=>ops.map((operator,i)=>
+  operator[0]==='<'?op('-',asts[i+1],asts[i]):op('-',asts[i],asts[i+1])
+ )))));
+}
+// Cut the boundary into an in-plane checker so tile edges do not follow mesh triangles.
+const vgBoundaryTiles=10;
+function vgClipTileEdge(face,axis,limit,keepAbove){
+ const output=[];
+ for(let i=0;i<face.length;i++){
+  const a=face[i],b=face[(i+1)%face.length];
+  const inA=keepAbove?a[axis]>=limit:a[axis]<=limit,inB=keepAbove?b[axis]>=limit:b[axis]<=limit;
+  if(inA)output.push(a);
+  if(inA!==inB){
+   const t=(limit-a[axis])/(b[axis]-a[axis]);
+   output.push(a.map((v,k)=>k===axis?limit:v+t*(b[k]-v)));
+  }
+ }
+ return output;
+}
+function vgBoundaryPatternFaces(face,box,pattern,output){
+ const max=vgBoundaryTiles;
+ const grid=face.map(p=>p.map((v,i)=>(v-box[i][0])*max/(box[i][1]-box[i][0])));
+ const area=vecCross(grid[1].map((v,i)=>v-grid[0][i]),grid[2].map((v,i)=>v-grid[0][i]));
+ const normal=area.reduce((best,v,i)=>Math.abs(v)>Math.abs(area[best])?i:best,0);
+ const [u,v]=[0,1,2].filter(i=>i!==normal);
+ const tiles=axis=>{
+  const values=grid.map(p=>p[axis]);
+  return [Math.max(0,Math.floor(Math.min(...values))),Math.min(max-1,Math.ceil(Math.max(...values))-1)];
+ };
+ const [left,right]=tiles(u),[bottom,top]=tiles(v);
+ const clip=(p,axis,lo,hi)=>vgClipTileEdge(vgClipTileEdge(p,axis,lo,true),axis,hi,false);
+ const add=(p,part)=>{
+  if(p.length<3)return;
+  const points=p.map(q=>q.map((n,i)=>box[i][0]+n*(box[i][1]-box[i][0])/max));
+  output[part].push({p:points,shade:1});
+ };
+ for(let x=left;x<=right;x++){
+  const column=clip(grid,u,x,x+1);
+  for(let y=bottom;y<=top;y++){
+   const tile=clip(column,v,y,y+1);
+   if(tile.length<3)continue;
+   if(pattern==='wireframe'){
+    const rest=vgClipTileEdge(tile,u,x+.08,true);
+    add(vgClipTileEdge(tile,u,x+.08,false),2);
+    add(vgClipTileEdge(rest,v,y+.08,false),2);
+    add(vgClipTileEdge(rest,v,y+.08,true),0);
+   }else if(pattern==='dotted'){
+    const band=clip(tile,u,x+.37,x+.63);
+    add(vgClipTileEdge(tile,u,x+.37,false),0);
+    add(vgClipTileEdge(tile,u,x+.63,true),0);
+    add(vgClipTileEdge(band,v,y+.37,false),0);
+    add(vgClipTileEdge(band,v,y+.63,true),0);
+    add(clip(band,v,y+.37,y+.63),2);
+   }else add(tile,(x+y)%2===0?2:1);
+  }
+ }
+}
+function inequalityBoundaryMeshes(entry,region){
+ const box=['x','y','z'].map(bounds),origin=['x','y','z'].map(a=>pan[a]),half=['x','y','z'].map(viewHalf);
+ if(box.some(([lo,hi])=>!(hi>lo)))return [];
+ const pattern=entry.boundaryPattern||'checker',key=JSON.stringify(['inequality',entry.text,pattern,quality,box,frameTime]);
+ if(surfaceMeshCache.has(key))return surfaceMeshCache.get(key);
+ const margin=vgRegionMargin(region),plane=clippedSurfacePlane(margin,box,'implicit3');
+ const preview=!plane&&requestImplicitMesh(entry,margin,box,true),cacheKey=preview?key+':preview':key;
+ if(surfaceMeshCache.has(cacheKey))return surfaceMeshCache.get(cacheKey);
+ const faces=plane?(plane.length>=3?[plane]:[]):implicitSurfaceTriangles(entry,region,preview?13:implicitGridSize());
+ const polygons=[[],[],[]];
+ for(const p of faces){
+  const center=[0,1,2].map(k=>p.reduce((sum,q)=>sum+q[k],0)/p.length);
+  if(region.test(vgCoords(...center)).strict)vgBoundaryPatternFaces(p,box,pattern,polygons);
+  else polygons[0].push({p,shade:1});
+ }
+ const meshes=polygons.map(polygons=>({polygons,plane:!!plane,grid:0,gridStyle:0,opacity:1,origin,half}));
+ return rememberSurfaceMesh(surfaceMeshCache,cacheKey,meshes);
+}
+function vgInequalityFrames(entry,region){
+ const materials=[
+  {color:entry.color,opacity:.22*entryAlpha(entry)},
+  {color:entry.color,opacity:.46*entryAlpha(entry)},
+  {color:entry.boundaryColor||'#ffffff',opacity:vgClampSize(entry.boundaryOpacity,.48,0,1)}
+ ];
+ if(materials.every(material=>material.opacity===0))return [];
+ return inequalityBoundaryMeshes(entry,region).flatMap((mesh,i)=>
+  mesh.polygons.length&&materials[i].opacity>0?[{mesh,material:materials[i]}]:[]);
+}
 // Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
 // Each coarse interval has its own budget, so an expensive feature cannot
 // consume all samples and blank the rest of the viewport.
@@ -6242,14 +6337,15 @@ function failImplicitWorker(){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
 let frameTime=0,scalarVals;
 self.onmessage=({data})=>{
  frameTime=data.time;scalarVals=data.parameters;
- self.postMessage(extractImplicitSurface(data.N,data.box,data.ast));
+ const region=data.region?{test:p=>({m:evaluate(data.ast,p)})}:null;
+ self.postMessage(extractImplicitSurface(data.N,data.box,data.ast,region));
 };`;
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{implicitJobs.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
@@ -6268,12 +6364,12 @@ self.onmessage=({data})=>{
   implicitJobs.worker.onmessageerror=failImplicitWorker;
  }catch{failImplicitWorker();}
 }
-function requestImplicitMesh(e,ast,box){
- const N=implicitGridSize(),key=implicitMeshKey(e,N,box,false);
+function requestImplicitMesh(e,ast,box,region=false){
+ const N=implicitGridSize(),key=implicitMeshKey(e,N,box,region);
  if(implicitMeshCache.has(key)||implicitJobs.failed||typeof Worker!=='function'||!canMeshInWorker(ast))return false;
  if(!implicitJobs.worker)startImplicitWorker();
  if(!implicitJobs.worker)return false;
- implicitJobs.wanted.set(key,{key,signature:vgDefinitionSignature,N,box,ast,time:frameTime,parameters:scalarVals});
+ implicitJobs.wanted.set(key,{key,signature:vgDefinitionSignature,N,box,ast,region,time:frameTime,parameters:scalarVals});
  return true;
 }
 function runImplicitJob(){
@@ -6284,18 +6380,25 @@ function runImplicitJob(){
  try{implicitJobs.worker.postMessage(next);}catch{failImplicitWorker();}
 }
 
-function drawCloudPoint(q){if(gpuCapture){gpuGeometry.disk(q.p,q.fill,q.r);return}ctx.globalAlpha=q.alpha;ctx.beginPath();ctx.arc(q.p[0],q.p[1],q.r,0,Math.PI*2);ctx.fillStyle=q.fill;ctx.fill();ctx.globalAlpha=1}
+function vgSpatialLimitAxis(axis,limit){
+ if(axis.k!=='v'||!['x','y','z'].includes(axis.s))return -1;
+ return [...variableSet(limit)].some(name=>['x','y','z'].includes(name))?-1:'xyz'.indexOf(axis.s);
+}
+function vgUniformRegionBox(region){
+ return region.groups.length===1&&region.groups[0].every(({asts,ops})=>ops.every((_,i)=>
+  vgSpatialLimitAxis(asts[i],asts[i+1])>=0||vgSpatialLimitAxis(asts[i+1],asts[i])>=0));
+}
 // Find conservative per-group sampling boxes for independent coordinate bounds.
 // The predicate still decides membership, including strict endpoints and coupled constraints.
 function vgFieldSampleBoxes(domain,box){
  if(!domain)return [box];
- const spatial=['x','y','z'],fixed=vgCoords(0,0);
+ const fixed=vgCoords(0,0);
  const boxes=[];
  for(const group of domain.groups){
   const clipped=box.map(range=>range.slice());
   const tighten=(axis,limit,side)=>{
-   const index=axis.k==='v'?spatial.indexOf(axis.s):-1;
-   if(index<0||[...variableSet(limit)].some(name=>spatial.includes(name)))return;
+   const index=vgSpatialLimitAxis(axis,limit);
+   if(index<0)return;
    const value=evaluate(limit,fixed);
    if(side===0)clipped[index][0]=Math.max(clipped[index][0],value);
    else clipped[index][1]=Math.min(clipped[index][1],value);
@@ -6582,18 +6685,13 @@ function volumeGeometry(W,H,depth=new Float32Array(W*H)){
 function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
  const X=bounds('x'),Y=bounds('y'),Z=bounds('z');
  for(const {entry:e,kind} of plottable){try{
-  const opacity=entryAlpha(e);if(opacity<=0)continue;
-  const surface=surfaceFrames.get(e);
-  if(surface){
-   surface.projected??=projectSurfaceMesh(surface.mesh);
-   for(const {p} of surface.projected)for(let m=1;m<p.length-1;m++){
-    geo.triangle(p[0],p[m],p[m+1],surface.mesh.opacity*opacity);
-   }
+  const opacity=entryAlpha(e);
+  for(const frame of surfaceFrames.get(e)??[]){
+   frame.projected??=projectSurfaceMesh(frame.mesh);
+   const alpha=frame.mesh.opacity*entryAlpha(frame.material);
+   for(const {p} of frame.projected)for(let m=1;m<p.length-1;m++)geo.triangle(p[0],p[m],p[m+1],alpha);
   }
-  if(kind==='inequality3'||kind==='inequality2'){
-   const region=vgRegion(e.text);
-   if(region)for(const tri of implicitSurfaceTriangles(e,region)){const p=tri.map(v=>project3(...v));geo.triangle(p[0],p[1],p[2],.35*opacity)}
-  }
+  if(opacity<=0)continue;
   if(kind==='point'){const p=pointFromExpression(e);if(p&&p.coord.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])){const q=project3(...p.coord),r=vgPointSize(e)/2;geo.disk(q,r+1.25,opacity);}}
   if((kind==='func2'||kind==='implicit2')&&!extends3D(e)){
    const graph=kind==='func2'?vgFunctionGraph(e,true):{segments:vgImplicitSegments(e,kind,true),ends:[]};
@@ -6636,21 +6734,35 @@ function vgVolumeTransfer(ast,entry,boxes){
  if(domain&&boxes.length&&!neg&&!pos&&constantFieldValue(ast)!==0)return [1,1];
  return [neg||pos,pos||neg];
 }
+function vgSceneVolumes(plottable,box){
+ const volumes=[];
+ for(const {entry,kind,region} of plottable){
+  if(kind!=='cloud3'&&!region)continue;
+  const alpha=region?vgClampSize(entry.regionOpacity,.65,0,1):entryAlpha(entry);
+  if(!alpha)continue;
+  try{
+   const domain=region||entry._vgDomain,boxes=vgFieldSampleBoxes(domain,box);
+   if(!boxes.length)continue;
+   const ast=region?c(1):checkVariables(compiled(entry.text));
+   const scale=region?[1,1]:vgVolumeTransfer(ast,entry,boxes);
+   if(!scale[0])continue;
+   const colors=region?[hexRgb(entry.color),hexRgb(entry.color)]:[hexRgb(entryFieldColor(entry,-1)),hexRgb(entryFieldColor(entry,1))];
+   volumes.push({ast,scale,boxes,domain,region,uniformBox:!!region&&vgUniformRegionBox(region),alpha,colors});
+  }catch{}
+ }
+ return volumes;
+}
+function vgVolumeLegendRange(volumes){
+ return Math.max(0,...volumes.filter(v=>!v.region).flatMap(v=>v.scale));
+}
 function drawVolumeSceneCPU(plottable,surfaceFrames){
  // Adaptive framebuffer keeps navigation responsive while still compositing real pixels.
  const ratio=Math.min(1,Math.sqrt(135000/(CW*CH))),W=Math.max(80,Math.round(CW*ratio)),H=Math.max(80,Math.round(CH*ratio));
- const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames),volumes=[];
- const xyzBounds=['x','y','z'].map(a=>bounds(a));
- for(const {entry:e,kind} of plottable){
-  if(kind!=='cloud3')continue;
-  try{
-   const ast=checkVariables(compiled(e.text)),boxes=vgFieldSampleBoxes(e._vgDomain,xyzBounds),scale=vgVolumeTransfer(ast,e,boxes);
-   if(scale[0]>0)volumes.push({ast,scale,boxes,entry:e,alpha:entryAlpha(e),
-    colors:[hexRgb(entryFieldColor(e,-1)),hexRgb(entryFieldColor(e,1))]});
-  }catch{}
- }
+ const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length)return 0;
+ const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames);
  const sampleBounds=vgFieldSampleEnvelope(volumes,xyzBounds);
+ const uniformBox=volumes.length===1&&volumes[0].uniformBox?volumes[0]:null;
  const off=document.createElement('canvas');off.width=W;off.height=H;
  const image=off.getContext('2d').createImageData(W,H),rgba=image.data;
  const frontImage=off.getContext('2d').createImageData(W,H),frontRGBA=frontImage.data;
@@ -6659,7 +6771,14 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
   const id=py*W+px,colorIndex=4*id,ray=cameraRay((px+.5)*CW/W,(py+.5)*CH/H),hit=rayCube(ray.o,ray.d,xyzBounds);
   const sample=hit&&sampleBounds?rayCube(ray.o,ray.d,sampleBounds):hit;
   let T=1,R=0,G=0,B=0,FR=0,FG=0,FB=0,frontAlpha=0;
-  if(sample){
+  if(sample&&uniformBox){
+   const [a,b]=sample,tone=uniformBox.colors[1];
+   const density=cloudOpacity*4.8*uniformBox.alpha/Math.max(1e-9,hit[1]-hit[0]);
+   T=Math.exp(-density*(b-a));
+   frontAlpha=1-Math.exp(-density*Math.max(0,Math.min(b,geo.depth[id])-a));
+   R=(1-T)*tone[0];G=(1-T)*tone[1];B=(1-T)*tone[2];
+   FR=frontAlpha*tone[0];FG=frontAlpha*tone[1];FB=frontAlpha*tone[2];
+  }else if(sample){
    const [a,b]=sample,fullLength=hit[1]-hit[0];
    const Ns=Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns;
    for(let j=0;j<Ns;j++){
@@ -6667,10 +6786,12 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
     const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1],z=ray.o[2]+t*ray.d[2];
     let sigma=0,rr=0,gg=0,bb=0;
     for(const v of volumes){
-     const val=vgAllows(v.entry,vgCoords(x,y,z))?bounded(v.ast,{x,y,z,t:frameTime},1e20):NaN;
+     const p=vgCoords(x,y,z);
+     if(v.domain&&!v.domain.test(p).included)continue;
+     const val=v.region?1:bounded(v.ast,p,1e20);
      if(!Number.isFinite(val))continue;
      const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
-     if(strength<cloudThreshold)continue;
+     if(!v.region&&strength<cloudThreshold)continue;
      const density=Math.sqrt(strength)*v.alpha,tone=v.colors[sign];
      sigma+=density;rr+=density*tone[0];gg+=density*tone[1];bb+=density*tone[2];
     }
@@ -6701,7 +6822,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
   pixels[i+3]=Math.round(outA*255);
  }
  ctx.putImageData(scene,0,0);
- return Math.max(0,...volumes.flatMap(v=>v.scale));
+ return vgVolumeLegendRange(volumes);
 }
 
 // Real WebGL 2 fragment-shader ray marcher. The existing safe expression AST is
@@ -6822,11 +6943,14 @@ function ensureGPU(){
 }
 function installGPUProgram(volumes){
  const g=gpuRenderer,gl=ensureGPU(),params=new Map();
- const terms=volumes.map(v=>({value:glslExpression(v.ast,params),includes:glslDomain(v.entry._vgDomain,params)}));
- const key=JSON.stringify([terms,[...params]]);
+ const uniformBox=volumes.length===1&&volumes[0].uniformBox;
+ const terms=uniformBox?[]:volumes.map(v=>({value:glslExpression(v.ast,params),includes:glslDomain(v.domain,params),uniformRegion:!!v.region}));
+ const key=JSON.stringify([uniformBox,terms,[...params]]);
  if(g.program&&key===g.key)return;
  const uniforms=[...params].map(([name,u])=>'uniform float '+u+';').join('\n');
- const code=terms.map(({value,includes},i)=>`if(${includes}){
+ const code=terms.map(({value,includes,uniformRegion},i)=>uniformRegion?`if(${includes}){
+    sigma+=uFieldAlpha${i};weighted+=uFieldAlpha${i}*uFieldPositive${i};
+   }`:`if(${includes}){
     float val${i}=${value};
     float scale=val${i}<0.0?uFieldScale${i}.x:uFieldScale${i}.y;
     if(!isnan(val${i})&&!isinf(val${i})&&scale>0.0){
@@ -6880,6 +7004,14 @@ function installGPUProgram(volumes){
   vec3 rgb=vec3(0.0),frontRGB=vec3(0.0);
   vec3 colourNeg=uNegative,colourPos=uPositive;
   if(hit){
+   ${uniformBox?`
+   // A uniform box can be integrated exactly up to and behind geometry.
+   float density=uOpacity*4.8*uFieldAlpha0/max(1.0e-7,fullLength);
+   T=exp(-density*(farT-nearT));
+   frontAlpha=1.0-exp(-density*max(0.0,min(farT,geoDepth)-nearT));
+   rgb=(1.0-T)*uFieldPositive0;
+   frontRGB=frontAlpha*uFieldPositive0;
+   `:`
    float last=farT;
    float dt=(farT-nearT)/float(max(uSteps,1));
    for(int j=0;j<128;j++){
@@ -6895,6 +7027,7 @@ function installGPUProgram(volumes){
     rgb+=contribution;if(travel<=geoDepth){frontRGB+=contribution;frontAlpha+=weight;}T*=(1.0-alpha);
     if(T<0.005)break;
    }
+   `}
   }
   // The scene texture contains actual anti-aliased geometry coverage.
   // A depth sample outside a visible stroke must not punch a hole in the fog.
@@ -6927,11 +7060,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  // Cap the framebuffer so very large / HiDPI monitors remain responsive.
  const gpuScale=Math.min(Math.max(1,dpr),Math.max(1,Math.sqrt(2800000/(CW*CH))));
  const W=Math.max(80,Math.round(CW*gpuScale)),H=Math.max(80,Math.round(CH*gpuScale));
- const volumes=[];const xyzBounds=['x','y','z'].map(a=>bounds(a));
- for(const {entry:e,kind}of plottable){if(kind!=='cloud3')continue;
-  const ast=checkVariables(compiled(e.text)),boxes=vgFieldSampleBoxes(e._vgDomain,xyzBounds),scale=vgVolumeTransfer(ast,e,boxes);
-  if(scale[0]>0)volumes.push({ast,scale,boxes,entry:e});
- }
+ const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length)return drawEmptyVolumeScene(plottable);
  if(volumes.length>8)throw Error('GPU renderer supports up to eight simultaneous volumes');
  installGPUProgram(volumes);
@@ -6965,9 +7094,9 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  gl.uniform1f(U.uOpacity,cloudOpacity);gl.uniform1f(U.uThreshold,cloudThreshold);gl.uniform1f(U.uTime,frameTime);
  gl.uniform3fv(U.uNegative,hexRgb(negativeColor).map(n=>n/255));gl.uniform3fv(U.uPositive,hexRgb(positiveColor).map(n=>n/255));
  for(let i=0;i<volumes.length;i++){
- gl.uniform3fv(U['uFieldNegative'+i],hexRgb(entryFieldColor(volumes[i].entry,-1)).map(n=>n/255));
- gl.uniform3fv(U['uFieldPositive'+i],hexRgb(entryFieldColor(volumes[i].entry,1)).map(n=>n/255));
- gl.uniform1f(U['uFieldAlpha'+i],entryAlpha(volumes[i].entry));
+ gl.uniform3fv(U['uFieldNegative'+i],volumes[i].colors[0].map(n=>n/255));
+ gl.uniform3fv(U['uFieldPositive'+i],volumes[i].colors[1].map(n=>n/255));
+ gl.uniform1f(U['uFieldAlpha'+i],volumes[i].alpha);
  gl.uniform2fv(U['uFieldScale'+i],volumes[i].scale);
  }
  gl.uniform1i(U.uSteps,Math.min(128,Math.max(12,cloudDensity*2)));
@@ -6976,11 +7105,11 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL 2 error 0x'+error.toString(16));
  if(resizeDepth){g.depthWidth=W;g.depthHeight=H;}
  ctx.save();ctx.clearRect(0,0,CW,CH);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.canvas,0,0,CW,CH);ctx.restore();
- return Math.max(0,...volumes.flatMap(v=>v.scale));
+ return vgVolumeLegendRange(volumes);
 }
 function drawVolumeScene(plottable,surfaceFrames){
  const clouds=plottable.filter(q=>q.kind==='cloud3');
- if(clouds.length&&clouds.every(q=>{try{const v=constantFieldValue(compiled(q.entry.text));return v===0}catch{return false}})){
+ if(clouds.length&&!plottable.some(q=>q.region)&&clouds.every(q=>{try{const v=constantFieldValue(compiled(q.entry.text));return v===0}catch{return false}})){
   gpuStatus='Zero volume (skipped)';return drawEmptyVolumeScene(plottable);
  }
  try{if(renderModes.volume==='cpu')throw Error('Canvas volume selected');const r=drawVolumeSceneGPU(plottable,surfaceFrames);gpuStatus='WebGL 2 volume';return r}
@@ -7522,7 +7651,11 @@ function draw(){
  drawnPointHits=[];
  let active=[...expressions,...constants].filter(e=>e.show&&e.text.trim()),plottable=[],renderErrors=new Map();
  const report=(entry,error)=>renderErrors.set(entry.id,error?.message||String(error));
- for(let e of active){try{const kind=resolvedKind(e),d=vgSplitDomain(e.text);plottable.push({entry:d.domain&&!kind.startsWith('inequality')?{...e,text:d.base,_vgDomain:vgPredicate(d.domain)}:e,kind})}catch{}}
+ for(let e of active){try{
+  const kind=resolvedKind(e),d=vgSplitDomain(e.text);
+  if(kind.startsWith('inequality'))plottable.push({entry:e,kind,region:vgRegion(e.text)});
+  else plottable.push({entry:d.domain?{...e,text:d.base,_vgDomain:vgPredicate(d.domain)}:e,kind});
+ }catch{}}
  let legend=false,legendRange=0;
  if(mode==='2d'){
   gpuStatus='';
@@ -7557,26 +7690,28 @@ function draw(){
   gpuStatus='';
   withGPU('axes',draw3Axes);
   let renderables=[];
-  const hasVolume=plottable.some(q=>q.kind==='cloud3');
+  const hasVolume=plottable.some(q=>q.kind==='cloud3'||q.region&&vgClampSize(q.entry.regionOpacity,.65,0,1)>0);
   const labelsOnGPU=vgCanUseGPULabels(plottable);
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
-  for(let {entry:e,kind} of plottable){try{
+  for(const {entry:e,kind,region} of plottable){try{
    const extruded=(kind==='func2'||kind==='implicit2')&&extends3D(e);
    const isSurface=kind==='surface'||kind==='scalar2'||kind==='implicit3'||extruded;
-   if(isSurface&&entryAlpha(e)<=0)continue;
-   // Extrusions share the surface pass so the grid is shaded with each face,
-   // without separate edge strokes competing for depth at the seams.
-   const mesh=isSurface?surfaceMesh(e,kind,surfacesOnGPU,true):null;
-   if(mesh){
-    const frame={mesh};
-    surfaceFrames.set(e,frame);
-    if(surfacesOnGPU)gpuGeometry.queueSurface(mesh,e);
-    else{frame.projected=projectSurfaceMesh(mesh);drawSurfaceMesh(e,mesh,frame.projected,renderables);}
-   }else if(kind==='inequality3'||kind==='inequality2')drawInequality3(e,renderables);
+   let frames;
+   if(region)frames=vgInequalityFrames(e,region);
+   else if(isSurface&&entryAlpha(e)>0)frames=[{mesh:surfaceMesh(e,kind,surfacesOnGPU,true),material:e}];
+   else continue;
+   surfaceFrames.set(e,frames);
+   for(const frame of frames){
+    if(surfacesOnGPU)gpuGeometry.queueSurface(frame.mesh,frame.material);
+    else{
+     frame.projected=projectSurfaceMesh(frame.mesh);
+     drawSurfaceMesh(frame.material,frame.mesh,frame.projected,renderables);
+    }
+   }
   }catch(ex){report(e,ex)}}
   renderables.sort((a,b)=>b.depth-a.depth);
-  for(let q of renderables){if(q.kind==='cloud')withGPU('points',()=>drawCloudPoint(q));else withGPU('surfaces',()=>drawPolygon(q))}
+  for(const q of renderables)drawPolygon(q);
   for(let {entry:e,kind} of plottable){try{
    if(kind==='func2'&&!extends3D(e))withGPU('lines',()=>draw2Func(e,true));
    else if(kind==='implicit2'&&!extends3D(e))withGPU('lines',()=>drawImplicit2(e,kind,true));
