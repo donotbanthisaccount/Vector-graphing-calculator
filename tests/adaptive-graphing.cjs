@@ -8,6 +8,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 // Include the IIFE prefix's strict mode and globals, like the other tests.
 const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
+const branches=take('const vgExplicitBreakCache=', 'function extruded2DPolygons(');
 const graph=take('function vgAdaptiveGraphSegments(', '// Refine a sign-changing edge');
 const renderer=take('const renderDefaults=','function setupRenderControls(');
 const validation=take('function validateProject(', "$('saveProject').onclick=");
@@ -59,6 +60,18 @@ const plane=tuple('r(t)=<t,t*t,0>');expressions=[{...plane,id:1}];rebuildDefinit
 check('planar curve certified',compiledCurveEvaluator(plane).vgZeroZ===true);
 const notPlane=tuple('r(t)=<t,0,t*(t-1)*(t+1)*(t-2.371)>');expressions=[{...notPlane,id:1}];rebuildDefinitions();
 check('four coincident zeros do not prove planar',!compiledCurveEvaluator(notPlane).vgZeroZ);
+const reciprocalProfile=vgExplicitBranches(compiled('y=1/x'));
+check('reciprocal continuity is certified on separate sides',reciprocalProfile.continuous&&reciprocalProfile.roots.has(0));
+check('unknown tangent poles retain conservative sampling',!vgExplicitBranches(compiled('y=tan(x)')).continuous);
+check('jump functions retain conservative sampling',!vgExplicitBranches(compiled('y=floor(x)')).continuous);
+const steep=vgAdaptiveGraphSegments(sx=>{
+ const x=sx-100.131,sy=300-10/x;
+ return {sx,sy,valid:x!==0,breakpoint:x===0};
+},200,600,[100.131],{continuous:true});
+check('a steep branch reaches both viewport edges',steep.flat().some(p=>p.sy<0)&&steep.flat().some(p=>p.sy>600));
+check('geometric sampling does not join across a certified pole',steep.every(([a,b])=>(a.sx-100.131)*(b.sx-100.131)>0));
+const overshoot=vgAdaptiveGraphSegments(scopeSample(x=>200*x+8000*x*(.5-x)),.5,600,[],{continuous:true});
+check('near-vertical chords retain overshoots beyond their endpoints',overshoot.flat().some(p=>p.sy>500));
 const planarSine=vgFunctionGraph(tuple('y=sinx'),true);
 check('sine renders as a curve on z=0',planarSine.segments.length>0&&planarSine.segments.every(segment=>segment.every(p=>p[2]===0)));
 const planarPole=vgFunctionGraph(tuple('y=1/x'),true);
@@ -120,5 +133,5 @@ check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+branches+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');
