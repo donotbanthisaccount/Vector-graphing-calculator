@@ -203,6 +203,8 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .graph-palette-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin-bottom:8px}
 .graph-palette-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
 .graph-palette-fields input{width:36px;height:26px;padding:2px}
+.axes-setting .btn[aria-pressed="true"],body.dark-ui .axes-setting .btn[aria-pressed="true"]{background:#246ab3;border-color:#367ac2;color:#fff}
+.axes-setting.graph-vector-toggles{margin:0}
 .render-settings-help{margin:10px 0 0;font-size:12px;line-height:1.45}
 .render-setting>span{flex:1}
 .render-setting select{max-width:140px;width:140px;border:1px solid #cbd7e5;border-radius:6px;padding:5px;background:#fff;color:#334762;font-size:11px}
@@ -647,7 +649,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </div><div class="foot">Numerical results may be approximate.</div>
 </aside>
 <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes: on</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers: on</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid: on</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
+<main class="main"><button class="sidebar-reopen" id="reopenSidebar" type="button" title="Show sidebar (M)" aria-label="Show sidebar">☰ <kbd>M</kbd></button><div class="axis-indicator" hidden="" id="axisIndicator"></div><canvas aria-label="Interactive mathematical graph" id="graph"></canvas><div class="toolbar"><button class="btn" id="home">⌂ Home</button><div class="export-control" id="exportControl"><button class="btn ghost export-main" id="export" type="button" title="Export graph (hover for formats)" aria-label="Export graph">↓ PNG</button><div class="export-dropdown" role="group" aria-label="Download format"><button type="button" id="exportPng">PNG image</button><button type="button" id="exportSvg">SVG vector image</button></div></div><button aria-controls="graphMenu" aria-expanded="false" class="btn" id="graphSettings">▤ Graph</button></div><div class="graph-settings-menu" hidden="" id="graphMenu"><section class="section"><div class="sectiontitle"><h2>Graph settings</h2><button aria-label="Close graph settings" class="btn ghost" id="closeGraphSettings">× Close</button></div><div class="axes-setting" role="group" aria-label="Graph visibility"><button class="btn" id="axes" type="button" aria-pressed="true">Axes</button><button class="btn" id="axisNumbers" type="button" aria-pressed="true">Numbers</button><button class="btn" id="gridLines" type="button" aria-pressed="true">Grid</button></div><div class="quick-view-grid"><div class="viewport-settings" title="How much of the canvas the cube occupies"><div class="vp-head"><strong>Cube size</strong><output id="cubeSizeValue">57%</output></div>
 <div class="cloud-setting"><div class="setting-label"><label for="cubeSize" class="visually-hidden">Cube size</label></div><input id="cubeSize" max="0.38" min="0.14" step="0.005" type="range" value="0.285"/></div></div>
 <div class="viewport-settings" title="Near/far face perspective; larger numbers approach orthographic projection"><div class="vp-head"><strong>Perspective</strong><output id="cameraDistanceValue">9× cube radius</output></div><div class="cloud-setting"><div class="setting-label"><label for="cameraDistance" class="visually-hidden">Camera distance</label></div><input id="cameraDistance" type="range" min="3.2" max="60" step="0.2" value="9"/></div></div>
 </div>
@@ -664,11 +666,14 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 <div class="opacity-settings" hidden="" id="opacitySettings"><div class="setting-label"><label for="cloudOpacity">Optical density</label><output id="cloudOpacityValue">76%</output></div><input id="cloudOpacity" max="1" min="0.05" step="0.05" type="range" value="0.76"/><div class="setting-label"><label for="cloudThreshold">Ignore values weaker than</label><output id="cloudThresholdValue">0%</output></div><input id="cloudThreshold" max="0.95" min="0" step="0.05" type="range" value="0"/></div>
 <div class="cloud-setting"><div class="setting-label"><label for="vectorLengthScale">Field arrow scale</label><output id="vectorLengthLabel">1.00×</output></div><input id="vectorLengthScale" max="4" min="0.1" step="0.1" type="range" value="1"/></div>
 <div class="cloud-setting" style="display:none!important" aria-hidden="true"><div class="setting-label"><label for="frameTime">T̂/N̂/B̂ evaluation: t</label><output id="frameTimeValue">0</output></div><input id="frameTime" max="6.28" min="-6.28" step="0.02" type="range" value="0"/><div class="density-bound"><span>−2π</span><span>+2π</span></div></div>
+</div><div class="viewport-settings"><div class="vp-head"><strong>Vectors</strong></div>
+<div class="fieldlabel" id="offscreenVectorLabel">Off-screen visibility</div>
+<div class="axes-setting graph-vector-toggles" role="group" aria-labelledby="offscreenVectorLabel"><button class="btn" id="offscreenVectors" type="button" aria-pressed="true">Vectors</button><button class="btn" id="offscreenArrowheads" type="button" aria-pressed="true">Arrowheads</button></div>
 </div><div class="viewport-settings" id="vectorFieldControls">
 <div class="vp-head"><strong>Vector fields</strong></div>
 <div class="field-mode-grid"><div class="cloud-setting"><label class="fieldlabel" for="fieldLengthMode">Vector length</label><select id="fieldLengthMode"><option value="actual">Actual</option><option value="relative">Relative</option><option value="constant">Constant</option></select></div><div class="cloud-setting"><label class="fieldlabel" for="fieldGridMode">Tail positions</label><select id="fieldGridMode"><option value="box">Box aligned</option><option value="world">Grid aligned</option></select></div></div>
-<div class="cloud-setting" id="fieldFixedRow"><div class="setting-label"><label for="fieldFixedFraction">Constant vector length</label><output id="fieldFixedFractionValue">14% of box</output></div><input id="fieldFixedFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.14"/></div>
-<div class="cloud-setting" id="fieldRelativeRow"><div class="setting-label"><label for="fieldRelativeFraction">Maximum vector length</label><output id="fieldRelativeFractionValue">22% of box</output></div><input id="fieldRelativeFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.22"/></div>
+<div class="cloud-setting" id="fieldFixedRow"><div class="setting-label"><label for="fieldFixedFraction">Length</label><output>% of box</output></div><input id="fieldFixedFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.14"/></div>
+<div class="cloud-setting" id="fieldRelativeRow"><div class="setting-label"><label for="fieldRelativeFraction">Max Length</label><output>% of box</output></div><input id="fieldRelativeFraction" max="0.6" min="0.01" step="0.01" type="range" value="0.22"/></div>
 
 
 
@@ -1465,7 +1470,7 @@ function derive(a,w){if(a.k==='n')return c(0);if(a.k==='v')return c(a.s===w?1:0)
  let f=fn==='sin'?call('cos',A):fn==='cos'?op('*',c(-1),call('sin',A)):fn==='tan'?op('/',c(1),op('^',call('cos',A),c(2))):fn==='exp'?call('exp',A):['ln','log'].includes(fn)?op('/',c(1),A):fn==='log10'?op('/',c(1),op('*',A,c(Math.LN10))):fn==='sqrt'?op('/',c(1),op('*',c(2),call('sqrt',A))):fn==='asin'?op('/',c(1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='acos'?op('/',c(-1),call('sqrt',op('-',c(1),op('^',A,c(2))))):fn==='atan'?op('/',c(1),op('+',c(1),op('^',A,c(2)))):fn==='sinh'?call('cosh',A):fn==='cosh'?call('sinh',A):fn==='tanh'?op('/',c(1),op('^',call('cosh',A),c(2))):fn==='sec'?op('*',call('sec',A),call('tan',A)):fn==='csc'?op('*',c(-1),op('*',call('csc',A),call('cot',A))):fn==='cot'?op('*',c(-1),op('^',call('csc',A),c(2))):null;if(f)return simplify(op('*',f,D));throw Error('Symbolic derivative not supported for '+fn+'(). Try sin, cos, exp, ln, sqrt and standard functions.')}throw Error('Cannot differentiate expression')}
 function format(a){if(a.k==='n')return vgNumberText(Number(a.v.toPrecision(10)));if(a.k==='v')return a.s;if(a.k==='f')return a.s+'('+a.args.map(format).join(', ')+')';return '('+format(a.a)+' '+a.s+' '+format(a.b)+')'}
 const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9bff'];
-const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
+const $=id=>document.getElementById(id), canvas=$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,offscreenVectors=true,offscreenArrowheads=true,expressions=[],nextId=1,quality=42,cloudDensity=18,showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
 
 // Convert a practical plotting subset of LaTeX into the existing safe AST parser.
 // No eval or dynamic JS compilation. Supports nested fractions, roots, trig and constants.
@@ -5057,7 +5062,7 @@ function setupRenderControls(){
  const advanced=document.getElementById('rendererAdvanced');
  advanced?.addEventListener('toggle',()=>{if(advanced.open)requestAnimationFrame(()=>{$('graphMenu').scrollTop=$('graphMenu').scrollHeight})});
 }
-function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
+function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
 function save(){
  const status=$('vgSaveWarning');
  try{localStorage.setItem('vectorgraph-v1',JSON.stringify(projectSnapshot()));if(status)status.hidden=true;}
@@ -5066,7 +5071,7 @@ function save(){
 function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=vgLoadRenderModes(s.renderModes);expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
- cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
+ cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false;offscreenVectors=s.offscreenVectors!==false;offscreenArrowheads=s.offscreenArrowheads!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
  fieldLengthMode=['actual','relative','constant'].includes(s.fieldLengthMode)?s.fieldLengthMode:'actual';
  fieldGridMode=['box','world'].includes(s.fieldGridMode)?s.fieldGridMode:'box';
  fieldDensity=fieldEntryDensity({fieldDensity:s.fieldDensity});for(const e of expressions)if(e.fieldDensity==null)e.fieldDensity=fieldDensity;delete settingBindings.fieldDensity;delete settingBindings.heatOpacity;
@@ -5199,14 +5204,15 @@ function line(x1,y1,x2,y2,color,width=1,depth1,depth2,bias=0){
 // Screen-space drawing preserves camera depth at both endpoints for GPU rasterization.
 function lineProjected(a,b,color,width=1,bias=0){line(a[0],a[1],b[0],b[1],color,width,a[2],b[2],bias);}
 // Shared projected geometry: the fog mask must never be wider than the arrow itself.
-function arrowSegments(a,b,width){
+function arrowSegments(a,b,width,headFrom=a,tip=b){
  if(!a.every(Number.isFinite)||!b.every(Number.isFinite))return [];
- const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+ if(!headFrom.every(Number.isFinite)||!tip.every(Number.isFinite))return [[a,b]];
+ const dx=tip[0]-headFrom[0],dy=tip[1]-headFrom[1],length=Math.hypot(dx,dy);
  if(length<.001)return [];
  const ang=Math.atan2(dy,dx),size=Math.min(7+width*.8,length*.65);
- return [[a,b],...[-.5,.5].map(side=>[b,[b[0]-size*Math.cos(ang+side),b[1]-size*Math.sin(ang+side),b[2]]])];
+ return [[a,b],...[-.5,.5].map(side=>[tip,[tip[0]-size*Math.cos(ang+side),tip[1]-size*Math.sin(ang+side),tip[2]]])];
 }
-function arrow(a,b,color,width=2){for(const [p,q] of arrowSegments(a,b,width))lineProjected(p,q,color,width)}
+function arrow(a,b,color,width=2,headFrom=a,tip=b){for(const [p,q] of arrowSegments(a,b,width,headFrom,tip))lineProjected(p,q,color,width)}
 function dot(p,color,r=3){if(gpuCapture){gpuGeometry.disk(p,color,r);return}ctx.beginPath();ctx.arc(p[0],p[1],r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
 function label(text,p,color='#7387a3'){ctx.fillStyle=color;ctx.font='12px ui-monospace, monospace';ctx.fillText(text,p[0]+5,p[1]-7)}
 function niceStep(){return niceIncrement(2*span,200)}
@@ -5621,7 +5627,7 @@ function clipParametricSegment(a,b,is3){
   const t0=(lo-a[k])/d,t1=(hi-a[k])/d;
   u=Math.max(u,Math.min(t0,t1));v=Math.min(v,Math.max(t0,t1));if(u>v)return null;
  }
- return [a.map((x,i)=>x+(b[i]-x)*u),a.map((x,i)=>x+(b[i]-x)*v)];
+ return [u===0?a:a.map((x,i)=>x+(b[i]-x)*u),v===1?b:a.map((x,i)=>x+(b[i]-x)*v)];
 }
 // Parse a vector once per edit; reuse scalar ASTs for every vertex.
 // Falls back to the full vector evaluator for uncommon nested constructs.
@@ -5750,10 +5756,10 @@ function drawParametricSlice2(entry){
   const q=project2(x,y);
   if(!anySegment&&intersections.length===1&&Math.hypot(q[0]-origin[0],q[1]-origin[1])>=.001){
    const shaft=clipParametricSegment([0,0,0],[x,y,0],false);
-   if(shaft){
+   if(shaft&&(offscreenVectors||shaft[0][0]===0&&shaft[0][1]===0)){
     const [from,to]=shaft.map(p=>project2(p[0],p[1]));
     const color=entryRGBA(entry),width=vgLineWeight(entry,2.7);
-    arrow(from,to,color,width);
+    arrow(from,to,color,width,...(offscreenArrowheads?[]:[origin,q]));
     dot(from,color,3);
    }
    break;
@@ -6050,20 +6056,23 @@ function niceFieldStep(raw){
  const p=Math.pow(10,Math.floor(Math.log10(raw))),options=[.25,.5,1,2,2.5,5,10,20].map(n=>n*p);
  return options.reduce((best,v)=>Math.abs(Math.log(v/raw))<Math.abs(Math.log(best/raw))?v:best,options[0]);
 }
-function fieldAxisSamples(axis,count,is3=true){
+function fieldAxisSamples(axis,count,is3,reach,maxExtra){
  const [lo,hi]=plotBounds(axis,is3);
- if(fieldGridMode==='box'){
-  // Cover the whole visible axis; retain a little margin at each end for arrows.
-  const pad=(hi-lo)*.025;
-  return Array.from({length:count},(_,i)=>lo+pad+(hi-lo-2*pad)*(i+.5)/count);
- }
- const step=niceFieldStep((hi-lo)/Math.max(1,count-1));
- const start=Math.ceil((lo-1e-10*step)/step),finish=Math.floor((hi+1e-10*step)/step),values=[];
- for(let i=start;i<=finish&&values.length<65;i++)values.push(Number((i*step).toPrecision(14)));
- return values;
+ const box=fieldGridMode==='box';
+ const step=box?(hi-lo)*.95/count:niceFieldStep((hi-lo)/Math.max(1,count-1));
+ if(!Number.isFinite(step)||step<=0)return [];
+ const first=box?lo+(hi-lo)*.025+step/2:0;
+ const start=box?0:Math.ceil((lo-1e-10*step)/step);
+ const finish=box?count-1:Math.min(start+64,Math.floor((hi+1e-10*step)/step));
+ // Add nearby lattice rows without changing the visible grid's spacing or phase.
+ const extra=Math.min(maxExtra,Math.ceil(reach/step));
+ return Array.from({length:finish-start+1+2*extra},(_,offset)=>{
+  const value=first+(start-extra+offset)*step;
+  return box?value:Number(value.toPrecision(14));
+ });
 }
 function fieldEntryDensity(entry){const n=Number(entry?.fieldDensity??6);return Number.isFinite(n)?Math.max(3,Math.min(12,Math.round(n))):6;}
-function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
+function fieldSamplePositions(is3,field2D,extend3D=true,density=6,reach=0){
  const n=Math.max(3,Math.min(12,Math.round(density)));
  // In 2D, field density is per world-distance rather than per unscaled bounds.
  // A wide viewport receives proportionally more columns instead of dead margins.
@@ -6071,19 +6080,38 @@ function fieldSamplePositions(is3,field2D,extend3D=true,density=6){
  const basis=Math.max(1e-9,Math.min(xWidth,yWidth));
  const nx=is3?n:Math.max(3,Math.min(65,Math.round(n*xWidth/basis)));
  const ny=is3?n:Math.max(3,Math.min(65,Math.round(n*yWidth/basis)));
- const xs=fieldAxisSamples('x',nx,is3),ys=fieldAxisSamples('y',ny,is3),
-  zs=is3&&(!field2D||extend3D)?fieldAxisSamples('z',n,true):[0];
+ const lattice=maxExtra=>[
+  fieldAxisSamples('x',nx,is3,reach,maxExtra),
+  fieldAxisSamples('y',ny,is3,reach,maxExtra),
+  is3&&(!field2D||extend3D)?fieldAxisSamples('z',n,true,reach,maxExtra):[0]
+ ];
+ let maxExtra=is3?2:12,samples=lattice(maxExtra);
+ while(maxExtra>0&&samples.reduce((count,axis)=>count*axis.length,1)>4096)samples=lattice(--maxExtra);
+ const [xs,ys,zs]=samples;
  // Bound work regardless of zoom and floating-point extremes.
  const points=[];for(const z of zs)for(const y of ys)for(const x of xs){if(points.length>=4096)return points;points.push({x,y,z,t:frameTime})}
  return points;
 }
 function vectorArrows(entry,is3,field,field2D=false){
- let positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry)):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}],raw=[];
- for(let pos of positions){try{
+ const axes=is3?['x','y','z']:['x','y'];
+ const size=Math.min(...axes.map(a=>2*viewHalf(a)));
+ const fraction=fieldLengthMode==='constant'?fieldFixedFraction:fieldRelativeFraction;
+ const reach=fieldLengthMode==='actual'?size:size*fraction*vectorLengthScale;
+ const positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry),offscreenVectors?reach:0):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}];
+ const raw=[];
+ const relative=field&&fieldLengthMode==='relative';
+ const visibleBounds=relative?axes.map(axis=>plotBounds(axis,is3)):null;
+ let maxVisible=0,maxSampled=1e-12;
+ for(const pos of positions){try{
   if(!vgAllows(entry,pos))continue;const vec=evalVector(entry.text,pos),mag=Math.hypot(...vec);
-  if(Number.isFinite(mag)&&mag>1e-10)raw.push({pos,vec,mag});
+  if(!Number.isFinite(mag)||mag<=1e-10)continue;
+  raw.push({pos,vec,mag});
+  if(relative){
+   maxSampled=Math.max(maxSampled,mag);
+   if(visibleBounds.every(([lo,hi],i)=>pos[axes[i]]>=lo&&pos[axes[i]]<=hi))maxVisible=Math.max(maxVisible,mag);
+  }
  }catch{}}
- const maxMag=Math.max(1e-12,...raw.map(v=>v.mag)),size=Math.min(...['x','y',...(is3?['z']:[])].map(a=>2*viewHalf(a)));
+ const maxMag=maxVisible||maxSampled;
  const arrows=[];
  for(const {pos:origin,vec,mag} of raw){let pos={...origin};
   if(!field){const fr=frameReference(vectorNotationPlain(entry.text));
@@ -6096,17 +6124,23 @@ function vectorArrows(entry,is3,field,field2D=false){
    if(!field)length=mag;
    else if(fieldLengthMode==='actual')length=mag*vectorLengthScale;
   else if(fieldLengthMode==='constant')length=size*fieldFixedFraction*vectorLengthScale;
-  else length=size*fieldRelativeFraction*vectorLengthScale*mag/maxMag;
+  else length=size*fieldRelativeFraction*vectorLengthScale*Math.min(1,mag/maxMag);
   const dir=vec.map(v=>v*length/mag),from=[pos.x,pos.y,pos.z],to=from.map((v,i)=>v+dir[i]);
   const clipped=clipParametricSegment(from,to,is3);
-  if(clipped)arrows.push(clipped);
+  if(!clipped)continue;
+  const tailVisible=clipped[0].every((value,i)=>value===from[i]);
+  if(!offscreenVectors&&!tailVisible)continue;
+  const tipVisible=clipped[1].every((value,i)=>value===to[i]);
+  arrows.push(offscreenArrowheads||tailVisible&&tipVisible?clipped:[...clipped,[from,to]]);
  }
  return arrows;
 }
 function drawVec(e,is3,field,field2D=false){
- for(const [a,b] of vectorArrows(e,is3,field,field2D)){
-  const from=is3?project3(...a):project2(...a),to=is3?project3(...b):project2(...b);
-  arrow(from,to,entryRGBA(e),vgLineWeight(e,field?1.6:3));if(!field)dot(from,entryRGBA(e),3);
+ const project=is3?project3:project2;
+ for(const [a,b,original=[]] of vectorArrows(e,is3,field,field2D)){
+  const from=project(...a),to=project(...b);
+  const color=entryRGBA(e),width=vgLineWeight(e,field?1.6:3);
+  arrow(from,to,color,width,...original.map(p=>project(...p)));if(!field)dot(from,color,3);
  }
 }
 
@@ -6514,10 +6548,10 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
-   for(const [a0,b0] of vectorArrows(e,true,field,kind==='field2')){
+   for(const [a0,b0,original=[]] of vectorArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
     const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
-    for(const [p,q] of arrowSegments(a,b,width))geo.segment(p,q,width,opacity,gpu);
+    for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))geo.segment(p,q,width,opacity,gpu);
     if(!field)geo.disk(a,3,opacity);
    }
 
@@ -7578,8 +7612,8 @@ function preset(name){
 function updateCloudControls(){$('opacitySettings').hidden=false;$('cloudOpacityValue').textContent=Math.round(cloudOpacity*100)+'%';$('cloudThresholdValue').textContent=Math.round(cloudThreshold*100)+'%';$('frameTimeValue').textContent=Number(frameTime.toPrecision(4))}
 function updateVectorFieldSettings(){
  $('fieldLengthMode').value=fieldLengthMode;$('fieldGridMode').value=fieldGridMode;
- $('fieldFixedFraction').value=fieldFixedFraction;$('fieldFixedFractionValue').textContent=Math.round(fieldFixedFraction*100)+'% of box';
- $('fieldRelativeFraction').value=fieldRelativeFraction;$('fieldRelativeFractionValue').textContent=Math.round(fieldRelativeFraction*100)+'% of box';
+ $('fieldFixedFraction').value=fieldFixedFraction;
+ $('fieldRelativeFraction').value=fieldRelativeFraction;
  $('fieldFixedRow').hidden=fieldLengthMode!=='constant';$('fieldRelativeRow').hidden=fieldLengthMode!=='relative';
 }
 
@@ -7863,7 +7897,13 @@ function setGraphPanelCollapsed(collapsed){
 $('minimizeHelp').onclick=()=>setGraphPanelCollapsed(true);
 $('expandHelp').onclick=()=>setGraphPanelCollapsed(false);
 window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
-function updateGraphVisibility(){for(const [id,name,on] of [['axes','Axes',axesOn],['axisNumbers','Numbers',axisNumbersOn],['gridLines','Grid',gridLinesOn]]){const b=$(id);b.textContent=name+': '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));}}
+function updateGraphVisibility(){
+ for(const [id,on] of [['axes',axesOn],['axisNumbers',axisNumbersOn],['gridLines',gridLinesOn],['offscreenVectors',offscreenVectors],['offscreenArrowheads',offscreenArrowheads]]){
+  $(id).setAttribute('aria-pressed',String(on));
+ }
+}
+$('offscreenVectors').onclick=()=>{offscreenVectors=!offscreenVectors;updateGraphVisibility();schedule();save()};
+$('offscreenArrowheads').onclick=()=>{offscreenArrowheads=!offscreenArrowheads;updateGraphVisibility();schedule();save()};
 const graphColorButton=$('themeToggle'),graphPalette=$('graphPalette');
 const sidebarColorProperties={sidebar:'--sidebar-surface',rows:'--sidebar-rows',text:'--sidebar-ink'};
 function applySidebarColors(){
