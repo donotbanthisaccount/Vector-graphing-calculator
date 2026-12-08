@@ -2412,16 +2412,19 @@ function numericExpression(text){
 function refreshAutoHints(){}
 function bounded(f,coords,limit=1000){try{let n=evaluate(f,coords);return Number.isFinite(n)&&Math.abs(n)<limit?n:NaN}catch{return NaN}}
 // Certify degree from the expression tree before using a planar fast path.
-function vgPolynomialDegree(a,axes,fixed){
+function vgPolynomialDegree(a,axes,fixed,allowConstantTerms=false){
  if(a.k==='n')return Number.isFinite(a.v)?0:Infinity;
  if(a.k==='v')return axes.includes(a.s)?1:Number.isFinite(evaluate(a,fixed))?0:Infinity;
- if(a.k!=='o')return Infinity;
- const A=vgPolynomialDegree(a.a,axes,fixed),B=vgPolynomialDegree(a.b,axes,fixed);
+ if(a.k!=='o'){
+  if(allowConstantTerms&&a.k==='f'&&a.args.every(arg=>vgPolynomialDegree(arg,axes,fixed,true)===0)&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;
+  return Infinity;
+ }
+ const A=vgPolynomialDegree(a.a,axes,fixed,allowConstantTerms),B=vgPolynomialDegree(a.b,axes,fixed,allowConstantTerms);
  if(!Number.isFinite(A)||!Number.isFinite(B))return Infinity;
  if(a.s==='+'||a.s==='-')return Math.max(A,B);
  if(a.s==='*')return A+B;
  if(a.s==='/'){const d=B===0?evaluate(a.b,fixed):NaN;return Number.isFinite(d)&&d!==0?A:Infinity}
- if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
+ if(a.s==='^'&&B===0){if(allowConstantTerms&&A===0&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
 function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
@@ -5447,10 +5450,10 @@ function heightSurfacePolygons(ast,box,domain){
 }
 // Solve on the axis with the largest change across the box, then clip the
 // rectangle to the two faces perpendicular to that axis.
-function clippedSurfacePlane(ast,box,kind){
+function clippedSurfacePlane(ast,box,kind,allowConstantTerms=false){
  const implicit=kind==='implicit3'||kind==='implicit2',extruded=kind==='func2';
  const axes=kind==='implicit3'?['x','y','z']:extruded?['x']:['x','y'];
- if(vgPolynomialDegree(ast,axes,vgCoords(0,0))>1)return null;
+ if(vgPolynomialDegree(ast,axes,vgCoords(0,0),allowConstantTerms)>1)return null;
  const base=box.map(b=>b[0]);
  let axis=extruded?1:2;
  let height=p=>bounded(ast,vgCoords(p[0],extruded?0:p[1]),1e20);
@@ -5881,6 +5884,15 @@ function vgFunctionGraph(e,is3){
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
+ // In explicit graphs t follows x, so both must be affine to skip sampling.
+ if(!is3&&!domain&&vgPolynomialDegree(ast,['x','t'],vgCoords(0,0,0,0),true)<=1){
+  const points=[xmin,xmax].map(x=>[x,bounded(ast,vgCoords(x,0,0,x),1e20),0]);
+  if(points.every(p=>p.every(Number.isFinite))){
+   const clipped=clipParametricSegment(...points,false);
+   if(clipped)segments.push(clipped.map(([x,y])=>project2(x,y)));
+   return {segments,ends};
+  }
+ }
  const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
  const roots=new Map();
  for(const x of vgZeroPowerRoots(ast)){
@@ -5988,8 +6000,22 @@ function vgImplicitGrid(width,height,q){
 function vgImplicitSegments(e,kind,is3){
  const segments=[];
  if(is3&&!vgContainsZeroPlane())return segments;
- const ast=compiled(e.text,kind),[nx,ny]=vgImplicitGrid(CW,CH,quality);
+ const ast=compiled(e.text,kind);
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
+ if(!is3&&!e._vgDomain&&!vgSplitDomain(e.text).domain){
+  // Intersect a certified affine plane with the visible rectangle at z = 0.
+  const slice=clippedSurfacePlane(ast,[[xmin,xmax],[ymin,ymax],[0,0]],'implicit2',true);
+  if(slice){
+   if(slice.length<2)return segments;
+   const points=slice.map(([x,y])=>project2(x,y)),first=points[0];
+   // Clipping a degenerate box can produce near-duplicate endpoint coordinates.
+   const distance=p=>Math.hypot(p[0]-first[0],p[1]-first[1]);
+   const last=points.reduce((far,p)=>distance(p)>distance(far)?p:far);
+   if(distance(last)>0)segments.push([first,last]);
+   return segments;
+  }
+ }
+ const [nx,ny]=vgImplicitGrid(CW,CH,quality);
  const pad=is3?0:.03,x0=xmin-pad*(xmax-xmin),y0=ymin-pad*(ymax-ymin);
  const dx=(xmax-xmin)*(1+2*pad)/nx,dy=(ymax-ymin)*(1+2*pad)/ny;
  const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
