@@ -64,7 +64,8 @@ pan.x=.123;
 for(const [text,pole,signed] of [
  ['1/x',0,true],['y=1/x',0,true],['y=2/(x-.137)',.137,true],
  ['y=1/(x-.137)^2',.137,false],['y=(x-.137)/(x-.137)',.137,false],
- ['y=x^0',0,false],['y=tan(x)',Math.PI/2,false]
+ ['y=x^0',0,false],['y=tan(x)',Math.PI/2,false],
+ ['y=\\sqrt[-3]{x}',0,true],['y=1/\\sqrt[3]{x}',0,true]
 ]){
  for(const gpu of [true,false]){
   const faces=surfaceMesh(entry(text),'func2',gpu).polygons;
@@ -73,6 +74,22 @@ for(const [text,pole,signed] of [
   if(signed)assert(faces.every(({p})=>p.every(([,y])=>y>0)||p.every(([,y])=>y<0)),text+' has no fake face through y=0');
  }
 }
+scale=1e5;
+for(const [text,zero,shape] of [
+ ['\\sqrt[3]{x}',0,'crossing'],['y=\\sqrt[5]{x-.125}',.125,'crossing'],
+ ['y=\\sqrt[3]{(x-.125)^2}',.125,'cusp'],['y=\\sqrt{x-.125}',.125,'endpoint']
+]){
+ pan.x=zero+.0000071;
+ const [lo,hi]=bounds('y'),atZero=([x,y])=>near(x,zero)&&y===0;
+ for(const gpu of [true,false]){
+  const faces=surfaceMesh(entry(text),'func2',gpu).polygons;
+  assert(faces.some(({p:[a]})=>atZero(a))&&near(faces.at(-1).p[1][1],hi),text+' reaches the upper face from zero');
+  assert(shape==='endpoint'?atZero(faces[0].p[0]):
+   faces.some(({p:[,b]})=>atZero(b))&&near(faces[0].p[0][1],shape==='cusp'?hi:lo),text+' retains the real branches at high zoom');
+  assert(faces.slice(1).every(({p:[a]},i)=>a.every((v,k)=>near(v,faces[i].p[1][k],1e-12))),text+' extrudes a connected mesh');
+ }
+}
+scale=1;pan.x=.123;
 const steps=surfaceMesh(entry('y=floor(x)'),'func2',true).polygons;
 assert(steps.length>1&&steps.every(({p})=>p.every(([,y])=>y===p[0][1])),'Step jumps are not extruded as faces');
 const implicitReciprocal=surfaceMesh(entry('xy=1'),'implicit2',true).polygons;

@@ -20,7 +20,8 @@ const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
 let domainBounds=[-10,10];
 const plotBounds=()=>domainBounds;
 const bounds=()=>domainBounds;
-const screenX=()=>40,screenY=()=>40;
+let pixelsPerUnit=40;
+const screenX=()=>pixelsPerUnit,screenY=()=>pixelsPerUnit;
 const project2=(x,y)=>[CW/2+(x-pan.x)*screenX(),CH/2-y*40],project3=(x,y,z)=>[CW/2+x*40,CH/2-y*40,z];
 function scopeSample(fn,valid=()=>true){return sx=>{const y=fn(sx);return {sx,sy:y,y,x:sx,valid:Number.isFinite(y)&&valid(sx)}}}
 const peak=vgAdaptiveGraphSegments(scopeSample(x=>300-200*Math.exp(-Math.pow((x-101)/.8,2))),200,600);
@@ -72,6 +73,22 @@ check('a steep branch reaches both viewport edges',steep.flat().some(p=>p.sy<0)&
 check('geometric sampling does not join across a certified pole',steep.every(([a,b])=>(a.sx-100.131)*(b.sx-100.131)>0));
 const overshoot=vgAdaptiveGraphSegments(scopeSample(x=>200*x+8000*x*(.5-x)),.5,600,[],{continuous:true});
 check('near-vertical chords retain overshoots beyond their endpoints',overshoot.flat().some(p=>p.sy>500));
+for(const [text,zero,shape] of [
+ ['\\sqrt[3]{x}',0,'crossing'],['y=\\sqrt[5]{x-.125}',.125,'crossing'],
+ ['y=sin(\\sqrt[3]{2*x-.25})',.125,'crossing'],['y=\\sqrt[3]{(x-.125)^2}',.125,'cusp'],
+ ['y=\\sqrt{x-.125}',.125,'endpoint'],['y=(x-.125)^(1/3)',.125,'endpoint']
+]){
+ pixelsPerUnit=1e7;pan.x=zero+.00000371;
+ const sx=CW/2+(zero-pan.x)*screenX(),sy=CH/2;
+ const {segments,ends}=vgFunctionGraph(tuple(text),false);
+ const atZero=([x,y])=>x===sx&&y===sy;
+ check(text+' reaches the top of the view from zero',segments.some(([a])=>atZero(a))&&segments.at(-1)[1][1]<=0);
+ check(text+' keeps its left side in the real domain',shape==='endpoint'?atZero(segments[0][0]):
+  segments.some(([,b])=>atZero(b))&&(shape==='cusp'?segments[0][0][1]<=0:segments[0][0][1]>=CH));
+ check(text+' draws a connected path',segments.slice(1).every(([a],i)=>Math.hypot(a[0]-segments[i][1][0],a[1]-segments[i][1][1])<1e-8));
+ check(text+' does not classify the zero as a hole',!ends.length);
+}
+pan.x=0;pixelsPerUnit=40;
 const planarSine=vgFunctionGraph(tuple('y=sinx'),true);
 check('sine renders as a curve on z=0',planarSine.segments.length>0&&planarSine.segments.every(segment=>segment.every(p=>p[2]===0)));
 const planarPole=vgFunctionGraph(tuple('y=1/x'),true);

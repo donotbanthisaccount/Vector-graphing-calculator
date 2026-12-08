@@ -5560,44 +5560,71 @@ function vgContinuousExtrusion(ast){
 const vgExplicitBreakCache=new WeakMap();
 function vgExplicitBranches(ast){
  if(vgExplicitBreakCache.has(ast))return vgExplicitBreakCache.get(ast);
- const roots=new Set(vgZeroPowerRoots(ast)),axes=['x','t'];
+ const roots=new Set(vgZeroPowerRoots(ast)),anchors=new Set(),axes=['x','t'];
  const at=x=>vgCoords(x,0,0,x),fixed=at(0);
- // Certify that the break list covers every zero of a divisor or power base.
- function addZeros(node){
+ const fixedValue=node=>vgPolynomialDegree(node,axes,fixed)===0?bounded(node,fixed,Infinity):NaN;
+ // Enumerate the zeros that can split a branch or force a sample at a cusp.
+ function addZeros(node,points){
   const base=zeroSetAST(node);
   if(base.k==='o'&&base.s==='*'){
-   const left=addZeros(base.a),right=addZeros(base.b);
+   const left=addZeros(base.a,points),right=addZeros(base.b,points);
    return left&&right;
+  }
+  if(base.k==='o'&&base.s==='^'&&fixedValue(base.b)>0)return addZeros(base.a,points);
+  if(base.k==='f'){
+   const [radicand,index]=base.args;
+   if(base.s==='sqrt'&&base.args.length===1)return addZeros(radicand,points);
+   if((base.s==='root'||base.s==='pow')&&base.args.length===2&&fixedValue(index)>0)return addZeros(radicand,points);
   }
   const degree=vgPolynomialDegree(base,axes,fixed),value=bounded(base,fixed,Infinity);
   if(degree===0)return Number.isFinite(value)&&value!==0;
   if(degree!==1)return false;
   const slope=bounded(base,at(1),Infinity)-value,root=-value/slope;
   if(!Number.isFinite(root))return false;
-  roots.add(root);
+  points.add(root);
   return true;
  }
  function visit(node){
   if(node.k==='n'||node.k==='v')return true;
   if(node.k==='o'){
    const left=visit(node.a),right=visit(node.b);
-   if(node.s==='/'){const known=addZeros(node.b);return left&&right&&known}
-   if(node.s==='^')return checkPower(node.a,node.b,left&&right);
+   if(node.s==='/'){const known=addZeros(node.b,roots);return left&&right&&known}
+   if(node.s==='^')return checkPower(node.a,fixedValue(node.b),left&&right);
    return left&&right;
   }
   if(node.k!=='f')return false;
   const args=node.args.map(visit).every(Boolean);
-  if(node.s==='pow'&&node.args.length===2)return checkPower(node.args[0],node.args[1],args);
+  const [base,index]=node.args;
+  if(node.s==='pow'&&node.args.length===2)return checkPower(base,fixedValue(index),args);
+  if(node.s==='sqrt'&&node.args.length===1)return checkPower(base,.5,args);
+  if(node.s==='root'&&node.args.length===2){
+   const n=fixedValue(index);
+   if(!Number.isFinite(n)||n===0)return false;
+   if(Math.abs(n%2)===1){
+    // Odd roots are continuous through zero for positive indices. The zero
+    // is still worth sampling because a composed root can turn sharply there.
+    const known=addZeros(base,n>0?anchors:roots);
+    return args&&(n>0||known);
+   }
+   return checkPower(base,1/n,args);
+  }
   return args&&['sin','cos','atan','abs','exp','sinh','cosh','tanh'].includes(node.s);
  }
- function checkPower(base,exponent,args){
-  const n=vgPolynomialDegree(exponent,axes,fixed)===0?bounded(exponent,fixed,Infinity):NaN;
-  const known=n<=0?addZeros(base):true;
-  return args&&Number.isInteger(n)&&known;
+ function checkPower(base,n,args){
+  if(!Number.isFinite(n))return false;
+  // Fractional powers use a real domain whose boundaries are zeros of the base.
+  const known=n<=0?addZeros(base,roots):Number.isInteger(n)||addZeros(base,anchors);
+  return args&&known;
  }
- const profile={continuous:visit(ast),roots};
+ const profile={continuous:visit(ast),roots,anchors};
  vgExplicitBreakCache.set(ast,profile);
  return profile;
+}
+function vgExplicitSamplePoints(profile,project,width){
+ const points=new Map();
+ for(const x of profile.anchors){const sx=project(x);if(sx>=0&&sx<=width)points.set(sx,{x,breakpoint:false});}
+ for(const x of profile.roots){const sx=project(x);if(sx>=0&&sx<=width)points.set(sx,{x,breakpoint:true});}
+ return points;
 }
 function extruded2DPolygons(entry,kind,ast){
  const X=bounds('x'),Y=bounds('y'),Z=bounds('z'),quads=[];
@@ -5622,16 +5649,16 @@ function extruded2DPolygons(entry,kind,ast){
    if(!(dx>0&&dy>0))return quads;
    // Quarter-interval probes keep the coarse evaluation budget near the old grid.
    // The resolution depends on mesh quality rather than the camera or canvas size.
-   const coarseIntervals=Math.ceil(n/4),width=4*n,height=4*n,breaks=new Map();
+   const coarseIntervals=Math.ceil(n/4),width=4*n,height=4*n;
    const profile=vgExplicitBranches(ast);
-   for(const x of profile.roots)if(x>=X[0]&&x<=X[1])breaks.set((x-X[0])*width/dx,x);
+   const points=vgExplicitSamplePoints(profile,x=>(x-X[0])*width/dx,width);
    const sample=sx=>{
-    const x=breaks.get(sx)??X[0]+dx*sx/width;
+    const point=points.get(sx),x=point?.x??X[0]+dx*sx/width;
     const y=bounded(ast,vgCoords(x,0,0,x),1e30),sy=(Y[1]-y)*height/dy;
-    const breakpoint=breaks.has(sx),valid=!breakpoint&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included);
+    const breakpoint=point?.breakpoint??false,valid=!breakpoint&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included);
     return {x,y,sy,valid,breakpoint};
    };
-   for(const [a,b] of vgAdaptiveGraphSegments(sample,width,height,[...breaks.keys()],{continuous:profile.continuous&&!domain,coarseIntervals})){
+   for(const [a,b] of vgAdaptiveGraphSegments(sample,width,height,[...points.keys()],{continuous:profile.continuous&&!domain,coarseIntervals})){
     if(a.valid&&b.valid)push([a.x,a.y],[b.x,b.y]);
    }
   }
@@ -5973,23 +6000,19 @@ function vgFunctionGraph(e,is3){
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
  const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
- const roots=new Map(),profile=vgExplicitBranches(ast);
- for(const x of profile.roots){
-  const sx=is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*scaleX;
-  if(sx>=0&&sx<=CW)roots.set(sx,x);
- }
+ const profile=vgExplicitBranches(ast),points=vgExplicitSamplePoints(profile,x=>is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*scaleX,CW);
  const sample=sx=>{
-  const x=roots.get(sx)??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/scaleX);
+  const point=points.get(sx),x=point?.x??(is3?xmin+(xmax-xmin)*sx/CW:pan.x+(sx-CW/2)/scaleX);
   const y=bounded(ast,vgCoords(x,0,0,x),1e20),sy=is3?CH*(ymax-y)/(ymax-ymin):CH/2-(y-pan.y)*scaleY;
-  const breakpoint=roots.has(sx);
+  const breakpoint=point?.breakpoint??false;
   return {sx,x,y,sy,breakpoint,valid:!breakpoint&&Number.isFinite(y)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included)};
  };
  const addEnd=(sx,x,y,sy,strict)=>{
   const q=is3?project3(x,y,0):[sx,sy];
   if((is3?y>=ymin&&y<=ymax:sy>=-10&&sy<=CH+10)&&!ends.some(p=>Math.hypot(p.q[0]-q[0],p.q[1]-q[1])<.02))ends.push({q,strict});
  };
- for(const [sx,x] of roots){
-  if(!Number.isNaN(sample(sx).y))continue;
+ for(const [sx,{x,breakpoint}] of points){
+  if(!breakpoint||!Number.isNaN(sample(sx).y))continue;
   const left=sample(sx-.001),right=sample(sx+.001);
   if(left.valid&&right.valid&&Math.abs(left.sy-right.sy)<.1)addEnd(sx,x,(left.y+right.y)/2,(left.sy+right.sy)/2,true);
  }
@@ -5997,7 +6020,7 @@ function vgFunctionGraph(e,is3){
   const clipped=is3?clipParametricSegment([a.x,a.y,0],[b.x,b.y,0],true):vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);
   if(clipped)segments.push(is3?clipped.map(p=>project3(...p)):clipped);
  };
- for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...roots.keys()],{continuous:profile.continuous&&!domain})){
+ for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...points.keys()],{continuous:profile.continuous&&!domain})){
   if(a.valid&&b.valid){emit(a,b);continue;}
   if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
   let lo=a.sx,hi=b.sx;
