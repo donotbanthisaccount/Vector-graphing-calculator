@@ -5,10 +5,15 @@ const core=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m
 const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 const math=core.slice(0,core.indexOf('function addExpr('));
 const projection=take('let lastUnitKey=','function line(');
-const surfaces=take('function entryAlpha(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
+const surfaces=take('function vgClampSize(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
 const roots=take('function zeroSetAST(','function vgImplicitGrid(');
 const explicitSampling=take('function vgAdaptiveGraphSegments(','function vgFunctionGraph(');
-const implicit=take('const implicitMeshCache=','function drawCloudPoint(');
+const implicit=take('const implicitMeshCache=','function vgSpatialLimitAxis(');
+const inequality=take('function vgRegionMargin(','// Adaptive screen-space');
+const fieldBounds=take('function vgSpatialLimitAxis(','function drawCloudSlice2CPU(')+
+ take('function constantFieldValue(','// GPU 2D rasterization:')+
+ take('function vgVolumeTransfer(','function drawVolumeSceneCPU(')+
+ take('function gpuNumber(','function shaderCreate(');
 // Exercise the expressions used by the world-space shader with the same
 // camera inputs as project3(). Both paths must agree for depth occlusion.
 const vertex=take('if(uWorld){','  vColor=vec4(uMaterial.rgb*aEdge');
@@ -119,6 +124,41 @@ assert.equal(pole.polygons.length,0,'A pole is not accepted as an isosurface');
 const excluded=surfaceMesh(entry('x/z=0'),'implicit3',true);
 assert(points(excluded).length&&points(excluded).every(p=>p[0]===0&&p[2]!==0),'Reduced zero sets preserve undefined points');
 
+
+const box=[[-6,6],[-6,6],[-6,6]];
+const fieldAst=compiled('f(x,y,z)=sin(x)cos(y)exp(-z^2/9)');
+const domain=vgPredicate('x∈(0,1)');
+const slabs=vgFieldSampleBoxes(domain,box);
+assert.deepEqual(slabs,[[[0,1],[-6,6],[-6,6]]],'Cloud sampling includes the narrow slab');
+assert(vgVolumeTransfer(fieldAst,{_vgDomain:domain},slabs).every(v=>v>0&&v<1),'Bounded transfer samples the field inside its interval');
+assert.equal(domain.test(vgCoords(0,0)).included,false);
+assert.equal(domain.test(vgCoords(.5,0)).included,true);
+const unionDomain=vgPredicate('x∈(-2,-1)∪(1,2]∩y>=0');
+assert.deepEqual(vgFieldSampleBoxes(unionDomain,box),[[[-2,-1],[-6,6],[-6,6]],[[1,2],[0,6],[-6,6]]]);
+assert.deepEqual(vgFieldSampleBoxes(vgPredicate('x<y'),box),[box],'Coupled bounds keep conservative sampling');
+const params=new Map();
+assert.match(glslDomain(unionDomain,params),/\|\|.*&&.*>=0\.0/);
+assert.match(glslDomain(vgPredicate('z∈(-infinity,0]'),params),/uintBitsToFloat/);
+assert.throws(()=>glslDomain(vgPredicate('x<3!'),params),/not yet supported/);
+
+const spatial=entry('x>1'),region=vgRegion(spatial.text);
+const [inclusive,baseTiles,exclusiveTiles]=inequalityBoundaryMeshes(spatial,region);
+assert.equal(inclusive.polygons.length,0);
+assert.equal(baseTiles.polygons.length,50);
+assert.equal(exclusiveTiles.polygons.length,50);
+assert(exclusiveTiles.polygons.every(({p})=>p.length===4&&p.every(([x])=>near(x,1))));
+assert.equal(inequalityBoundaryMeshes(spatial,region)[1],baseTiles,'Orbit can reuse the boundary buffers');
+const solidRegion=vgRegion('x>=1');
+assert.deepEqual(inequalityBoundaryMeshes(entry('x>=1'),solidRegion).map(m=>m.polygons.length),[1,0,0]);
+assert(vgUniformRegionBox(vgRegion('x>1 ∩ y<2')));
+assert(!vgUniformRegionBox(vgRegion('x>1 ∪ x<-1')));
+assert(!vgUniformRegionBox(vgRegion('x^2+y^2+z^2<4')));
+const fog=vgSceneVolumes([{entry:{...spatial,color:'#68d6b4',regionOpacity:.3,boundaryOpacity:0},kind:'inequality2',region}],box);
+assert.equal(fog.length,1);
+assert.equal(fog[0].alpha,.3);
+assert.deepEqual(fog[0].scale,[1,1]);
+assert.deepEqual(fog[0].colors,[[104,214,180],[104,214,180]]);
+assert.equal(vgVolumeLegendRange(fog),0,'Uniform fog is not added to the scalar color legend');
 for(const distance of [3.2,9,60]){
  cameraDistance=distance;
  for(const angle of [.2,1.7,3.4]){
@@ -146,5 +186,5 @@ assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
 `;
-new Function('document','assert',[math,projection,surfaces,roots,implicit,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
-console.log('Surface clipping, cache invalidation, restrictions, implicit roots and extrusion discontinuities passed.');
+new Function('document','assert',[math,projection,surfaces,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+console.log('Surface clipping, implicit roots, cloud bounds, and inequality rendering and extrusion discontinuities passed.');
