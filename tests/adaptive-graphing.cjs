@@ -8,6 +8,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 // Include the IIFE prefix's strict mode and globals, like the other tests.
 const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
+const branches=take('const vgExplicitBreakCache=', 'function extruded2DPolygons(');
 const graph=take('function vgAdaptiveGraphSegments(', 'function vgSyncStyleLabel(');
 const planeClip=take('function clipSurfacePolygon(', 'function vgClipPolygon(')+
  take('function clippedSurfacePlane(', 'function implicitSurfaceShade(');
@@ -21,7 +22,8 @@ const check=(name,ok)=>{if(!ok)throw Error(name);count++;};
 let domainBounds=[-10,10];
 const plotBounds=()=>domainBounds;
 const bounds=()=>domainBounds;
-const screenX=()=>40,screenY=()=>40;
+let pixelsPerUnit=40;
+const screenX=()=>pixelsPerUnit,screenY=()=>pixelsPerUnit;
 const project2=(x,y)=>[CW/2+(x-pan.x)*screenX(),CH/2-y*40],project3=(x,y,z)=>[CW/2+x*40,CH/2-y*40,z];
 function scopeSample(fn,valid=()=>true){return sx=>{const y=fn(sx);return {sx,sy:y,y,x:sx,valid:Number.isFinite(y)&&valid(sx)}}}
 const peak=vgAdaptiveGraphSegments(scopeSample(x=>300-200*Math.exp(-Math.pow((x-101)/.8,2))),200,600);
@@ -61,6 +63,34 @@ const plane=tuple('r(t)=<t,t*t,0>');expressions=[{...plane,id:1}];rebuildDefinit
 check('planar curve certified',compiledCurveEvaluator(plane).vgZeroZ===true);
 const notPlane=tuple('r(t)=<t,0,t*(t-1)*(t+1)*(t-2.371)>');expressions=[{...notPlane,id:1}];rebuildDefinitions();
 check('four coincident zeros do not prove planar',!compiledCurveEvaluator(notPlane).vgZeroZ);
+const reciprocalProfile=vgExplicitBranches(compiled('y=1/x'));
+check('reciprocal continuity is certified on separate sides',reciprocalProfile.continuous&&reciprocalProfile.roots.has(0));
+check('unknown tangent poles retain conservative sampling',!vgExplicitBranches(compiled('y=tan(x)')).continuous);
+check('jump functions retain conservative sampling',!vgExplicitBranches(compiled('y=floor(x)')).continuous);
+const steep=vgAdaptiveGraphSegments(sx=>{
+ const x=sx-100.131,sy=300-10/x;
+ return {sx,sy,valid:x!==0,breakpoint:x===0};
+},200,600,[100.131],{continuous:true});
+check('a steep branch reaches both viewport edges',steep.flat().some(p=>p.sy<0)&&steep.flat().some(p=>p.sy>600));
+check('geometric sampling does not join across a certified pole',steep.every(([a,b])=>(a.sx-100.131)*(b.sx-100.131)>0));
+const overshoot=vgAdaptiveGraphSegments(scopeSample(x=>200*x+8000*x*(.5-x)),.5,600,[],{continuous:true});
+check('near-vertical chords retain overshoots beyond their endpoints',overshoot.flat().some(p=>p.sy>500));
+for(const [text,zero,shape] of [
+ ['\\sqrt[3]{x}',0,'crossing'],['y=\\sqrt[5]{x-.125}',.125,'crossing'],
+ ['y=sin(\\sqrt[3]{2*x-.25})',.125,'crossing'],['y=\\sqrt[3]{(x-.125)^2}',.125,'cusp'],
+ ['y=\\sqrt{x-.125}',.125,'endpoint'],['y=(x-.125)^(1/3)',.125,'endpoint']
+]){
+ pixelsPerUnit=1e7;pan.x=zero+.00000371;
+ const sx=CW/2+(zero-pan.x)*screenX(),sy=CH/2;
+ const {segments,ends}=vgFunctionGraph(tuple(text),false);
+ const atZero=([x,y])=>x===sx&&y===sy;
+ check(text+' reaches the top of the view from zero',segments.some(([a])=>atZero(a))&&segments.at(-1)[1][1]<=0);
+ check(text+' keeps its left side in the real domain',shape==='endpoint'?atZero(segments[0][0]):
+  segments.some(([,b])=>atZero(b))&&(shape==='cusp'?segments[0][0][1]<=0:segments[0][0][1]>=CH));
+ check(text+' draws a connected path',segments.slice(1).every(([a],i)=>Math.hypot(a[0]-segments[i][1][0],a[1]-segments[i][1][1])<1e-8));
+ check(text+' does not classify the zero as a hole',!ends.length);
+}
+pan.x=0;pixelsPerUnit=40;
 
 for(const [text,kind,valid] of [
  ['x=2','implicit2',([sx])=>Math.abs(sx-(CW/2+80))<1e-9],
@@ -159,5 +189,5 @@ check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+branches+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');
