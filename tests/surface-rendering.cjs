@@ -7,6 +7,7 @@ const math=core.slice(0,core.indexOf('function addExpr('));
 const projection=take('let lastUnitKey=','function line(');
 const surfaces=take('function entryAlpha(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
 const roots=take('function zeroSetAST(','function vgImplicitGrid(');
+const explicitSampling=take('function vgAdaptiveGraphSegments(','function vgFunctionGraph(');
 const implicit=take('const implicitMeshCache=','function drawCloudPoint(');
 // Exercise the expressions used by the world-space shader with the same
 // camera inputs as project3(). Both paths must agree for depth occlusion.
@@ -57,6 +58,26 @@ assert(strip.polygons.every(({p})=>p[0][2]===bounds('z')[0]&&p[3][2]===bounds('z
 assert.deepEqual(surfaceMesh(stripEntry,'func2',false).polygons,strip.polygons,'Canvas and WebGL share the extrusion mesh');
 const visibleStrip=surfaceMesh({...stripEntry,_vgDomain:vgPredicate('x>0')},'func2',true);
 assert(points(visibleStrip).length&&points(visibleStrip).every(p=>p[0]>0),'Extrusion preserves restrictions');
+
+// A shifted view puts the pole between samples instead of directly on one.
+pan.x=.123;
+for(const [text,pole,signed] of [
+ ['1/x',0,true],['y=1/x',0,true],['y=2/(x-.137)',.137,true],
+ ['y=1/(x-.137)^2',.137,false],['y=(x-.137)/(x-.137)',.137,false],
+ ['y=x^0',0,false],['y=tan(x)',Math.PI/2,false]
+]){
+ for(const gpu of [true,false]){
+  const faces=surfaceMesh(entry(text),'func2',gpu).polygons;
+  assert(faces.some(({p})=>p.every(([x])=>x<pole))&&faces.some(({p})=>p.every(([x])=>x>pole)),text+' preserves both sides');
+  assert(faces.every(({p})=>p.every(([x])=>x<=pole)||p.every(([x])=>x>=pole)),text+' does not bridge its excluded point');
+  if(signed)assert(faces.every(({p})=>p.every(([,y])=>y>0)||p.every(([,y])=>y<0)),text+' has no fake face through y=0');
+ }
+}
+const steps=surfaceMesh(entry('y=floor(x)'),'func2',true).polygons;
+assert(steps.length>1&&steps.every(({p})=>p.every(([,y])=>y===p[0][1])),'Step jumps are not extruded as faces');
+const implicitReciprocal=surfaceMesh(entry('xy=1'),'implicit2',true).polygons;
+assert(implicitReciprocal.length>10&&implicitReciprocal.every(({p})=>p.every(([,y])=>y>0)||p.every(([,y])=>y<0)));
+pan.x=0;
 const canvasPlane=surfaceMesh(entry('z=x+y'),'surface',false);
 assert(!canvasPlane.plane&&canvasPlane.polygons.length>1,'Canvas preserves painter ordering between individual cells');
 
@@ -108,5 +129,5 @@ assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
 `;
-new Function('document','assert',[math,projection,surfaces,roots,implicit,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
-console.log('Surface clipping, cache invalidation, restrictions and shared implicit roots passed.');
+new Function('document','assert',[math,projection,surfaces,roots,implicit,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+console.log('Surface clipping, cache invalidation, restrictions, implicit roots and extrusion discontinuities passed.');

@@ -5488,7 +5488,7 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
  const plane=usePlane&&!domain?clippedSurfacePlane(ast,box,kind):null;
  let polygons;
  if(plane)polygons=plane.length<3?[]:[{p:plane,shade:implicit?implicitSurfaceShade(plane):1}];
- else if(extruded)polygons=extruded2DPolygons(e,kind).map(p=>({p,shade:1}));
+ else if(extruded)polygons=extruded2DPolygons(e,kind,ast).map(p=>({p,shade:1}));
  else if(implicit){
   const preview=allowPreview&&requestImplicitMesh(e,ast,box);
   if(preview){
@@ -5549,7 +5549,39 @@ function drawSurfaceMesh(e,mesh,polygons,arr){
   arr.push({depth,fill,stroke:worldGrid?fill:stroke,p,gridLines,gridRgb,gridAlpha:.2*alpha});
  }
 }
-function extruded2DPolygons(entry,kind){
+function vgContinuousExtrusion(ast){
+ if(!vgTotalReal(ast))return false;
+ const continuous=node=>{
+  if(node.k==='o')return continuous(node.a)&&continuous(node.b);
+  return node.k!=='f'||(['sin','cos','abs','atan'].includes(node.s)&&node.args.every(continuous));
+ };
+ return continuous(ast);
+}
+function vgExtrusionBreaks(ast){
+ const roots=new Set(vgZeroPowerRoots(ast)),axes=['x','t'];
+ const at=x=>vgCoords(x,0,0,x),fixed=at(0);
+ function addZeros(node){
+  const base=zeroSetAST(node);
+  if(base.k==='o'&&base.s==='*'){addZeros(base.a);addZeros(base.b);return}
+  if(vgPolynomialDegree(base,axes,fixed)!==1)return;
+  const value=bounded(base,fixed,Infinity),slope=bounded(base,at(1),Infinity)-value;
+  const root=-value/slope;
+  if(Number.isFinite(root))roots.add(root);
+ }
+ function visit(node){
+  if(node.k==='o'){
+   if(node.s==='/')addZeros(node.b);
+   if(node.s==='^'&&vgPolynomialDegree(node.b,axes,fixed)===0&&bounded(node.b,fixed,Infinity)<0)addZeros(node.a);
+   visit(node.a);visit(node.b);
+  }else if(node.k==='f'){
+   if(node.s==='pow'&&node.args.length===2&&vgPolynomialDegree(node.args[1],axes,fixed)===0&&bounded(node.args[1],fixed,Infinity)<0)addZeros(node.args[0]);
+   node.args.forEach(visit);
+  }
+ }
+ visit(ast);
+ return roots;
+}
+function extruded2DPolygons(entry,kind,ast){
  const X=bounds('x'),Y=bounds('y'),Z=bounds('z'),quads=[];
  const push=(a,b)=>{if(!a||!b||a.some(v=>!Number.isFinite(v))||b.some(v=>!Number.isFinite(v)))return;
   const segment=clipParametricSegment([a[0],a[1],Z[0]],[b[0],b[1],Z[0]],true);
@@ -5557,13 +5589,35 @@ function extruded2DPolygons(entry,kind){
   const [p,q]=segment;quads.push([p,q,[q[0],q[1],Z[1]],[p[0],p[1],Z[1]]]);
  };
  if(kind==='func2'){
-  const ast=checkVariables(compiled(entry.text)),n=Math.max(80,quality*3);
-  let prev=null;for(let i=0;i<=n;i++){
-   const x=X[0]+(X[1]-X[0])*i/n,y=bounded(ast,{x,y:0,z:0,t:x},1e30),now=Number.isFinite(y)&&vgAllows(entry,vgCoords(x,y,0,x))?[x,y]:null;
-   if(prev&&now)push(prev,now);prev=now;
+  const n=Math.max(80,quality*3),source=vgSplitDomain(entry.text).domain;
+  const domain=entry._vgDomain||(source?vgPredicate(source):null);
+  if(!domain&&vgContinuousExtrusion(ast)){
+   let prev=null;
+   for(let i=0;i<=n;i++){
+    const x=X[0]+(X[1]-X[0])*i/n,y=bounded(ast,vgCoords(x,0,0,x),1e30);
+    const now=Number.isFinite(y)?[x,y]:null;
+    if(prev&&now)push(prev,now);
+    prev=now;
+   }
+  }else{
+   const dx=X[1]-X[0],dy=Y[1]-Y[0];
+   if(!(dx>0&&dy>0))return quads;
+   // Quarter-interval probes keep the coarse evaluation budget near the old grid.
+   // The resolution depends on mesh quality rather than the camera or canvas size.
+   const width=4*Math.ceil(n/4),height=4*n,breaks=new Map();
+   for(const x of vgExtrusionBreaks(ast))if(x>=X[0]&&x<=X[1])breaks.set((x-X[0])*width/dx,x);
+   const sample=sx=>{
+    const x=breaks.get(sx)??X[0]+dx*sx/width;
+    const y=bounded(ast,vgCoords(x,0,0,x),1e30),sy=(Y[1]-y)*height/dy;
+    const valid=!breaks.has(sx)&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included);
+    return {x,y,sy,valid};
+   };
+   for(const [a,b] of vgAdaptiveGraphSegments(sample,width,height,[...breaks.keys()])){
+    if(a.valid&&b.valid)push([a.x,a.y],[b.x,b.y]);
+   }
   }
  }else{
-  const ast=checkVariables(compiled(entry.text,'implicit2')),n=Math.max(48,Math.min(130,quality*2)),dx=(X[1]-X[0])/n,dy=(Y[1]-Y[0])/n;
+  const n=Math.max(48,Math.min(130,quality*2)),dx=(X[1]-X[0])/n,dy=(Y[1]-Y[0])/n;
   const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
   const values=Array.from({length:n+1},(_,j)=>Array.from({length:n+1},(_,i)=>contour.sample([X[0]+i*dx,Y[0]+j*dy])));
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
