@@ -8,7 +8,9 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 // Include the IIFE prefix's strict mode and globals, like the other tests.
 const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
-const graph=take('function vgAdaptiveGraphSegments(', '// Refine a sign-changing edge');
+const graph=take('function vgAdaptiveGraphSegments(', 'function vgSyncStyleLabel(');
+const planeClip=take('function clipSurfacePolygon(', 'function vgClipPolygon(')+
+ take('function clippedSurfacePlane(', 'function implicitSurfaceShade(');
 const renderer=take('const renderDefaults=','function setupRenderControls(');
 const validation=take('function validateProject(', "$('saveProject').onclick=");
 const reorder=take('function vgReorderExpressions(','function vgConnectRowHandle(');
@@ -59,6 +61,43 @@ const plane=tuple('r(t)=<t,t*t,0>');expressions=[{...plane,id:1}];rebuildDefinit
 check('planar curve certified',compiledCurveEvaluator(plane).vgZeroZ===true);
 const notPlane=tuple('r(t)=<t,0,t*(t-1)*(t+1)*(t-2.371)>');expressions=[{...notPlane,id:1}];rebuildDefinitions();
 check('four coincident zeros do not prove planar',!compiledCurveEvaluator(notPlane).vgZeroZ);
+
+for(const [text,kind,valid] of [
+ ['x=2','implicit2',([sx])=>Math.abs(sx-(CW/2+80))<1e-9],
+ ['x=ln(2)^2','implicit2',([sx])=>Math.abs(sx-(CW/2+Math.log(2)**2*40))<1e-9],
+ ['x+2y=1','implicit2',([sx,sy])=>Math.abs((sx-CW/2)/40+2*(CH/2-sy)/40-1)<1e-9],
+ ['y=2','func2',([,sy])=>sy===CH/2-80],
+ ['y=3t+2','func2',([sx,sy])=>Math.abs((CH/2-sy)/40-3*(sx-CW/2)/40-2)<1e-9]
+]){
+ const e=tuple(text),segments=kind==='implicit2'?vgImplicitSegments(e,kind,false):vgFunctionGraph(e,false).segments;
+ check(text+' draws one clipped segment',segments.length===1&&segments[0].every(valid));
+}
+check('3D slices retain their existing contour path',vgImplicitSegments(tuple('x=2'),'implicit2',true).length>1);
+check('offscreen vertical line skipped',vgImplicitSegments(tuple('x=100'),'implicit2',false).length===0);
+check('nonlinear implicit curves still use contour sampling',vgImplicitSegments(tuple('x^2+y^2=4'),'implicit2',false).length>10);
+const boundedLine=vgImplicitSegments(tuple('x=2 \\forall y>0'),'implicit2',false);
+check('restricted vertical lines retain their domains',boundedLine.length>1&&boundedLine.flat().every(p=>p[1]<CH/2));
+
+const reciprocalEquation=tuple('xy=1');
+const implicitHyperbola=vgImplicitSegments(reciprocalEquation,'implicit2',false);
+check('implicit reciprocal has two disconnected branches',implicitHyperbola.length>10&&implicitHyperbola.every(([a,b])=>(a[0]-CW/2)*(b[0]-CW/2)>0));
+const sampledCircle=tuple('x^2+y^2=9'),circleContour=vgContourSampler(compiled(sampledCircle.text,'implicit2'),([x,y])=>vgCoords(x,y));
+const tileView=[[.7,4.7],[.7,4.7]],shiftedTileView=[[.72,4.72],[.72,4.72]];
+const sampleBeforePan=vgTiledContours(sampledCircle,'implicit2',circleContour,null,tileView,64,64,false);
+const cachedCells=new Map(vgContourTiles.entries);
+const sampleAfterPan=vgTiledContours(sampledCircle,'implicit2',circleContour,null,shiftedTileView,64,64,false);
+check('small pans reuse the same implicit tiles',vgContourTiles.entries.size===cachedCells.size&&[...vgContourTiles.entries].every(([key,value])=>cachedCells.get(key)===value));
+check('cached curved geometry still follows its equation',[...sampleBeforePan,...sampleAfterPan].length>10&&sampleAfterPan.flat().every(([x,y])=>Math.abs(((x-CW/2)/40)**2+((y-CH/2)/40)**2-9)<1e-5));
+const adjustableCircle=tuple('x^2+y^2=b');
+expressions=[{id:1,text:'b=1'}];rebuildDefinitions();
+const circleOne=vgImplicitSegments(adjustableCircle,'implicit2',false);
+expressions[0].text='b=4';rebuildDefinitions();
+const circleTwo=vgImplicitSegments(adjustableCircle,'implicit2',false,true);
+check('editing a bound constant invalidates contour tiles',circleOne.length>10&&circleTwo.length>10&&circleTwo.flat().every(([x,y])=>Math.abs(((x-CW/2)/40)**2+((y-CH/2)/40)**2-4)<1e-5));
+check('a cold implicit plot queues refinement',vgContourTiles.pending.size>2);
+while(vgContourTiles.pending.size)vgRefineContourTiles();
+const fullCircle=vgImplicitSegments(adjustableCircle,'implicit2',false,true);
+check('incremental refinement restores full detail',vgContourTiles.pending.size===0&&fullCircle.length>circleTwo.length);
 const planarSine=vgFunctionGraph(tuple('y=sinx'),true);
 check('sine renders as a curve on z=0',planarSine.segments.length>0&&planarSine.segments.every(segment=>segment.every(p=>p[2]===0)));
 const planarPole=vgFunctionGraph(tuple('y=1/x'),true);
@@ -120,5 +159,5 @@ check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');

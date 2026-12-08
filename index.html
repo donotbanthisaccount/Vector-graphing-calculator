@@ -1295,6 +1295,7 @@ function rebuildDefinitions(){
   vgDefinitionSignature=signature;plotCache.clear();vgDomainCache.clear();vgKindCache.clear();
   try{curveEvaluatorCache.clear()}catch{}
   try{implicitMeshCache.clear();surfaceMeshCache.clear()}catch{}
+  try{vgContourTiles.entries.clear();vgContourTiles.levels.clear();vgContourTiles.pending.clear();vgContourTiles.wanted.clear();vgContourTiles.bytes=0}catch{}
  }
 }
 
@@ -2433,16 +2434,19 @@ function numericExpression(text){
 function refreshAutoHints(){}
 function bounded(f,coords,limit=1000){try{let n=evaluate(f,coords);return Number.isFinite(n)&&Math.abs(n)<limit?n:NaN}catch{return NaN}}
 // Certify degree from the expression tree before using a planar fast path.
-function vgPolynomialDegree(a,axes,fixed){
+function vgPolynomialDegree(a,axes,fixed,allowConstantTerms=false){
  if(a.k==='n')return Number.isFinite(a.v)?0:Infinity;
  if(a.k==='v')return axes.includes(a.s)?1:Number.isFinite(evaluate(a,fixed))?0:Infinity;
- if(a.k!=='o')return Infinity;
- const A=vgPolynomialDegree(a.a,axes,fixed),B=vgPolynomialDegree(a.b,axes,fixed);
+ if(a.k!=='o'){
+  if(allowConstantTerms&&a.k==='f'&&a.args.every(arg=>vgPolynomialDegree(arg,axes,fixed,true)===0)&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;
+  return Infinity;
+ }
+ const A=vgPolynomialDegree(a.a,axes,fixed,allowConstantTerms),B=vgPolynomialDegree(a.b,axes,fixed,allowConstantTerms);
  if(!Number.isFinite(A)||!Number.isFinite(B))return Infinity;
  if(a.s==='+'||a.s==='-')return Math.max(A,B);
  if(a.s==='*')return A+B;
  if(a.s==='/'){const d=B===0?evaluate(a.b,fixed):NaN;return Number.isFinite(d)&&d!==0?A:Infinity}
- if(a.s==='^'&&B===0){const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
+ if(a.s==='^'&&B===0){if(allowConstantTerms&&A===0&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
 function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
@@ -5479,10 +5483,10 @@ function heightSurfacePolygons(ast,box,domain){
 }
 // Solve on the axis with the largest change across the box, then clip the
 // rectangle to the two faces perpendicular to that axis.
-function clippedSurfacePlane(ast,box,kind){
+function clippedSurfacePlane(ast,box,kind,allowConstantTerms=false){
  const implicit=kind==='implicit3'||kind==='implicit2',extruded=kind==='func2';
  const axes=kind==='implicit3'?['x','y','z']:extruded?['x']:['x','y'];
- if(vgPolynomialDegree(ast,axes,vgCoords(0,0))>1)return null;
+ if(vgPolynomialDegree(ast,axes,vgCoords(0,0),allowConstantTerms)>1)return null;
  const base=box.map(b=>b[0]);
  let axis=extruded?1:2;
  let height=p=>bounded(ast,vgCoords(p[0],extruded?0:p[1]),1e20);
@@ -5998,6 +6002,15 @@ function vgFunctionGraph(e,is3){
  if(is3&&!vgContainsZeroPlane())return {segments,ends};
  const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
  const ast=compiled(e.text),domain=e._vgDomain||(vgSplitDomain(e.text).domain?vgPredicate(vgSplitDomain(e.text).domain):null);
+ // In explicit graphs t follows x, so both must be affine to skip sampling.
+ if(!is3&&!domain&&vgPolynomialDegree(ast,['x','t'],vgCoords(0,0,0,0),true)<=1){
+  const points=[xmin,xmax].map(x=>[x,bounded(ast,vgCoords(x,0,0,x),1e20),0]);
+  if(points.every(p=>p.every(Number.isFinite))){
+   const clipped=clipParametricSegment(...points,false);
+   if(clipped)segments.push(clipped.map(([x,y])=>project2(x,y)));
+   return {segments,ends};
+  }
+ }
  const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
  const roots=new Map();
  for(const x of vgZeroPowerRoots(ast)){
@@ -6102,35 +6115,156 @@ function vgImplicitGrid(width,height,q){
  const spacing=130/Math.max(28,Math.min(65,Number(q)||42));
  return [width,height].map(v=>Math.max(48,Math.min(260,Math.ceil(v/spacing))));
 }
-function vgImplicitSegments(e,kind,is3){
- const segments=[];
- if(is3&&!vgContainsZeroPlane())return segments;
- const ast=compiled(e.text,kind),[nx,ny]=vgImplicitGrid(CW,CH,quality);
- const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
- const pad=is3?0:.03,x0=xmin-pad*(xmax-xmin),y0=ymin-pad*(ymax-ymin);
- const dx=(xmax-xmin)*(1+2*pad)/nx,dy=(ymax-ymin)*(1+2*pad)/ny;
- const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
- const point=(i,j)=>[x0+i*dx,y0+j*dy];
- const values=Array.from({length:ny+1},(_,j)=>Array.from({length:nx+1},(_,i)=>contour.sample(point(i,j))));
+// Generate world-space contour segments once for a grid, with root validation
+// shared by the viewport grid and the reusable 2D tiles.
+function vgExtractContourGrid(contour,nx,ny,xAt,yAt,domain){
+ const xs=Array.from({length:nx+1},(_,i)=>xAt(i)),ys=Array.from({length:ny+1},(_,j)=>yAt(j));
+ const columns=nx+1,values=new Float64Array(columns*(ny+1)),sample=[0,0],segments=[];
+ const tolerance=Math.min(xs[1]-xs[0],ys[1]-ys[0])*1e-7;
+ const edges=[[0,1],[1,2],[2,3],[3,0]];
+ for(let j=0;j<=ny;j++){
+  sample[1]=ys[j];
+  for(let i=0;i<=nx;i++){
+   sample[0]=xs[i];
+   values[j*columns+i]=contour.sample(sample);
+  }
+ }
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-  const f=[values[j][i],values[j][i+1],values[j+1][i+1],values[j+1][i]];
-  if(f.some(a=>!Number.isFinite(a))||f.every(a=>a===0)||Math.min(...f)>0||Math.max(...f)<0)continue;
-  const pts=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],hits=[];
-  for(const [u,v] of [[0,1],[1,2],[2,3],[3,0]]){
+  const k=j*columns+i,a=values[k],b=values[k+1],c=values[k+columns+1],d=values[k+columns];
+  const lo=Math.min(a,b,c,d),hi=Math.max(a,b,c,d);
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo>0||hi<0||lo===0&&hi===0)continue;
+  const f=[a,b,c,d],pts=[[xs[i],ys[j]],[xs[i+1],ys[j]],[xs[i+1],ys[j+1]],[xs[i],ys[j+1]]],hits=[];
+  for(const [u,v] of edges){
    const p=contour.root(pts[u],pts[v],f[u],f[v]);
-   if(p&&vgAllows(e,vgCoords(p[0],p[1]))&&!hits.some(h=>Math.hypot(h[0]-p[0],h[1]-p[1])<Math.min(dx,dy)*1e-7))hits.push(p);
+   if(p&&(!domain||domain.test(vgCoords(p[0],p[1])).included)&&!hits.some(h=>Math.hypot(h[0]-p[0],h[1]-p[1])<tolerance))hits.push(p);
   }
-  // Resolve the ambiguous four-edge marching-squares case by the center sign.
   if(hits.length===4){
-   const center=contour.sample([x0+(i+.5)*dx,y0+(j+.5)*dy]);
-   if(Number.isFinite(center)&&(center<0)===(f[0]<0))hits.push(hits.shift());
+   const center=contour.sample([(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2]);
+   if(Number.isFinite(center)&&(center<0)===(a<0))hits.push(hits.shift());
   }
-  for(let h=0;h+1<hits.length;h+=2)segments.push(hits.slice(h,h+2).map(p=>is3?project3(...p,0):project2(...p)));
+  for(let h=0;h+1<hits.length;h+=2)segments.push(...hits[h],...hits[h+1]);
+ }
+ return new Float64Array(segments);
+}
+const vgContourTiles={entries:new Map(),levels:new Map(),pending:new Map(),wanted:new Set(),evictedVisible:false,bytes:0};
+const vgContourTileSide=48;
+function vgContourTile(key,create){
+ const {entries}=vgContourTiles,cached=entries.get(key);
+ if(cached){
+  entries.delete(key);entries.set(key,cached);
+  return cached;
+ }
+ const tile=create();
+ entries.set(key,tile);vgContourTiles.bytes+=tile.byteLength;
+ while(entries.size>512||vgContourTiles.bytes>8*1024*1024){
+  const oldest=entries.keys().next().value;
+  vgContourTiles.bytes-=entries.get(oldest).byteLength;
+  if(vgContourTiles.wanted.has(oldest))vgContourTiles.evictedVisible=true;
+  entries.delete(oldest);
+ }
+ return tile;
+}
+function vgProjectContour(data,segments,project,view){
+ const [[xmin,xmax],[ymin,ymax]]=view;
+ for(let i=0;i<data.length;i+=4){
+  const ax=data[i],ay=data[i+1],bx=data[i+2],by=data[i+3];
+  if(Math.max(ax,bx)<xmin||Math.min(ax,bx)>xmax||Math.max(ay,by)<ymin||Math.min(ay,by)>ymax)continue;
+  segments.push([project(ax,ay),project(bx,by)]);
+ }
+}
+function vgContourPlan(source,view,dx,dy){
+ const [[xmin,xmax],[ymin,ymax]]=view,side=vgContourTileSide;
+ const grid=[xmin/dx,xmax/dx,ymin/dy,ymax/dy];
+ if(!grid.every(i=>Number.isSafeInteger(Math.floor(i))))return null;
+ const [left,right,bottom,top]=grid.map(i=>Math.floor((i-.5)/side));
+ const key=source+'/'+dx+'/'+dy,tiles=[];
+ for(let j=bottom;j<=top;j++)for(let i=left;i<=right;i++)tiles.push({i,j,key:key+'/'+i+'/'+j});
+ return tiles;
+}
+function vgTiledContours(e,kind,contour,domain,view,nx,ny,defer){
+ if(domain&&!domain.source)return null;
+ // Quantize spacing by half octaves so ordinary pans and small zooms share samples.
+ const step=length=>2**(Math.round(2*Math.log2(length))/2);
+ const [[xmin,xmax],[ymin,ymax]]=view;
+ let dx=step((xmax-xmin)/nx),dy=step((ymax-ymin)/ny);
+ const source=JSON.stringify([e.text,kind,domain?.source,frameTime]);
+ const side=vgContourTileSide,cache=vgContourTiles;
+ const sample=(i,j,sx,sy)=>()=>vgExtractContourGrid(contour,side,side,
+  k=>(i*side+k+.5)*sx,k=>(j*side+k+.5)*sy,domain);
+ const missing=tiles=>tiles.filter(tile=>!cache.entries.has(tile.key));
+ let tiles=vgContourPlan(source,view,dx,dy);
+ if(!tiles)return null;
+ if(defer){
+  for(const tile of tiles)cache.wanted.add(tile.key);
+  const needed=missing(tiles);
+  if(needed.length>2){
+   for(const {i,j,key} of needed)cache.pending.set(key,sample(i,j,dx,dy));
+   // Keep using the last complete sampling level through small zoom steps.
+   const prior=cache.levels.get(source);
+   const reusable=prior&&prior[0]>=dx/2&&prior[0]<=dx*2&&prior[1]>=dy/2&&prior[1]<=dy*2
+    ?vgContourPlan(source,view,...prior):null;
+   if(reusable&&missing(reusable).length<=2){
+    [dx,dy]=prior;tiles=reusable;
+   }else{
+    dx*=2;dy*=2;
+    tiles=vgContourPlan(source,view,dx,dy);
+   }
+  }
+ }
+ cache.levels.delete(source);cache.levels.set(source,[dx,dy]);
+ if(cache.levels.size>128)cache.levels.delete(cache.levels.keys().next().value);
+ const segments=[];
+ for(const {i,j,key} of tiles){
+  const data=vgContourTile(key,sample(i,j,dx,dy));
+  vgProjectContour(data,segments,project2,view);
  }
  return segments;
 }
-function drawImplicit2(e,kind='implicit2',is3=false){
- vgStrokeGraphSegments(e,vgImplicitSegments(e,kind,is3),2.4);
+function vgRefineContourTiles(){
+ // Fill cold tiles in short batches once navigation stops.
+ const stop=performance.now()+6;
+ for(const [key,create] of vgContourTiles.pending){
+  vgContourTile(key,create);
+  vgContourTiles.pending.delete(key);
+  if(performance.now()>=stop)break;
+ }
+}
+function vgImplicitSegments(e,kind,is3,defer=false){
+ const segments=[];
+ if(is3&&!vgContainsZeroPlane())return segments;
+ const ast=compiled(e.text,kind);
+ const [xmin,xmax]=plotBounds('x',is3),[ymin,ymax]=plotBounds('y',is3);
+ if(!is3&&!e._vgDomain&&!vgSplitDomain(e.text).domain){
+  // Intersect a certified affine plane with the visible rectangle at z = 0.
+  const slice=clippedSurfacePlane(ast,[[xmin,xmax],[ymin,ymax],[0,0]],'implicit2',true);
+  if(slice){
+   if(slice.length<2)return segments;
+   const points=slice.map(([x,y])=>project2(x,y)),first=points[0];
+   // Clipping a degenerate box can produce near-duplicate endpoint coordinates.
+   const distance=p=>Math.hypot(p[0]-first[0],p[1]-first[1]);
+   const last=points.reduce((far,p)=>distance(p)>distance(far)?p:far);
+   if(distance(last)>0)segments.push([first,last]);
+   return segments;
+  }
+ }
+ const [nx,ny]=vgImplicitGrid(CW,CH,quality);
+ const pad=is3?0:.03,dx=xmax-xmin,dy=ymax-ymin;
+ if(!(dx>0&&dy>0))return segments;
+ const view=[[xmin-pad*dx,xmax+pad*dx],[ymin-pad*dy,ymax+pad*dy]];
+ const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
+ const source=vgSplitDomain(e.text).domain;
+ const domain=e._vgDomain||(source?vgPredicate(source):null);
+ if(!is3){
+  const cached=vgTiledContours(e,kind,contour,domain,view,nx,ny,defer);
+  if(cached)return cached;
+ }
+ const xAt=i=>view[0][0]+i*dx*(1+2*pad)/nx,yAt=j=>view[1][0]+j*dy*(1+2*pad)/ny;
+ const data=vgExtractContourGrid(contour,nx,ny,xAt,yAt,domain);
+ vgProjectContour(data,segments,is3?(x,y)=>project3(x,y,0):project2,view);
+ return segments;
+}
+function drawImplicit2(e,kind='implicit2',is3=false,defer=false){
+ vgStrokeGraphSegments(e,vgImplicitSegments(e,kind,is3,defer),2.4);
 }
 function vgSyncStyleLabel(entry){
  if(entry.styleLabel)entry.styleLabel.setAttribute('aria-pressed',entry.extremaLabelOverrides?.length?'mixed':String(entry.labelVisible===true));
@@ -7641,8 +7775,9 @@ function showGraphRowErrors(errors){
  }
  previousGraphErrors=new Set(errors.keys());
 }
-function draw(){
+function draw(fullDetail=false){
  drawPending=false;
+ vgContourTiles.pending.clear();vgContourTiles.wanted.clear();vgContourTiles.evictedVisible=false;
  implicitJobs.wanted.clear();
  if(!(CW>0&&CH>0)||!canvas.width||!canvas.height)return;
  ctx.clearRect(0,0,CW,CH);
@@ -7674,9 +7809,9 @@ function draw(){
   gpuGeometry.present();
   for(const {entry:e,kind} of plottable){try{
    if(kind==='func2')withGPU('lines',()=>draw2Func(e));
-   else if(kind==='implicit2')withGPU('lines',()=>drawImplicit2(e));
-   else if(showZeroSlice&&kind==='surface')withGPU('lines',()=>drawImplicit2(e,''));
-   else if(showZeroSlice&&kind==='implicit3')withGPU('lines',()=>drawImplicit2(e,'implicit3'));
+   else if(kind==='implicit2')withGPU('lines',()=>drawImplicit2(e,'implicit2',false,!fullDetail));
+   else if(showZeroSlice&&kind==='surface')withGPU('lines',()=>drawImplicit2(e,'',false,!fullDetail));
+   else if(showZeroSlice&&kind==='implicit3')withGPU('lines',()=>drawImplicit2(e,'implicit3',false,!fullDetail));
    else if(kind==='curve2')withGPU('lines',()=>sampleCurve(e,false));
    else if(kind==='curve3')withGPU('lines',()=>drawParametricSlice2(e));
    else if(kind==='vector2'||kind==='vector3')withGPU('vectors',()=>drawVec(e,false,false));
@@ -7754,6 +7889,11 @@ function schedule(){
   advanceZoom(now);
   draw();
   if(zoomMotion)schedule();
+  else if(!drag&&vgContourTiles.pending.size){
+   if(!vgContourTiles.evictedVisible)vgRefineContourTiles();
+   // A viewport that exceeds the cache still gets a full draw, without a refinement loop.
+   if(vgContourTiles.evictedVisible)draw(true);else schedule();
+  }
  });
 }
 function reset(){zoomMotion=null;yaw=.6;pitch=.58;pan={x:0,y:0,z:0};scale=1;axisZoom.x=axisZoom.y=axisZoom.z=1;schedule();save()}
@@ -8004,8 +8144,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
  if(extremum){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,extremum,moved:false};return;}
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button};});
-canvas.addEventListener('pointerup',()=>{if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
-canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('pointerup',()=>{if(drag&&mode==='2d')schedule();if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
+canvas.addEventListener('pointercancel',()=>{if(drag&&mode==='2d')schedule();drag=null});
 canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointermove',e=>{
@@ -8046,7 +8186,7 @@ function pure2DVectorSVG(){
   gpuGeometry.present=function(){};
   withGPU=function(category,callback){const prev=gpuCapture;gpuCapture='svg';try{return callback()}finally{gpuCapture=prev}};
   ctx.fillText=function(text,x,y){if(Number.isFinite(x)&&Number.isFinite(y))items.push(`<text x="${fmt(x)}" y="${fmt(y)}" fill="${svgEscape(ctx.fillStyle)}" font-size="12" font-family="ui-monospace,monospace">${svgEscape(text)}</text>`);};
-  gpuCapture='svg';draw();
+  gpuCapture='svg';draw(true);
  }finally{gpuGeometry.line=oldLine;gpuGeometry.disk=oldDisk;gpuGeometry.polygon=oldPoly;gpuGeometry.present=oldPresent;withGPU=oldWithGPU;ctx.fillText=oldText;gpuCapture=oldCapture;schedule()}
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${fmt(CW)} ${fmt(CH)}"><rect width="100%" height="100%" fill="${graphColor('background')}"/><defs><clipPath id="plot"><rect width="${fmt(CW)}" height="${fmt(CH)}"/></clipPath></defs><g clip-path="url(#plot)">${items.join('')}</g></svg>`;
 }
@@ -8054,11 +8194,11 @@ function exportSVG(){
  const active=[...expressions,...constants].filter(e=>e.show&&e.text.trim());
  const complex=mode==='3d'||active.some(e=>{try{return ['scalar2','cloud3','implicit3','curve3'].includes(resolvedKind(e))}catch{return false}});
  let svg;
- if(complex){draw();const png=canvas.toDataURL('image/png');svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${CW} ${CH}"><image width="${CW}" height="${CH}" href="${png}"/></svg>`;}
+ if(complex){draw(true);const png=canvas.toDataURL('image/png');svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(CW)}" height="${Math.round(CH)}" viewBox="0 0 ${CW} ${CH}"><image width="${CW}" height="${CH}" href="${png}"/></svg>`;}
  else svg=pure2DVectorSVG();
  downloadBlob(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),`vectorgraph-${mode}.svg`);
 }
-function doExport(type){setExportFormat(type);document.activeElement?.blur?.();$('exportControl').classList.add('dismissed');if(type==='svg')exportSVG();else{draw();downloadBlob(dataURLtoBlob(canvas.toDataURL('image/png')),`vectorgraph-${mode}.png`)}}
+function doExport(type){setExportFormat(type);document.activeElement?.blur?.();$('exportControl').classList.add('dismissed');if(type==='svg')exportSVG();else{draw(true);downloadBlob(dataURLtoBlob(canvas.toDataURL('image/png')),`vectorgraph-${mode}.png`)}}
 function dataURLtoBlob(data){const bin=atob(data.split(',')[1]),out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return new Blob([out],{type:'image/png'})}
 // Portable, versioned projects reuse the existing workspace serialization.
 function validateProject(doc){
