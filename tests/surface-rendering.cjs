@@ -8,6 +8,10 @@ const projection=take('let lastUnitKey=','function line(');
 const surfaces=take('function entryAlpha(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
 const roots=take('function zeroSetAST(','function vgImplicitGrid(');
 const implicit=take('const implicitMeshCache=','function drawCloudPoint(');
+const fieldBounds=take('function vgFieldSampleBoxes(','function drawCloudSlice2CPU(')+
+ take('function constantFieldValue(','// GPU 2D rasterization:')+
+ take('function vgVolumeTransfer(','function drawVolumeSceneCPU(')+
+ take('function gpuNumber(','function shaderCreate(');
 // Exercise the expressions used by the world-space shader with the same
 // camera inputs as project3(). Both paths must agree for depth occlusion.
 const vertex=take('if(uWorld){','  vColor=vec4(uMaterial.rgb*aEdge');
@@ -81,6 +85,22 @@ assert.equal(pole.polygons.length,0,'A pole is not accepted as an isosurface');
 const excluded=surfaceMesh(entry('x/z=0'),'implicit3',true);
 assert(points(excluded).length&&points(excluded).every(p=>p[0]===0&&p[2]!==0),'Reduced zero sets preserve undefined points');
 
+
+const box=[[-6,6],[-6,6],[-6,6]];
+const fieldAst=compiled('f(x,y,z)=sin(x)cos(y)exp(-z^2/9)');
+const domain=vgPredicate('x∈(0,1)');
+const slabs=vgFieldSampleBoxes(domain,box);
+assert.deepEqual(slabs,[[[0,1],[-6,6],[-6,6]]],'Cloud sampling includes the narrow slab');
+assert(vgVolumeTransfer(fieldAst,{_vgDomain:domain},slabs).every(v=>v>0&&v<1),'Bounded transfer samples the field inside its interval');
+assert.equal(domain.test(vgCoords(0,0)).included,false);
+assert.equal(domain.test(vgCoords(.5,0)).included,true);
+const unionDomain=vgPredicate('x∈(-2,-1)∪(1,2]∩y>=0');
+assert.deepEqual(vgFieldSampleBoxes(unionDomain,box),[[[-2,-1],[-6,6],[-6,6]],[[1,2],[0,6],[-6,6]]]);
+assert.deepEqual(vgFieldSampleBoxes(vgPredicate('x<y'),box),[box],'Coupled bounds keep conservative sampling');
+const params=new Map();
+assert.match(glslDomain(unionDomain,params),/\|\|.*&&.*>=0\.0/);
+assert.match(glslDomain(vgPredicate('z∈(-infinity,0]'),params),/uintBitsToFloat/);
+assert.throws(()=>glslDomain(vgPredicate('x<3!'),params),/not yet supported/);
 for(const distance of [3.2,9,60]){
  cameraDistance=distance;
  for(const angle of [.2,1.7,3.4]){
@@ -108,5 +128,5 @@ assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
 `;
-new Function('document','assert',[math,projection,surfaces,roots,implicit,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
-console.log('Surface clipping, cache invalidation, restrictions and shared implicit roots passed.');
+new Function('document','assert',[math,projection,surfaces,roots,implicit,fieldBounds,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+console.log('Surface clipping, cache invalidation, implicit roots, and cloud bounds passed.');

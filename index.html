@@ -1713,13 +1713,29 @@ function vgRelationSource(s){return String(s).replace(/\\(?:left|right)(?![A-Za-
 function vgPredicate(raw){
  const key=String(raw);if(vgDomainCache.has(key))return vgDomainCache.get(key);
  const s=vgRelationSource(key);let inherited='';const axes=new Set();
- const atom=piece=>{piece=piece.trim();const interval=piece.match(/^(?:([A-Za-z][A-Za-z0-9_]*)\s*∈\s*)?([\[(])\s*(.*?)\s*,\s*(.*?)\s*([\])])$/);
-  if(interval&&(interval[1]||inherited)){const axis=interval[1]||inherited;inherited=axis;axes.add(axis);const lo=checkVariables(parse(latexPlain(interval[3]))),hi=checkVariables(parse(latexPlain(interval[4])));const li=interval[2]==='[',ri=interval[5]===']';return p=>{const x=p[axis],a=x-evaluate(lo,p),b=evaluate(hi,p)-x;return {m:Math.min(a,b),included:(a>0||a===0&&li)&&(b>0||b===0&&ri),strict:a<b?!li:b<a?!ri:!li||!ri}};}
-  const parts=piece.split(/(<=|>=|<|>)/);if(parts.length<3||parts.length%2===0)throw Error('Use x ∈ (a,b), x ∈ [a,b], or an inequality');const asts=parts.filter((_,i)=>i%2===0).map(q=>checkVariables(parse(latexPlain(q.trim()))));asts.forEach(a=>variableSet(a).forEach(v=>axes.add(v)));const ops=parts.filter((_,i)=>i%2===1);
-  return p=>{let best={m:Infinity,included:true,strict:false};const vals=asts.map(a=>evaluate(a,p));for(let i=0;i<ops.length;i++){const op=ops[i],m=op[0]==='<'?vals[i+1]-vals[i]:vals[i]-vals[i+1],strict=op.length===1;const included=best.included&&(m>0||m===0&&!strict);if(m<best.m)best={m,included,strict};else best={...best,included,strict:best.strict||m===best.m&&strict}}return best};
+ const parsePart=text=>checkVariables(parse(latexPlain(text.trim())));
+ const atom=piece=>{
+  piece=piece.trim();
+  const interval=piece.match(/^(?:([A-Za-z][A-Za-z0-9_]*)\s*∈\s*)?([\[(])\s*(.*?)\s*,\s*(.*?)\s*([\])])$/);
+  if(interval&&(interval[1]||inherited)){
+   const axis=interval[1]||inherited;inherited=axis;axes.add(axis);
+   const lo=parsePart(interval[3]),hi=parsePart(interval[4]);
+   const li=interval[2]==='[',ri=interval[5]===']';
+   const test=p=>{const x=p[axis],a=x-evaluate(lo,p),b=evaluate(hi,p)-x;return {m:Math.min(a,b),included:(a>0||a===0&&li)&&(b>0||b===0&&ri),strict:a<b?!li:b<a?!ri:!li||!ri}};
+   return {axis,asts:[lo,{k:'v',s:axis},hi],ops:[li?'<=':'<',ri?'<=':'<'],test};
+  }
+  const parts=piece.split(/(<=|>=|<|>)/);
+  if(parts.length<3||parts.length%2===0)throw Error('Use x ∈ (a,b), x ∈ [a,b], or an inequality');
+  const asts=parts.filter((_,i)=>i%2===0).map(parsePart),ops=parts.filter((_,i)=>i%2===1);
+  asts.forEach(a=>variableSet(a).forEach(v=>axes.add(v)));
+  const test=p=>{let best={m:Infinity,included:true,strict:false};const vals=asts.map(a=>evaluate(a,p));for(let i=0;i<ops.length;i++){const op=ops[i],m=op[0]==='<'?vals[i+1]-vals[i]:vals[i]-vals[i+1],strict=op.length===1;const included=best.included&&(m>0||m===0&&!strict);if(m<best.m)best={m,included,strict};else best={...best,included,strict:best.strict||m===best.m&&strict}}return best};
+  return {asts,ops,test};
  };
  const combine=(a,b,union)=>p=>{const A=a(p),B=b(p),choice=union?(A.m>=B.m?A:B):(A.m<=B.m?A:B);return {...choice,included:union?A.included||B.included:A.included&&B.included,strict:A.m===B.m?(union?A.strict&&B.strict:A.strict||B.strict):choice.strict}};
- const groups=s.split('∪').map(group=>group.split(/∩|;(?![^()[\]]*[)\]])/).map(atom).reduce((a,b)=>combine(a,b,false)));const test=groups.reduce((a,b)=>combine(a,b,true));const result={test,axes,source:key};if(vgDomainCache.size>128)vgDomainCache.clear();vgDomainCache.set(key,result);return result;
+ const groups=s.split('∪').map(group=>group.split(/∩|;(?![^()[\]]*[)\]])/).map(atom));
+ const test=groups.map(group=>group.map(part=>part.test).reduce((a,b)=>combine(a,b,false))).reduce((a,b)=>combine(a,b,true));
+ const result={test,axes,source:key,groups};
+ if(vgDomainCache.size>128)vgDomainCache.clear();vgDomainCache.set(key,result);return result;
 }
 function vgRegion(raw){const {base,domain}=vgSplitDomain(raw);if(!base)return domain?vgPredicate(domain):null;if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*(?:\\forall[\s\S]*|$)/.test(base))return null;const clean=vgRelationSource(base).replace(/<[^<>]*,[^<>]*>/g,'');if(!/[<>∈]/.test(clean))return null; // angle-bracket vectors are not relations
  if(/\\(?:langle|rangle)/.test(base)&&!/[<>]/.test(clean))return null;
@@ -6269,6 +6285,38 @@ function runImplicitJob(){
 }
 
 function drawCloudPoint(q){if(gpuCapture){gpuGeometry.disk(q.p,q.fill,q.r);return}ctx.globalAlpha=q.alpha;ctx.beginPath();ctx.arc(q.p[0],q.p[1],q.r,0,Math.PI*2);ctx.fillStyle=q.fill;ctx.fill();ctx.globalAlpha=1}
+// Find conservative per-group sampling boxes for independent coordinate bounds.
+// The predicate still decides membership, including strict endpoints and coupled constraints.
+function vgFieldSampleBoxes(domain,box){
+ if(!domain)return [box];
+ const spatial=['x','y','z'],fixed=vgCoords(0,0);
+ const boxes=[];
+ for(const group of domain.groups){
+  const clipped=box.map(range=>range.slice());
+  const tighten=(axis,limit,side)=>{
+   const index=axis.k==='v'?spatial.indexOf(axis.s):-1;
+   if(index<0||[...variableSet(limit)].some(name=>spatial.includes(name)))return;
+   const value=evaluate(limit,fixed);
+   if(side===0)clipped[index][0]=Math.max(clipped[index][0],value);
+   else clipped[index][1]=Math.min(clipped[index][1],value);
+  };
+  for(const {asts,ops} of group)for(let i=0;i<ops.length;i++){
+   const [low,high]=ops[i][0]==='<'?[asts[i],asts[i+1]]:[asts[i+1],asts[i]];
+   tighten(low,high,1);
+   tighten(high,low,0);
+  }
+  if(clipped.every(([lo,hi])=>lo<=hi))boxes.push(clipped);
+ }
+ return boxes;
+}
+function vgFieldSampleEnvelope(volumes,box){
+ const envelope=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];
+ for(const volume of volumes)for(const sample of volume.boxes)for(let axis=0;axis<3;axis++){
+  envelope[axis][0]=Math.min(envelope[axis][0],sample[axis][0]);
+  envelope[axis][1]=Math.max(envelope[axis][1],sample[axis][1]);
+ }
+ return envelope.some(([lo,hi],i)=>lo!==box[i][0]||hi!==box[i][1])?envelope:null;
+}
 function drawCloudSlice2CPU(e){
  const f=checkVariables(compiled(e.text));const staticField=constantFieldValue(f);
  if(staticField===0)return 0;
@@ -6298,7 +6346,9 @@ const gpuHeatmap={canvas:null,gl:null,program:null,key:null,vao:null,params:[],l
 function setupHeatmapGPU(fields){
  const h=gpuHeatmap;
  if(!h.gl){h.canvas=document.createElement('canvas');h.gl=h.canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true});if(!h.gl)throw Error('WebGL 2 not available');h.vao=h.gl.createVertexArray();}
- const gl=h.gl,params=new Map();const code=fields.map(v=>glslExpression(v.ast,params));const key=code.join('|')+'|'+[...params].join(',')+'|'+fields.length;
+ const gl=h.gl,params=new Map();
+ const code=fields.map(v=>({value:glslExpression(v.ast,params),includes:glslDomain(v.entry._vgDomain,params)}));
+ const key=JSON.stringify([code,[...params]]);
  if(h.program&&h.key===key)return;
  const shader=`#version 300 es
  precision highp float;precision highp int;
@@ -6313,8 +6363,8 @@ function setupHeatmapGPU(fields){
  float y=uPan.y+(uv.y*2.0-1.0)*uHalf.y;
  float z=0.0,t=uTime;vec3 p=vec3(x,y,z);
  vec3 rgb=vec3(0.0);float trans=1.0;
- ${code.map((term,i)=>`{
- float v=${term};
+ ${code.map(({value,includes},i)=>`if(${includes}){
+ float v=${value};
  if(!isnan(v)&&!isinf(v)&&abs(v)>1e-10){
  float strength=clamp(abs(v)/max(uMax${i},1e-12),0.0,1.0);
  float a=uAlpha*uFieldAlpha${i}*strength;vec3 col=v<0.0?uFieldNegative${i}:uFieldPositive${i};
@@ -6334,15 +6384,21 @@ function setupHeatmapGPU(fields){
  for(const name of ['uCanvas','uPan','uHalf','uTime','uAlpha','uNegative','uPositive',...fields.flatMap((_,i)=>['uMax'+i,'uFieldAlpha'+i,'uFieldNegative'+i,'uFieldPositive'+i]),...params.values()])h.locations[name]=gl.getUniformLocation(program,name);
 }
 function drawCloudSlicesGPU(fields){
- const actual=[];for(const field of fields){
-  const f=checkVariables(compiled(field.entry.text)),v=constantFieldValue(f);
-  if(v===0)continue;
-  let max=v===null?0:Math.abs(v);
-  if(v===null){for(let j=0;j<8;j++)for(let i=0;i<8;i++){
-   const x=pan.x+(i/7-.5)*2*viewHalf('x'),y=pan.y+(j/7-.5)*2*viewHalf('y');
-   const n=bounded(f,{x,y,z:0,t:frameTime},1e20);if(Number.isFinite(n))max=Math.max(max,Math.abs(n));
-  }}
-  if(max>1e-12)actual.push({ast:f,max,entry:field.entry});
+ const box=[visible2DBounds('x'),visible2DBounds('y'),[0,0]],actual=[];
+ for(const {entry} of fields){
+  const ast=checkVariables(compiled(entry.text)),constant=constantFieldValue(ast),domain=entry._vgDomain;
+  if(constant===0)continue;
+  const boxes=vgFieldSampleBoxes(domain,box);
+  if(!boxes.length)continue;
+  let max=constant===null?0:Math.abs(constant);
+  if(constant===null)for(const [X,Y] of boxes)for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+   const u=domain?(i+.5)/8:i/7,v=domain?(j+.5)/8:j/7;
+   const p=vgCoords(X[0]+u*(X[1]-X[0]),Y[0]+v*(Y[1]-Y[0]));
+   if(domain&&!domain.test(p).included)continue;
+   const n=bounded(ast,p,1e20);if(Number.isFinite(n))max=Math.max(max,Math.abs(n));
+  }
+  // A coarse probe can miss a narrow nonrectangular domain. Let the shader test it.
+  if(max>1e-12||domain)actual.push({ast,max:max>1e-12?max:1,entry});
  }
  if(!actual.length)return {range:0,empty:true};
  if(actual.length>8)throw Error('GPU 2D fields limited to eight');
@@ -6351,7 +6407,7 @@ function drawCloudSlicesGPU(fields){
  if(h.canvas.width!==W||h.canvas.height!==H){h.canvas.width=W;h.canvas.height=H;}
  gl.viewport(0,0,W,H);gl.useProgram(h.program);gl.bindVertexArray(h.vao);
  const u=h.locations;
- gl.uniform2f(u.uCanvas,W,H);gl.uniform2f(u.uPan,pan.x,pan.y);gl.uniform2f(u.uHalf,viewHalf('x'),viewHalf('y'));
+ gl.uniform2f(u.uCanvas,W,H);gl.uniform2f(u.uPan,pan.x,pan.y);gl.uniform2f(u.uHalf,(box[0][1]-box[0][0])/2,(box[1][1]-box[1][0])/2);
  gl.uniform1f(u.uTime,frameTime);gl.uniform1f(u.uAlpha,1);
  gl.uniform3fv(u.uNegative,hexRgb(negativeColor).map(n=>n/255));gl.uniform3fv(u.uPositive,hexRgb(positiveColor).map(n=>n/255));
  for(let i=0;i<actual.length;i++){
@@ -6392,20 +6448,23 @@ function vgSampleLegendRange(sample,dimension){
 }
 function vgVisibleLegendRange(entry,heatmap){
  const axes=heatmap?['x','y']:['x','y','z'];
- const gpuSlice=heatmap&&gpuStatus==='WebGL 2 heatmap';
- const box=axes.map(a=>heatmap&&!gpuSlice?visible2DBounds(a):bounds(a));
+ const box=axes.map(a=>heatmap?visible2DBounds(a):bounds(a));
  const visible=p=>{const [x,y]=project3(...p);return x>=0&&x<=CW&&y>=0&&y<=CH;};
  const clipped=!heatmap&&box[0].some(x=>box[1].some(y=>box[2].some(z=>!visible([x,y,z]))));
  const key=JSON.stringify([entry.text,entry._vgDomain?.source,vgDefinitionSignature,frameTime,box,clipped?[yaw,pitch,cameraDistance,cubeSize,CW,CH]:null]);
  if(vgLegendRanges.has(key))return vgLegendRanges.get(key);
  const ast=checkVariables(compiled(entry.text)),inside=entry._vgDomain?.test;
- const range=vgSampleLegendRange(u=>{
-  const p=u.map((v,i)=>box[i][0]+v*(box[i][1]-box[i][0]));
-  if(heatmap)p.push(0);
-  if(clipped&&!visible(p))return NaN;
-  const coords=vgCoords(...p);
-  return inside&&!inside(coords).included?NaN:bounded(ast,coords,1e20);
- },axes.length);
+ const boxes=vgFieldSampleBoxes(entry._vgDomain,heatmap?[...box,[0,0]]:box);
+ const ranges=boxes.flatMap(sampleBox=>{
+  const range=vgSampleLegendRange(u=>{
+   const p=sampleBox.map(([lo,hi],i)=>lo+(u[i]??0)*(hi-lo));
+   if(clipped&&!visible(p))return NaN;
+   const coords=vgCoords(...p);
+   return inside&&!inside(coords).included?NaN:bounded(ast,coords,1e20);
+  },axes.length);
+  return range?[range]:[];
+ });
+ const range=ranges.length?[Math.min(...ranges.map(r=>r[0])),Math.max(...ranges.map(r=>r[1]))]:null;
  if(vgLegendRanges.size>=32)vgLegendRanges.delete(vgLegendRanges.keys().next().value);
  vgLegendRanges.set(key,range);
  return range;
@@ -6468,9 +6527,8 @@ function cameraRay(px,py){
  return {o:[pan.x+D*sy*cp*hx,pan.y+D*cy*cp*hy,pan.z+D*sp*hz],
          d:[(-cy*side-sy*sp*up-D*sy*cp)*hx,(sy*side-cy*sp*up-D*cy*cp)*hy,(cp*up-D*sp)*hz]};
 }
-function rayCube(o,d,unused){
+function rayCube(o,d,box=['x','y','z'].map(bounds)){
  let near=-Infinity,far=Infinity;
- const box=['x','y','z'].map(a=>bounds(a));
  for(let axis=0;axis<3;axis++){
   if(Math.abs(d[axis])<1e-10){if(o[axis]<box[axis][0]||o[axis]>box[axis][1])return null;continue}
   let a=(box[axis][0]-o[axis])/d[axis],b=(box[axis][1]-o[axis])/d[axis];if(a>b)[a,b]=[b,a];
@@ -6562,16 +6620,20 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
 }
 // Scale each sign independently so an outlier or stronger opposite sign
 // cannot wash out a volume. The legend reports the visible extrema separately.
-function vgVolumeTransfer(ast,entry,box){
- const negative=[],positive=[];
- for(let z=0;z<7;z++)for(let y=0;y<7;y++)for(let x=0;x<7;x++){
-  const p=vgCoords(...[x,y,z].map((i,axis)=>box[axis][0]+i*(box[axis][1]-box[axis][0])/6));
-  if(!vgAllows(entry,p))continue;
+function vgVolumeTransfer(ast,entry,boxes){
+ const negative=[],positive=[],domain=entry._vgDomain;
+ for(const box of boxes)for(let z=0;z<7;z++)for(let y=0;y<7;y++)for(let x=0;x<7;x++){
+  const p=vgCoords(...[x,y,z].map((i,axis)=>{
+   const [lo,hi]=box[axis];
+   return lo+(hi-lo)*(domain?(i+.5)/7:i/6);
+  }));
+  if(domain&&!domain.test(p).included)continue;
   const value=bounded(ast,p,1e20);
   if(Number.isFinite(value)&&value!==0)(value<0?negative:positive).push(Math.abs(value));
  }
  const percentile=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.9)-1]||0;
  const neg=percentile(negative),pos=percentile(positive);
+ if(domain&&boxes.length&&!neg&&!pos&&constantFieldValue(ast)!==0)return [1,1];
  return [neg||pos,pos||neg];
 }
 function drawVolumeSceneCPU(plottable,surfaceFrames){
@@ -6582,48 +6644,47 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
  for(const {entry:e,kind} of plottable){
   if(kind!=='cloud3')continue;
   try{
-   const ast=checkVariables(compiled(e.text)),scale=vgVolumeTransfer(ast,e,xyzBounds);
-   if(scale[0]>0)volumes.push({ast,scale,entry:e,alpha:entryAlpha(e),
+   const ast=checkVariables(compiled(e.text)),boxes=vgFieldSampleBoxes(e._vgDomain,xyzBounds),scale=vgVolumeTransfer(ast,e,boxes);
+   if(scale[0]>0)volumes.push({ast,scale,boxes,entry:e,alpha:entryAlpha(e),
     colors:[hexRgb(entryFieldColor(e,-1)),hexRgb(entryFieldColor(e,1))]});
   }catch{}
  }
+ if(!volumes.length)return 0;
+ const sampleBounds=vgFieldSampleEnvelope(volumes,xyzBounds);
  const off=document.createElement('canvas');off.width=W;off.height=H;
  const image=off.getContext('2d').createImageData(W,H),rgba=image.data;
  const frontImage=off.getContext('2d').createImageData(W,H),frontRGBA=frontImage.data;
  const writeFog=(arr,i,r,g,b,a)=>{arr[i]=a>0?Math.round(r/a):0;arr[i+1]=a>0?Math.round(g/a):0;arr[i+2]=a>0?Math.round(b/a):0;arr[i+3]=Math.round(a*255)};
  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
-  const id=py*W+px,colorIndex=4*id,ray=cameraRay((px+.5)*CW/W,(py+.5)*CH/H),hit=rayCube(ray.o,ray.d);
+  const id=py*W+px,colorIndex=4*id,ray=cameraRay((px+.5)*CW/W,(py+.5)*CH/H),hit=rayCube(ray.o,ray.d,xyzBounds);
+  const sample=hit&&sampleBounds?rayCube(ray.o,ray.d,sampleBounds):hit;
   let T=1,R=0,G=0,B=0,FR=0,FG=0,FB=0,frontAlpha=0;
-  if(hit&&volumes.length){
-   const [a,b]=hit,limit=b;
-   if(limit>a){
-    const Ns=Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns; // step is tied to volume extent, not clipped geometry depth
-    const steps=Math.min(Ns,Math.ceil((limit-a)/dt));
-    for(let j=0;j<steps;j++){
-     const t=a+(j+.5)*dt;if(t>limit)break;
-     const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1],z=ray.o[2]+t*ray.d[2];
-     let sigma=0,rr=0,gg=0,bb=0;
-     for(const v of volumes){
-      const val=vgAllows(v.entry,vgCoords(x,y,z))?bounded(v.ast,{x,y,z,t:frameTime},1e20):NaN;
-      if(!Number.isFinite(val))continue;
-      const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
-      if(strength<cloudThreshold)continue;
-      const density=Math.sqrt(strength)*v.alpha,tone=v.colors[sign];
-      sigma+=density;rr+=density*tone[0];gg+=density*tone[1];bb+=density*tone[2];
-     }
-     if(sigma<=1e-9)continue;
-     // Each sample has optical thickness sigma*dt. Increasing sample count should
-     // reduce discretization error, not make an arbitrarily darker cloud.
-     const opticalDensity=cloudOpacity*4.8*sigma*dt/Math.max(1e-9,b-a),alpha=1-Math.exp(-opticalDensity),weight=T*alpha;
-     const red=weight*rr/sigma,green=weight*gg/sigma,blue=weight*bb/sigma;
-     R+=red;G+=green;B+=blue;if(t<=geo.depth[id]){FR+=red;FG+=green;FB+=blue;frontAlpha+=weight;}T*=(1-alpha);
-     if(T<.005)break;
+  if(sample){
+   const [a,b]=sample,fullLength=hit[1]-hit[0];
+   const Ns=Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns;
+   for(let j=0;j<Ns;j++){
+    const t=a+(j+.5)*dt;if(t>b)break;
+    const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1],z=ray.o[2]+t*ray.d[2];
+    let sigma=0,rr=0,gg=0,bb=0;
+    for(const v of volumes){
+     const val=vgAllows(v.entry,vgCoords(x,y,z))?bounded(v.ast,{x,y,z,t:frameTime},1e20):NaN;
+     if(!Number.isFinite(val))continue;
+     const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
+     if(strength<cloudThreshold)continue;
+     const density=Math.sqrt(strength)*v.alpha,tone=v.colors[sign];
+     sigma+=density;rr+=density*tone[0];gg+=density*tone[1];bb+=density*tone[2];
     }
+    if(sigma<=1e-9)continue;
+    // Each sample has optical thickness sigma*dt. Increasing sample count should
+    // reduce discretization error, not make an arbitrarily darker cloud.
+    const opticalDensity=cloudOpacity*4.8*sigma*dt/Math.max(1e-9,fullLength),alpha=1-Math.exp(-opticalDensity),weight=T*alpha;
+    const red=weight*rr/sigma,green=weight*gg/sigma,blue=weight*bb/sigma;
+    R+=red;G+=green;B+=blue;if(t<=geo.depth[id]){FR+=red;FG+=green;FB+=blue;frontAlpha+=weight;}T*=(1-alpha);
+    if(T<.005)break;
    }
   }
   writeFog(rgba,colorIndex,R,G,B,1-T);writeFog(frontRGBA,colorIndex,FR,FG,FB,frontAlpha);
  }
- if(!volumes.length)return 0;
  // Upscale only the fog. Use the actual full-resolution geometry alpha, not the
  // depth mask, to decide which pixels can hide the volume behind them.
  const w=canvas.width,h=canvas.height,scene=ctx.getImageData(0,0,w,h),pixels=scene.data;
@@ -6660,7 +6721,7 @@ function glslPower(base,exponent,constant){
 function glslExpression(ast,params){
  if(ast.k==='n')return gpuNumber(ast.v);
  if(ast.k==='v'){
-  const known={x:'p.x',y:'p.y',z:'p.z',t:'uTime',pi:'3.141592653589793',e:'2.718281828459045',tau:'6.283185307179586',phi:'1.618033988749895'};
+  const known={x:'p.x',y:'p.y',z:'p.z',t:'uTime',pi:'3.141592653589793',e:'2.718281828459045',tau:'6.283185307179586',phi:'1.618033988749895',infinity:'uintBitsToFloat(0x7f800000u)'};
   if(known[ast.s])return known[ast.s];
   if(Object.prototype.hasOwnProperty.call(scalarVals,ast.s)){
    if(!Number.isFinite(scalarVals[ast.s]))throw Error('Undefined variable '+ast.s);
@@ -6725,6 +6786,18 @@ function glslExpression(ast,params){
  }
  throw Error('Invalid GPU expression');
 }
+// Convert the same parsed comparisons used by Canvas into shader booleans.
+function glslDomain(domain,params){
+ if(!domain)return 'true';
+ return '('+domain.groups.map(group=>'('+group.map(({axis,asts,ops})=>{
+  if(axis&&!['x','y','z','t'].includes(axis))return 'false';
+  const values=asts.map(ast=>glslExpression(ast,params));
+  return ops.map((op,i)=>{
+   const [low,high]=op[0]==='<'?[values[i],values[i+1]]:[values[i+1],values[i]];
+   return '((('+high+')-('+low+'))'+(op.length===1?'>':'>=')+'0.0)';
+  }).join('&&');
+ }).join('&&')+')').join('||')+')';
+}
 function shaderCreate(gl,type,source){
  const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
@@ -6749,12 +6822,12 @@ function ensureGPU(){
 }
 function installGPUProgram(volumes){
  const g=gpuRenderer,gl=ensureGPU(),params=new Map();
- const terms=volumes.map(v=>glslExpression(v.ast,params));
- const key=volumes.map((v,i)=>v.source+'|'+v.rgb.join(',')+'|'+terms[i]).join(';')+'|'+[...params.keys()].join(',');
+ const terms=volumes.map(v=>({value:glslExpression(v.ast,params),includes:glslDomain(v.entry._vgDomain,params)}));
+ const key=JSON.stringify([terms,[...params]]);
  if(g.program&&key===g.key)return;
  const uniforms=[...params].map(([name,u])=>'uniform float '+u+';').join('\n');
- const code=terms.map((f,i)=>`{
-    float val${i}=${f};
+ const code=terms.map(({value,includes},i)=>`if(${includes}){
+    float val${i}=${value};
     float scale=val${i}<0.0?uFieldScale${i}.x:uFieldScale${i}.y;
     if(!isnan(val${i})&&!isinf(val${i})&&scale>0.0){
       float strength=min(1.0,abs(val${i})/scale);
@@ -6767,6 +6840,8 @@ function installGPUProgram(volumes){
  precision highp int;
  uniform vec2 uSize,uCanvas;
  uniform vec3 uPan,uHalf,uBMin,uBMax;
+ uniform vec3 uSampleMin,uSampleMax;
+ uniform bool uClipSamples;
  uniform vec2 uAngles;
  uniform float uUnit,uOpacity,uThreshold,uTime,uCameraDistance;
  uniform vec3 uNegative,uPositive;
@@ -6775,6 +6850,17 @@ function installGPUProgram(volumes){
  uniform sampler2D uDepthTex,uSceneTex;
  ${uniforms}
  out vec4 outColor;
+ bool rayBox(vec3 o,vec3 d,vec3 lower,vec3 upper,out float nearT,out float farT){
+  nearT=-1.0e20;farT=1.0e20;
+  for(int axis=0;axis<3;axis++){
+   if(abs(d[axis])<0.0000001){if(o[axis]<lower[axis]||o[axis]>upper[axis])return false;}
+   else{
+    float a=(lower[axis]-o[axis])/d[axis],b=(upper[axis]-o[axis])/d[axis];
+    nearT=max(nearT,min(a,b));farT=min(farT,max(a,b));
+   }
+  }
+  return farT>nearT;
+ }
  void main(){
   ivec2 pixel=ivec2(gl_FragCoord.xy);
   int screenY=int(uSize.y)-1-pixel.y;
@@ -6784,14 +6870,10 @@ function installGPUProgram(volumes){
   float cy=cos(uAngles.x),sy=sin(uAngles.x),cp=cos(uAngles.y),sp=sin(uAngles.y);
   vec3 o=uPan+vec3(sy*cp,cy*cp,sp)*uHalf*uCameraDistance;
   vec3 d=vec3(-cy*side-sy*sp*up-uCameraDistance*sy*cp,sy*side-cy*sp*up-uCameraDistance*cy*cp,cp*up-uCameraDistance*sp)*uHalf;
-  float nearT=-1.0e20,farT=1.0e20;
-  bool hit=true;
-  for(int axis=0;axis<3;axis++){
-   if(abs(d[axis])<0.0000001){if(o[axis]<uBMin[axis]||o[axis]>uBMax[axis])hit=false;}
-   else {float a=(uBMin[axis]-o[axis])/d[axis],b=(uBMax[axis]-o[axis])/d[axis];
-    nearT=max(nearT,min(a,b));farT=min(farT,max(a,b));}
-  }
-  if(farT<=nearT)hit=false;
+  float nearT,farT;
+  bool hit=rayBox(o,d,uBMin,uBMax,nearT,farT);
+  float fullLength=farT-nearT;
+  if(hit&&uClipSamples)hit=rayBox(o,d,uSampleMin,uSampleMax,nearT,farT);
   float geoDepth=texelFetch(uDepthTex,ivec2(pixel.x,screenY),0).r;
   // Integrate the full ray and its foreground part; composite with actual scene alpha.
   float T=1.0,frontAlpha=0.0;
@@ -6808,7 +6890,7 @@ function installGPUProgram(volumes){
     float sigma=0.0;vec3 weighted=vec3(0.0);
     ${code}
     if(sigma<=0.0000001)continue;
-    float alpha=1.0-exp(-uOpacity*4.8*sigma*dt/max(1.0e-7,farT-nearT));
+    float alpha=1.0-exp(-uOpacity*4.8*sigma*dt/max(1.0e-7,fullLength));
     float weight=T*alpha;vec3 contribution=weight*weighted/sigma;
     rgb+=contribution;if(travel<=geoDepth){frontRGB+=contribution;frontAlpha+=weight;}T*=(1.0-alpha);
     if(T<0.005)break;
@@ -6834,7 +6916,7 @@ function installGPUProgram(volumes){
  }
  if(g.program)gl.deleteProgram(g.program);g.program=program;g.key=key;g.params=[...params];
  g.locations={};
- for(const name of ['uSize','uCanvas','uPan','uHalf','uBMin','uBMax','uAngles','uUnit','uCameraDistance','uOpacity','uThreshold','uTime','uSteps','uDepthTex','uSceneTex','uNegative','uPositive',...volumes.flatMap((_,i)=>['uFieldNegative'+i,'uFieldPositive'+i,'uFieldAlpha'+i,'uFieldScale'+i]),...params.values()])g.locations[name]=gl.getUniformLocation(program,name);
+ for(const name of ['uSize','uCanvas','uPan','uHalf','uBMin','uBMax','uSampleMin','uSampleMax','uClipSamples','uAngles','uUnit','uCameraDistance','uOpacity','uThreshold','uTime','uSteps','uDepthTex','uSceneTex','uNegative','uPositive',...volumes.flatMap((_,i)=>['uFieldNegative'+i,'uFieldPositive'+i,'uFieldAlpha'+i,'uFieldScale'+i]),...params.values()])g.locations[name]=gl.getUniformLocation(program,name);
  gl.useProgram(program);gl.uniform1i(g.locations.uDepthTex,0);gl.uniform1i(g.locations.uSceneTex,1);
 }
 function drawEmptyVolumeScene(plottable){return 0;} // Exact no-op: zero-valued volumes cannot alter pixels.
@@ -6847,8 +6929,8 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  const W=Math.max(80,Math.round(CW*gpuScale)),H=Math.max(80,Math.round(CH*gpuScale));
  const volumes=[];const xyzBounds=['x','y','z'].map(a=>bounds(a));
  for(const {entry:e,kind}of plottable){if(kind!=='cloud3')continue;
-  const ast=checkVariables(compiled(e.text)),scale=vgVolumeTransfer(ast,e,xyzBounds);
-  if(scale[0]>0)volumes.push({ast,scale,rgb:hexRgb(e.color),source:e.text,entry:e});
+  const ast=checkVariables(compiled(e.text)),boxes=vgFieldSampleBoxes(e._vgDomain,xyzBounds),scale=vgVolumeTransfer(ast,e,boxes);
+  if(scale[0]>0)volumes.push({ast,scale,boxes,entry:e});
  }
  if(!volumes.length)return drawEmptyVolumeScene(plottable);
  if(volumes.length>8)throw Error('GPU renderer supports up to eight simultaneous volumes');
@@ -6873,6 +6955,12 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  gl.uniform2f(U.uSize,W,H);gl.uniform2f(U.uCanvas,CW,CH);
  gl.uniform3f(U.uPan,pan.x,pan.y,pan.z);gl.uniform3f(U.uHalf,viewHalf('x'),viewHalf('y'),viewHalf('z'));
  gl.uniform3f(U.uBMin,xyzBounds[0][0],xyzBounds[1][0],xyzBounds[2][0]);gl.uniform3f(U.uBMax,xyzBounds[0][1],xyzBounds[1][1],xyzBounds[2][1]);
+ const sampleBounds=vgFieldSampleEnvelope(volumes,xyzBounds);
+ gl.uniform1i(U.uClipSamples,Boolean(sampleBounds));
+ if(sampleBounds){
+  gl.uniform3fv(U.uSampleMin,sampleBounds.map(([lo])=>lo));
+  gl.uniform3fv(U.uSampleMax,sampleBounds.map(([,hi])=>hi));
+ }
  gl.uniform2f(U.uAngles,yaw,pitch);gl.uniform1f(U.uUnit,unit());gl.uniform1f(U.uCameraDistance,cameraDistance);
  gl.uniform1f(U.uOpacity,cloudOpacity);gl.uniform1f(U.uThreshold,cloudThreshold);gl.uniform1f(U.uTime,frameTime);
  gl.uniform3fv(U.uNegative,hexRgb(negativeColor).map(n=>n/255));gl.uniform3fv(U.uPositive,hexRgb(positiveColor).map(n=>n/255));
@@ -6895,7 +6983,7 @@ function drawVolumeScene(plottable,surfaceFrames){
  if(clouds.length&&clouds.every(q=>{try{const v=constantFieldValue(compiled(q.entry.text));return v===0}catch{return false}})){
   gpuStatus='Zero volume (skipped)';return drawEmptyVolumeScene(plottable);
  }
- try{if(renderModes.volume==='cpu'||clouds.some(q=>q.entry._vgDomain))throw Error('CPU volume required for restrictions');const r=drawVolumeSceneGPU(plottable,surfaceFrames);gpuStatus='WebGL 2 volume';return r}
+ try{if(renderModes.volume==='cpu')throw Error('Canvas volume selected');const r=drawVolumeSceneGPU(plottable,surfaceFrames);gpuStatus='WebGL 2 volume';return r}
  catch(e){gpuStatus=renderModes.volume==='cpu'?'CPU volume':'CPU volume fallback';if(!gpuRenderer.reported||gpuRenderer.reported!==e.message){console.warn('WebGL 2 fallback:',e.message);gpuRenderer.reported=e.message;}
   return drawVolumeSceneCPU(plottable,surfaceFrames)}
 }
@@ -7440,7 +7528,7 @@ function draw(){
   gpuStatus='';
   const fields=plottable.filter(q=>q.kind==='scalar2'||(showZeroSlice&&q.kind==='cloud3'));
   if(fields.length){try{
-   if(renderModes.heatmap==='cpu'||fields.some(q=>q.entry._vgDomain))throw Error('CPU heatmap required for restrictions');
+   if(renderModes.heatmap==='cpu')throw Error('Canvas heatmap selected');
    const result=drawCloudSlicesGPU(fields);legend=!result.empty;legendRange=result.range;
    gpuStatus=result.empty?'Zero field (skipped)':'WebGL 2 heatmap';
   }catch(ex){gpuStatus=renderModes.heatmap==='cpu'?'CPU heatmap':'CPU heatmap fallback';
