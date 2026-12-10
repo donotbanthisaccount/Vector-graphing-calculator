@@ -14,9 +14,9 @@ const both={exact:true,decimal:true},E={exact:true,decimal:false},D={exact:false
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const scalar=(raw,mode)=>{const a=compiled(raw);return vgScalarResultLines(a,evaluate(a,{}),mode);};
 const vector=(raw,mode)=>vgVectorResultLines(raw,evalVector(raw,{x:0,y:0,z:0,t:0}),mode);
-check('default answer options are Decimal only',eq(vgRowAnswerSettings({}),{...D,factor:false}));
+check('default answer shows Decimal with Factor enabled',eq(vgRowAnswerSettings({}),{...D,factor:true}));
 check('default scalar output is decimal',eq(scalar('ln2+ln3',vgRowAnswerSettings({})),[{text:'≈ 1.7918'}]));
-check('per-row answer choices override defaults',eq(vgRowAnswerSettings({exactAnswer:true,decimalAnswer:false}),{...E,factor:false}));
+check('per-row answer choices override defaults',eq(vgRowAnswerSettings({exactAnswer:true,decimalAnswer:false}),{...E,factor:true}));
 const angle=parts=>'=\\left\\langle '+parts.join(',\\;')+'\\right\\rangle';
 for(const [raw,want] of [['1','1'],['0','0'],['-3','-3'],['1/3+2/3','1'],['sin(pi/2)','1'],['sin(3)^2+cos(3)^2','1'],['ln(e)','1'],['sqrt(9)','3']]){
  check(raw+' both one exact line',eq(scalar(raw,both),[{latex:'='+want}]));
@@ -36,8 +36,16 @@ for(const raw of ['1/2','1/3','sqrt(2)','e','sin(3)','sin(pi/20)','99999/100000'
 for(const raw of ['<1/2,0,1>','<1/3,sqrt(2),e>','<99999/100000,0,1>','<1000001,0,0>']){
  const lines=vector(raw,both);check(raw+' distinct vector representations retained',lines.length===2&&!!lines[0].latex&&lines[1].text.startsWith('≈ '));
 }
-const F={exact:false,factor:true,decimal:false};
-check('Factor persists for the row',vgRowAnswerSettings(JSON.parse(JSON.stringify({factorAnswer:true}))).factor);
+const F={...E,factor:true};
+for(const [result,raw] of [[scalar,'2+4*pi'],[vector,'<2,4,6>']]){
+ check(raw+' Factor alone leaves the answer hidden',eq(result(raw,{...off,factor:true}),[]));
+ check(raw+' Factor keeps decimal-only output',eq(result(raw,{...D,factor:true}),result(raw,D)));
+ check(raw+' Factor keeps the same decimal lines when Exact is on',eq(
+  result(raw,{...both,factor:true}).filter(line=>line.text),
+  result(raw,both).filter(line=>line.text)
+ ));
+}
+check('A saved Factor off setting overrides the default',!vgRowAnswerSettings(JSON.parse(JSON.stringify({factorAnswer:false}))).factor);
 check('Factor pulls common integer content out of a sum',eq(scalar('2+4*pi',F),[{latex:'=2\\left(1+2\\pi\\right)'}]));
 check('Factor pulls common content out of a vector',eq(vector('<2,4,6>',F),[{latex:'=2\\left\\langle 1,\\;2,\\;3\\right\\rangle'}]));
 check('Factor pulls common radical and Euler powers',eq(scalar('2*sqrt(2)*e+4*sqrt(2)*e^2',F),[{latex:'=2\\sqrt{2}e\\left(1+2e\\right)'}]));
