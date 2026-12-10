@@ -8,6 +8,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 // Include the IIFE prefix's strict mode and globals, like the other tests.
 const prefix=core.slice(0,core.indexOf('function addExpr('));
 const curve=take('function curveDomain(', '// Render the intersection of a spatial parametric curve');
+const parameterBounds=take('function vgSpatialLimitAxis(', 'function vgFieldSampleEnvelope(');
 const branches=take('const vgExplicitBreakCache=', 'function extruded2DPolygons(');
 const graph=take('function vgAdaptiveGraphSegments(', 'function vgSyncStyleLabel(');
 const planeClip=take('function clipSurfacePolygon(', 'function vgClipPolygon(')+
@@ -170,6 +171,14 @@ surfaceRow.text='z=2xy';rebuildDefinitions();
 check('editing the surface updates the integral',Math.abs(evaluate(compiled(lineIntegral),{})-4)<1e-9);
 curveRow.text='r(t)=<1,t,1> \\forall t\\in (0,1)';rebuildDefinitions();
 check('space curves keep their actual z coordinate',Math.abs(evaluate(compiled(lineIntegral),{})-1)<1e-9);
+const custom= {id:3,text:'A(u)=<u,u^2,0> \\forall u\\in[-1,-.5]\\cup [.5,1]'};
+expressions=[custom];rebuildDefinitions();
+const customSegments=curveSegments(custom,true);
+check('a named parameter samples both intervals without joining them',
+ customSegments.some(([a])=>a[0]<CW/2)&&customSegments.some(([a])=>a[0]>CW/2)&&
+ customSegments.every(([a,b])=>(a[0]-CW/2)*(b[0]-CW/2)>0));
+check('a named curve can override its bounds for a coordinate line integral',
+ Math.abs(evaluate(compiled('\\int_{A} 1 dx \\forall u\\in[0,2]'),{})-2)<1e-9);
 const doc={format:'VectorGraph project',version:1,workspace:{expressions:[{id:1,text:'y=x',color:'#123456',show:true}],constants:[],mode:'2d',view:{pan:{x:0,y:0,z:0},scale:1},numberSettings:{exact:true,decimal:false},renderModes:{lines:'gpu'},settingBindings:{quality:'42'}}};
 check('valid workspace unchanged',validateProject(doc)===doc.workspace);
 for(const bad of [{view:{pan:{x:'Infinity'}}},{quality:'bad'},{renderModes:{lines:'invalid'}},{settingBindings:{quality:{}}},{view:[]}]){
@@ -189,5 +198,5 @@ check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
 return count;
 `;
-const n=new Function('document',prefix+'\n'+curve+'\n'+branches+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
+const n=new Function('document',prefix+'\n'+curve+'\n'+parameterBounds+'\n'+branches+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
 console.log(n+' adaptive graphing, curve geometry and project validation checks passed.');
