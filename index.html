@@ -638,7 +638,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </dl>
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
-<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Their parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
+<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
 <p><code>C(u)=\langle\cos(u),\sin(u),u\rangle</code> · <code>S(u,v)=\langle u,v,u^2-v^2\rangle</code> · <code>V(u,v,w)=\langle u,v,w\rangle\forall u\in[0,1]\cap v\in[0,1]\cap w\in[0,1]</code></p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
@@ -5958,13 +5958,16 @@ function vgParameterDomain(entry,axes){
  const raw=vgSplitDomain(entry.text).domain;
  return entry._vgDomain||(raw?vgPredicate(raw,axes):null);
 }
-function vgParameterBoxes(domain,axes,fallback){
- const unlimited=axes.map(()=>[-Infinity,Infinity]);
- return vgFieldSampleBoxes(domain,unlimited,axes).map(box=>box.map(([lo,hi],i)=>{
+function vgFiniteParameterBox(box,fallback){
+ return box.map(([lo,hi],i)=>{
   const [a,b]=fallback[i],width=b-a;
   return [Number.isFinite(lo)?lo:Number.isFinite(hi)?Math.min(a,hi-width):a,
    Number.isFinite(hi)?hi:Number.isFinite(lo)?Math.max(b,lo+width):b];
- })).filter(box=>box.every(([lo,hi])=>lo<=hi));
+ });
+}
+function vgParameterBoxes(domain,axes,fallback){
+ const unlimited=axes.map(()=>[-Infinity,Infinity]);
+ return vgFieldSampleBoxes(domain,unlimited,axes).map(box=>vgFiniteParameterBox(box,fallback));
 }
 function vgCurveScope(evaluator,value){
  return {...vgCoords(0,0,0),[evaluator.vgParameters[0]]:value};
@@ -6199,21 +6202,109 @@ function vgInequalityFrames(entry,region){
  return inequalityBoundaryMeshes(entry,region).flatMap((mesh,i)=>
   mesh.polygons.length&&materials[i].opacity>0?[{mesh,material:materials[i]}]:[]);
 }
+// Estimate the visible preimage by fitting viewport points to the surface.
+// A handful of starting points handles folds without expanding every parameter
+// by the same amount. Explicit endpoints always win over the fitted window.
+function vgSurfaceWindow(limits,seedBox,sample,world,affine){
+ if(limits.every(range=>range.every(Number.isFinite)))return limits;
+ const center=world.map(([a,b])=>a+(b-a)/2);
+ const half=world.map(([a,b])=>(b-a)/2);
+ if(!half.every(h=>h>0&&Number.isFinite(h)))return seedBox;
+ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+ const clamp=(x,i)=>Math.max(limits[i][0],Math.min(limits[i][1],x));
+ const at=parameters=>{
+  const point=sample(parameters);
+  const normalized=point?.map((x,i)=>(x-center[i])/half[i]);
+  return normalized?.every(Number.isFinite)?normalized:null;
+ };
+ const seeds=[[.5,.5],[.2,.2],[.2,.8],[.8,.2],[.8,.8]].map(fractions=>
+  seedBox.map(([a,b],i)=>a+(b-a)*fractions[i]));
+ const visibleSeeds=seeds.filter(seed=>at(seed)?.every(x=>Math.abs(x)<=1));
+ function fit(target,starts){
+  let best=null;
+  for(const seed of starts){
+   let values=seed,point=at(values);
+   if(!point)continue;
+   let remainder=sub(target,point),error=vgDot(remainder,remainder);
+   for(let step=0;step<(affine?3:12)&&error>1e-16;step++){
+    const columns=values.map((x,i)=>{
+     const delta=Math.max(1,Math.abs(x))*1e-5;
+     const probe=values.slice();probe[i]+=delta;
+     let p=at(probe);
+     if(p)return sub(p,point).map(v=>v/delta);
+     probe[i]=x-delta;p=at(probe);
+     return p?sub(point,p).map(v=>v/delta):[0,0,0];
+    });
+    const lengths=columns.map(a=>Math.hypot(...a));
+    const directions=columns.map((a,i)=>lengths[i]>0?a.map(x=>x/lengths[i]):a);
+    const [a,b]=directions.map(d=>vgDot(d,remainder));
+    const dot=vgDot(...directions);
+    const orthogonal=directions[1].map((x,i)=>x-dot*directions[0][i]);
+    const det=vgDot(orthogonal,orthogonal);
+    const independent=[a,b].map((x,i)=>lengths[i]>0?x/lengths[i]:0);
+    let joint=null;
+    if(det>(affine?1e-20:1e-8)&&lengths.every(x=>x>0)){
+     const b=vgDot(orthogonal,remainder)/det;
+     joint=[(a-dot*b)/lengths[0],b/lengths[1]];
+    }
+    const moves=joint?[joint,[independent[0],0],[0,independent[1]]]:
+     Math.abs(a)>=Math.abs(b)?[[independent[0],0],[0,independent[1]]]:[[0,independent[1]],[independent[0],0]];
+    let next=null;
+    for(const move of moves){
+     const delta=move.map((d,i)=>{
+      const cap=affine?Infinity:4*(Math.PI+Math.abs(values[i]));
+      return Math.max(-cap,Math.min(cap,d));
+     });
+     for(const scale of [1,.5,.25]){
+      const candidate=values.map((x,i)=>clamp(x+scale*delta[i],i));
+      if(candidate.every((x,i)=>x===values[i]))break;
+      const image=at(candidate);
+      if(!image)continue;
+      const residual=sub(target,image),distance=vgDot(residual,residual);
+      if(distance<error-1e-12){next={candidate,image,residual,distance};break;}
+     }
+     if(next)break;
+    }
+    if(!next)break;
+    ({candidate:values,image:point,residual:remainder,distance:error}=next);
+   }
+   if(!best||error<best.error-1e-9)best={values,error};
+   if(best.error<1e-16)break;
+  }
+  return best?.values;
+ }
+ const middle=fit([0,0,0],seeds);
+ const starts=middle?[middle,...seeds]:seeds;
+ const matches=middle?[middle,...visibleSeeds]:visibleSeeds;
+ const fitTarget=target=>{const match=fit(target,starts);if(match)matches.push(match);};
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])fitTarget([x,y,z]);
+ if(!affine)for(let i=0;i<3;i++)for(const sign of [-1,1])fitTarget([0,1,2].map(j=>i===j?sign:0));
+ if(!matches.length)return seedBox;
+ return limits.map(([lo,hi],i)=>{
+  const [a,b]=seedBox[i],values=matches.map(m=>m[i]);
+  const min=Math.min(...values),max=Math.max(...values);
+  const pad=Math.max((max-min)*.12,Math.abs(min)*1e-10,Math.abs(max)*1e-10);
+  if(!(pad>0)||!Number.isFinite(pad))return [a,b];
+  return [Number.isFinite(lo)?lo:min-pad,Number.isFinite(hi)?hi:max+pad];
+ });
+}
 // Sample the parameter domain, then use the mapped geometry in world space.
-function vgParametricModel(entry,kind){
+function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
  const evaluatePoint=compiledCurveEvaluator(entry),axes=evaluatePoint.vgParameters;
  const domain=vgParameterDomain(entry,axes);
- const key=JSON.stringify([kind,entry.text,domain?.source,quality,frameTime]);
+ const solid=axes.length===3;
+ const limits=solid?null:vgFieldSampleBoxes(domain,axes.map(()=>[-Infinity,Infinity]),axes);
+ const useViewport=limits?.some(box=>box.some(range=>!range.every(Number.isFinite)));
+ const key=JSON.stringify([kind,entry.text,domain?.source,quality,frameTime,useViewport?world:null]);
  if(surfaceMeshCache.has(key))return surfaceMeshCache.get(key);
  const fallback=axes.map(()=>[-Math.PI,Math.PI]);
- const boxes=vgParameterBoxes(domain,axes,fallback);
- const solid=axes.length===3;
+ const boxes=solid?vgParameterBoxes(domain,axes,fallback):limits.map(box=>vgFiniteParameterBox(box,fallback));
  const samples=Math.round(quality)||42;
  const steps=solid?Math.max(8,Math.min(18,Math.round(samples/3))):Math.max(12,Math.min(64,samples));
- const sample=(values,boundary=false)=>{
+ const sample=(values,boundary=false,respectDomain=true)=>{
   const scope=vgCoords(0,0,0);
   for(let i=0;i<axes.length;i++)scope[axes[i]]=values[i];
-  if(domain){
+  if(domain&&respectDomain){
    const test=domain.test(scope);
    if(!test.included&&!(boundary&&test.m===0))return null;
   }
@@ -6229,7 +6320,8 @@ function vgParametricModel(entry,kind){
   if(Math.hypot(...normal)>0)polygons.push({p,shade:implicitSurfaceShade(p)});
  };
  if(!solid){
-  for(const box of boxes){
+  for(let i=0;i<boxes.length;i++){
+   const box=useViewport?vgSurfaceWindow(limits[i],boxes[i],p=>sample(p,false,false),world,evaluatePoint.vgAffine):boxes[i];
    const values=box.map(([a,b])=>Array.from({length:steps+1},(_,i)=>a+(b-a)*i/steps));
    const rows=values[1].map(v=>values[0].map(u=>sample([u,v],true)));
    for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
