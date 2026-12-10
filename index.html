@@ -5915,6 +5915,14 @@ function clipParametricSegment(a,b,is3){
 // Parse a vector once per edit; reuse scalar ASTs for every vertex.
 // Falls back to the full vector evaluator for uncommon nested constructs.
 const curveEvaluatorCache=new Map();
+// Certify a straight ruling while the other parameter is free to vary.
+function vgAffineInParameter(ast,axis){
+ if(!variableSet(ast).has(axis)||ast.k==='v')return true;
+ if(ast.k!=='o')return false;
+ if(ast.s==='+'||ast.s==='-')return vgAffineInParameter(ast.a,axis)&&vgAffineInParameter(ast.b,axis);
+ if(ast.s==='*'&&!variableSet(ast.a).has(axis))return vgAffineInParameter(ast.b,axis);
+ return (ast.s==='*'||ast.s==='/')&&!variableSet(ast.b).has(axis)&&vgAffineInParameter(ast.a,axis);
+}
 function compiledCurveEvaluator(entry){
  const key=entry.text;
  if(curveEvaluatorCache.has(key))return curveEvaluatorCache.get(key);
@@ -5934,7 +5942,18 @@ function compiledCurveEvaluator(entry){
   let sign=1;while(s[0]==='+'||s[0]==='-'){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
-  if(components.length===2||components.length===3){try{const asts=components.map(compile);return tagged(p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]},asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0)}catch{return null}}
+  if(components.length===2||components.length===3){try{
+   const asts=components.map(compile);
+   const evaluateTuple=tagged(p=>{
+    const v=asts.map(ast=>evaluate(ast,p));
+    return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)];
+   },asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0);
+   if(axes.length===2){
+    const straight=axes.map(axis=>asts.every(ast=>vgAffineInParameter(ast,axis)));
+    if(straight[0]!==straight[1])evaluateTuple.vgRuling=straight.indexOf(true);
+   }
+   return evaluateTuple;
+  }catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
   const leadingBasis=/^(VGBASIS_[IJK])\*\s*(.+)$/.exec(s);
@@ -6288,14 +6307,45 @@ function vgSurfaceWindow(limits,seedBox,sample,world,affine){
   return [Number.isFinite(lo)?lo:min-pad,Number.isFinite(hi)?hi:max+pad];
  });
 }
+function vgSurfaceGrid(box,steps,ruling,world,sample){
+ const grid=(axis,count)=>Array.from({length:count+1},(_,i)=>{
+  const [a,b]=box[axis];return i===count?b:a+(b-a)*i/count;
+ });
+ if(ruling===undefined)return [grid(0,steps),grid(1,steps)];
+ const curved=1-ruling,initial=grid(curved,steps);
+ const width=world.map(([a,b])=>Math.max(Number.EPSILON,b-a));
+ const edges=box[ruling];
+ const at=t=>edges.map(edge=>sample(ruling===0?[edge,t]:[t,edge],true));
+ const error=(a,b,q,f)=>q.some((p,i)=>p&&a[i]&&b[i]&&p.some((x,k)=>
+  Math.abs(x-(a[i][k]+f*(b[i][k]-a[i][k])))>width[k]*.0008));
+ const positions=[initial[0]];
+ function refine(lo,hi,a,b,depth){
+  const mid=(lo+hi)/2,m=at(mid);
+  // Quarter probes catch bends that can cancel at the midpoint.
+  if(depth<3&&(error(a,b,m,.5)||error(a,b,at(lo+(hi-lo)/4),.25)||error(a,b,at(lo+3*(hi-lo)/4),.75))){
+   refine(lo,mid,a,m,depth+1);refine(mid,hi,m,b,depth+1);
+  }else positions.push(hi);
+ }
+ let previous=at(initial[0]);
+ for(let i=1;i<initial.length;i++){
+  const next=at(initial[i]);
+  refine(initial[i-1],initial[i],previous,next,0);
+  previous=next;
+ }
+ if(positions.length===initial.length)return [grid(0,steps),grid(1,steps)];
+ // Spend the same cell budget, with fewer subdivisions across straight rulings.
+ const across=grid(ruling,Math.max(1,Math.floor(steps*steps/(positions.length-1))));
+ return ruling===0?[across,positions]:[positions,across];
+}
 // Sample the parameter domain, then use the mapped geometry in world space.
 function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
  const evaluatePoint=compiledCurveEvaluator(entry),axes=evaluatePoint.vgParameters;
  const domain=vgParameterDomain(entry,axes);
  const solid=axes.length===3;
+ const ruling=(!domain||vgUniformRegionBox(domain,axes))?evaluatePoint.vgRuling:undefined;
  const limits=solid?null:vgFieldSampleBoxes(domain,axes.map(()=>[-Infinity,Infinity]),axes);
  const useViewport=limits?.some(box=>box.some(range=>!range.every(Number.isFinite)));
- const key=JSON.stringify([kind,entry.text,domain?.source,quality,frameTime,useViewport?world:null]);
+ const key=JSON.stringify([kind,entry.text,domain?.source,quality,frameTime,useViewport||ruling!==undefined?world:null]);
  if(surfaceMeshCache.has(key))return surfaceMeshCache.get(key);
  const fallback=axes.map(()=>[-Math.PI,Math.PI]);
  const boxes=solid?vgParameterBoxes(domain,axes,fallback):limits.map(box=>vgFiniteParameterBox(box,fallback));
@@ -6322,11 +6372,18 @@ function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
  if(!solid){
   for(let i=0;i<boxes.length;i++){
    const box=useViewport?vgSurfaceWindow(limits[i],boxes[i],p=>sample(p,false,false),world,evaluatePoint.vgAffine):boxes[i];
-   const values=box.map(([a,b])=>Array.from({length:steps+1},(_,i)=>a+(b-a)*i/steps));
+   const values=vgSurfaceGrid(box,steps,ruling,world,sample);
    const rows=values[1].map(v=>values[0].map(u=>sample([u,v],true)));
-   for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
+   const mid=values.map(axis=>axis.slice(1).map((value,i)=>(axis[i]+value)/2));
+   // Along a certified straight ruling the midpoint validity only needs
+   // checking once per curved strip. Grid vertices still check each endpoint.
+   const strips=ruling===undefined?null:mid[1-ruling].map(value=>{
+    const [lo,hi]=box[ruling],center=(lo+hi)/2;
+    return sample(ruling===0?[center,value]:[value,center]);
+   });
+   for(let j=0;j<rows.length-1;j++)for(let i=0;i<values[0].length-1;i++){
     const a=rows[j][i],b=rows[j][i+1],c=rows[j+1][i+1],d=rows[j+1][i];
-    if(!sample([(values[0][i]+values[0][i+1])/2,(values[1][j]+values[1][j+1])/2]))continue;
+    if(!(strips?strips[ruling===0?j:i]:sample([mid[0][i],mid[1][j]])))continue;
     face([a,b,c]);face([a,c,d]);
    }
   }
@@ -7068,9 +7125,9 @@ function vgSpatialLimitAxis(axis,limit,axes=['x','y','z']){
  if(axis.k!=='v'||!axes.includes(axis.s))return -1;
  return [...variableSet(limit)].some(name=>axes.includes(name))?-1:axes.indexOf(axis.s);
 }
-function vgUniformRegionBox(region){
+function vgUniformRegionBox(region,axes){
  return region.groups.length===1&&region.groups[0].every(({asts,ops})=>ops.every((_,i)=>
-  vgSpatialLimitAxis(asts[i],asts[i+1])>=0||vgSpatialLimitAxis(asts[i+1],asts[i])>=0));
+  vgSpatialLimitAxis(asts[i],asts[i+1],axes)>=0||vgSpatialLimitAxis(asts[i+1],asts[i],axes)>=0));
 }
 // Find conservative per-group sampling boxes for independent coordinate bounds.
 // The predicate still decides membership, including strict endpoints and coupled constraints.

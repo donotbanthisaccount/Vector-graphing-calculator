@@ -193,6 +193,15 @@ const covered=(model,x,y)=>model.polygons.some(({p:[a,b,c]})=>{
 const wide=[[-15,15],[-15,15],[-4,4]];
 const polarWide=vgParametricModel(polar,'parametricSurface',wide);
 for(const x of [-14,14])for(const y of [-14,14])assert(covered(polarWide,x,y),'An unrestricted polar surface fills the visible plane');
+const helicoid=entry('R(u,v)=<v cos u,v sin u,.2u> \\forall v\\in(0,1)');
+const helixBox=[[-2.5,2.5],[-2.5,2.5],[-2.5,2.5]];
+const helixMesh=vgParametricModel(helicoid,'parametricSurface',helixBox);
+const rim=[...new Set(helixMesh.polygons.flatMap(({p})=>p
+ .filter(([x,y,z])=>near(Math.hypot(x,y),1)&&Math.abs(z)<=2.5)
+ .map(([, ,z])=>z/.2)))].sort((a,b)=>a-b);
+assert(rim.length>100,'The outer rim receives enough samples for several smooth turns');
+assert(rim.every((u,i)=>i===0||u-rim[i-1]<.24),'No large angular gaps remain on the rim');
+assert(helixMesh.polygons.length<=2*quality**2,'Directional refinement stays within the original mesh budget');
 const panned=[[61,81],[-37,-17],[-4,4]];
 const polarPanned=vgParametricModel(polar,'parametricSurface',panned);
 assert.notEqual(polarWide,polarPanned,'A new viewport refits an unbounded surface');
