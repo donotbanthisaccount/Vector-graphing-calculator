@@ -6,6 +6,7 @@ const take=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+1));
 const math=core.slice(0,core.indexOf('function addExpr('));
 const projection=take('let lastUnitKey=','function line(');
 const surfaces=take('function vgClampSize(','function drawPolygon(')+take('function clipParametricSegment(','// Parse a vector once');
+const parametric=take('const curveEvaluatorCache=', 'function curveSegments(');
 const roots=take('function zeroSetAST(','function vgImplicitGrid(');
 const explicitSampling=take('function vgAdaptiveGraphSegments(','function vgFunctionGraph(');
 const implicit=take('const implicitMeshCache=','function vgSpatialLimitAxis(');
@@ -170,6 +171,63 @@ for(const distance of [3.2,9,60]){
  }
 }
 
+const customCurve=entry('C(u)=<cos u,sin u,u>');
+const surface=entry('S(u,v)=<u,v,uv> \\forall u\\in[10,12]\\cap v\\in[-1,1]');
+const cube=entry('V(u,v,w)=<u+v,v,w> \\forall u\\in[0,1]\\cap v\\in[0,1]\\cap w\\in[0,1]');
+const collapsed=entry('W(u,v,w)=<u+v,w,sin(u+v)>');
+expressions=[customCurve,surface,cube,collapsed];rebuildDefinitions();
+assert.equal(inferKind(customCurve.text),'curve3');
+assert.equal(inferKind('A(s)=<s,s^2>'),'curve2');
+assert.deepEqual(compiledCurveEvaluator(customCurve)({u:0}),[1,0,0]);
+assert.equal(inferKind('F(x,y)=<-y,x>'),'field2');
+assert.equal(inferKind('F(x,y,z)=<-y,x,z>'),'field3');
+assert.equal(inferKind(surface.text),'parametricSurface');
+const sheet=vgParametricModel(surface,'parametricSurface');
+assert(sheet.polygons.length>0&&sheet.polygons.every(({p})=>p.every(([x,y,z])=>x>=10&&x<=12&&near(x*y,z))));
+const polar=entry('S(w,v)=<(v+w)cos(v),(v+w)sin(v)>');
+const covered=(model,x,y)=>model.polygons.some(({p:[a,b,c]})=>{
+ const edge=(a,b)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+ const signs=[edge(a,b),edge(b,c),edge(c,a)];
+ return signs.every(n=>n>=0)||signs.every(n=>n<=0);
+});
+const wide=[[-15,15],[-15,15],[-4,4]];
+const polarWide=vgParametricModel(polar,'parametricSurface',wide);
+for(const x of [-14,14])for(const y of [-14,14])assert(covered(polarWide,x,y),'An unrestricted polar surface fills the visible plane');
+const helicoid=entry('R(u,v)=<v cos u,v sin u,.2u> \\forall v\\in(0,1)');
+const helixBox=[[-2.5,2.5],[-2.5,2.5],[-2.5,2.5]];
+const helixMesh=vgParametricModel(helicoid,'parametricSurface',helixBox);
+const rim=[...new Set(helixMesh.polygons.flatMap(({p})=>p
+ .filter(([x,y,z])=>near(Math.hypot(x,y),1)&&Math.abs(z)<=2.5)
+ .map(([, ,z])=>z/.2)))].sort((a,b)=>a-b);
+assert(rim.length>100,'The outer rim receives enough samples for several smooth turns');
+assert(rim.every((u,i)=>i===0||u-rim[i-1]<.24),'No large angular gaps remain on the rim');
+assert(helixMesh.polygons.length<=2*quality**2,'Directional refinement stays within the original mesh budget');
+const panned=[[61,81],[-37,-17],[-4,4]];
+const polarPanned=vgParametricModel(polar,'parametricSurface',panned);
+assert.notEqual(polarWide,polarPanned,'A new viewport refits an unbounded surface');
+assert.equal(vgParametricModel(polar,'parametricSurface',panned),polarPanned);
+for(const x of [62,80])for(const y of [-36,-18])assert(covered(polarPanned,x,y),'Panning does not cut off the polar plane');
+const skinny=entry('A(u,v)=<u+v,.000001*v,0>');
+const affine=vgParametricModel(skinny,'parametricSurface',panned);
+assert(covered(affine,70,-27),'A nearly parallel affine map fits distant portions of the viewport');
+const restricted=entry('D(u,v)=<u,v,0> \\forall u\\in[0,2]');
+const restrictedSurface=vgParametricModel(restricted,'parametricSurface',wide);
+assert(covered(restrictedSurface,1,14)&&!covered(restrictedSurface,3,14),'A finite endpoint still restricts a partially unbounded surface');
+const boundedSheet=vgParametricModel(surface,'parametricSurface',panned);
+assert.equal(boundedSheet,sheet,'Fully specified parameter domains still reuse the same geometry on pan');
+assert.equal(inferKind(cube.text),'parametricSolid');
+const solid=vgParametricModel(cube,'parametricSolid');
+assert(solid.polygons.length>0);
+assert(solid.region.test({x:1,y:.5,z:.5}).included);
+assert(!solid.region.test({x:.2,y:.8,z:.5}).included,'The volume follows the mapped shape inside its bounding box');
+const mappedFog=vgSceneVolumes([{entry:cube,kind:'parametricSolid',region:solid.region}],box);
+assert.equal(mappedFog.length,1);
+assert.equal(mappedFog[0].uniformBox,false);
+assert.equal(vgVolumeLegendRange(mappedFog),0);
+const folded=vgParametricModel(collapsed,'parametricSolid');
+assert.equal(folded.region,null,'A rank-two map with three inputs has no fog');
+assert(folded.polygons.length>0);
+
 const param=entry('z=a+x+t');
 expressions=[{id:1,text:'a=1'},param];rebuildDefinitions();
 const before=surfaceMesh(param,'surface',true);
@@ -186,5 +244,5 @@ assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
 `;
-new Function('document','assert',[math,projection,surfaces,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
-console.log('Surface clipping, implicit roots, cloud bounds, and inequality rendering and extrusion discontinuities passed.');
+new Function('document','assert',[math,projection,surfaces,parametric,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
+console.log('Surface clipping, implicit roots, cloud bounds, inequalities, extrusions, and parametric maps passed.');
