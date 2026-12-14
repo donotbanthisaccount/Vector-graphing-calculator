@@ -72,7 +72,7 @@ assert(factored.latex.startsWith('\\frac{1}{9+e^{\\pi}}'),factored.latex);
 assert(window.katex.renderToString(factored.latex,{throwOnError:true}));
 const exponentialProjection=evalVector(helixProjection,{});
 assert(same(factored.approx,exponentialProjection));
-assert.equal(vgVectorResultLines(helixProjection,exponentialProjection,{factor:true})[0].latex,'='+factored.latex);
+assert.equal(vgVectorResultLines(helixProjection,exponentialProjection,{exact:true,factor:true})[0].latex,'='+factored.latex);
 assert(!vgVectorResultLines(helixProjection,exponentialProjection,{exact:true})[0].latex.startsWith('=\\frac{1}{'));
 for(const raw of ['comp(r(pi/2),r(pi/3))','|r(pi/2)|','r(pi/2) DOT r(pi/3)','comp(<ln(2),sqrt(e),1>,<1,2,3>)']){
  const result=vgExactScalar(compiled(raw));
