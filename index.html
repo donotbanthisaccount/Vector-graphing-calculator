@@ -4844,21 +4844,29 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    // For circular motion the two squared velocity components sum to
    // (radius * angular speed)^2. Keep the remaining affine slope for helices.
    const circular=[];
-   const velocity=path.map(component=>{
+   const velocity=path.map((component,index)=>{
+    if(coordinate>=0&&index!==coordinate)return N(0);
     const factors=[];flattenProduct(component,factors);
     const trig=factors.find(q=>(isCall(q,'sin')||isCall(q,'cos'))&&variableSet(q).has(axis));
     if(trig){
-     if(coordinate>=0)fail();
+
      factors.splice(factors.indexOf(trig),1);
      if(factors.some(q=>variableSet(q).has(axis)))fail();
      const angle=trig.args[0], [,rate,degreeTwo]=quadratic(angle,axis);
      if(!isInt(degreeTwo,0))fail();
      const radius=factors.reduce(mul,N(1));
+     if(coordinate>=0){
+      const speed=mul(radius,rate);
+      return trig.s==='sin'?mul(speed,call('cos',angle)):mul(neg(speed),call('sin',angle));
+     }
      circular.push({angle,radius,fn:trig.s});
      return circular.length===1?mul(radius,rate):N(0);
     }
     const [,slope,curve]=quadratic(component,axis);
-    if(!isInt(curve,0))fail();
+    if(!isInt(curve,0)){
+     if(coordinate<0)fail();
+     return add(slope,mul(mul(N(2),curve),v(axis)));
+    }
     const value=symbolic(slope);
     return renderedRational(value)||slope;
    });
@@ -4871,7 +4879,10 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const expr=bindVectorScalar(compiled(integrand),env);
    const [from,to]=bounds.map(bound=>compiled(bound));
    if(symbolic(from).approx>symbolic(to).approx)fail();
-   const result=symbolic(mul(differential,{k:'integral',variable:axis,expr,low:from,high:to}));
+   // Coordinate integrals include the signed derivative inside the integral.
+   const varying=variableSet(differential).has(axis);
+   const integral={k:'integral',variable:axis,expr:varying?mul(expr,differential):expr,low:from,high:to};
+   const result=symbolic(varying?integral:mul(differential,integral));
    const numeric=evaluate(a,{});
    if(!Number.isFinite(numeric)||Math.abs(numeric-result.approx)>2e-7*Math.max(1,Math.abs(numeric)))fail();
    return result;
@@ -5038,23 +5049,41 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const ratio=isInt(rate,0)?div(offset,linear):div(slope,rate);
     return mul(ratio,div(pow(base,argument),call('ln',base)));
    }
-   // Reduce sin(u) cos(u) to sin(2u)/2, then integrate an affine
-   // coefficient times sine or cosine by parts.
+   // Product-to-sum for factors sharing an affine angle. Store signed
+   // frequencies until the last step, then combine opposite frequencies.
    function trigProduct(q){
     const factors=[];flattenProduct(q,factors);
     const trig=factors.filter(f=>(isCall(f,'sin')||isCall(f,'cos'))&&depends(f));
     if(!trig.length)return null;
-    let angle=trig[0].args[0];
+    const angle=trig[0].args[0];
+    if(trig.length>6||trig.some(f=>!same(angle,f.args[0])))fail();
     const rest=factors.filter(f=>!trig.includes(f));
-    if(trig.length>1){
-     if(trig.length!==2||trig[0].s===trig[1].s||!same(angle,trig[1].args[0]))fail();
-     angle=mul(N(2),angle);
-    }
-    const sine=trig.length===2||trig[0].s==='sin';
-    const {m}=slope(angle),[linear,offset]=affine(rest.reduce(mul,N(1)));
+    const [linear,offset]=affine(rest.reduce(mul,N(1)));
     const A=renderedRational(symbolic(linear))||linear,B=renderedRational(symbolic(offset))||offset;
+    let sine=false,terms=new Map([[0,1]]);
+    for(const f of trig){
+     const next=new Map(),isSin=f.s==='sin';
+     for(const [n,k] of terms){
+      next.set(n+1,(next.get(n+1)||0)+(isSin&&sine?-k:k));
+      next.set(n-1,(next.get(n-1)||0)+(isSin&&!sine?-k:k));
+     }
+     terms=next;
+     if(isSin)sine=!sine;
+    }
+    const parts=[];
+    for(let n=0;n<=trig.length;n++){
+     const k=n?(terms.get(n)||0)+(sine?-1:1)*(terms.get(-n)||0):sine?0:terms.get(0);
+     if(!k)continue;
+     const body=n?harmonic(n===1?angle:mul(N(n),angle),sine,A,B):
+      add(div(mul(A,pow(X,N(2))),N(2)),mul(B,X));
+     parts.push(mul(div(N(k),N(2**trig.length)),body));
+    }
+    return parts.reduce(add,N(0));
+   }
+   function harmonic(angle,sine,A,B){
+    const {m}=slope(angle);
     const sin=call('sin',angle),cos=call('cos',angle);
-    const denominator=mul(N(trig.length),pow(m,N(2)));
+    const denominator=pow(m,N(2));
     if(isInt(B,0)){
      const phase=mul(m,X);
      const body=sine?sub(sin,mul(phase,cos)):add(mul(phase,sin),cos);

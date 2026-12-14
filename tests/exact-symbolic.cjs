@@ -71,6 +71,15 @@ for(const factor of [false,true]){
  const answer=vgExactScalar(compiled(ds),factor);
  check('helix has an exact result',answer?.latex.includes('\\sqrt{37}')&&answer.latex.includes('\\sin')&&answer.latex.includes('\\cos')&&parity(answer.approx,expectedHelix));
 }
+const dx=ds.replace('ds','dx'),dy=ds.replace('xyzds','zdy');
+const helixX=-27/8*(Math.sin(1)+Math.cos(1)-1-Math.sin(3)/3-(Math.cos(3)-1)/9);
+const helixY=1.5*(Math.sin(1)+Math.cos(1)-1);
+for(const [source,want] of [[dx,helixX],[dy,helixY],[ds.replace('xyzds','xdz'),1.5*Math.sin(1)]]){
+ for(const factor of [false,true]){
+  const result=vgExactScalar(compiled(source),factor);
+  check('exact coordinate integral '+source,result?.latex.includes('\\sin')&&parity(result.approx,want));
+ }
+}
 helix.text=helix.text.replace('3\\cos','2\\cos');rebuildDefinitions();
 check('elliptical path has variable speed',vgExactScalar(compiled(ds))===null&&!parity(evaluate(graph,{y:0}),expectedHelix));
 expressions=[];rebuildDefinitions();
