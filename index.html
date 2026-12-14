@@ -2981,11 +2981,34 @@ function easyAcceptHint(input){
  if(hint.emptyAccent)input._easyAccent={name:hint.accent,start:hint.start,cursor:hint.start+offset};
  return true;
 }
+// Only treat a plain '<' as an opener in operand position. A comparison
+// such as x<2 must stay a comparison, even if a later term contains '>'.
+function vgOpenVector(text,at){
+ const stack=[];
+ for(const m of text.slice(0,at).matchAll(/(?:\\left\s*)?\\langle\b\s*|(?:\\right\s*)?\\rangle\b|[⟨⟩<>(){}\[\]]/g)){
+  const token=m[0];
+  if(token==='<'&& !/(?:^|[=+\-*/(,{\[⟨<]|\\(?:cdot|times))\s*$/.test(text.slice(0,m.index)))continue;
+  if(token==='<'||token==='⟨'||token.includes('\\langle'))stack.push({start:m.index,inner:m.index+token.length});
+  else if('({['.includes(token))stack.push(null);
+  else if(')}]'.includes(token)){
+   while(stack.length&&stack.at(-1))stack.pop();
+   stack.pop();
+  }else if(stack.at(-1))stack.pop();
+ }
+ return stack.at(-1);
+}
+function vgCompleteVector(input,start,inner,at){
+ const left='\\left\\langle ',right='\\right\\rangle ',content=input.value.slice(inner,at);
+ const tex=left+content+right;
+ mathEditorReplace(input,start,at,tex,content?tex.length:left.length);
+ return true;
+}
 function easyMathStructuralKey(input,key){
  if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
  if(key==='Tab'){
+  if(text[at-1]==='<')return vgCompleteVector(input,at-1,at,at);
   if(easyAcceptHint(input))return true;
   const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
   const pairs=easyMathPairs(text);
@@ -3235,10 +3258,11 @@ function mathEditorShortcut(input,event){
   event.preventDefault();mathEditorReplace(input,a+1,a+1,',',1);return true;
  }
  if(event.key==='>'&&a===b&&a>0&&input.value[a-1]==='-'&&/\\lim_\{[^}]*$/.test(input.value.slice(0,a))){event.preventDefault();mathEditorReplace(input,a-1,a,'\\to ',4);return true;}
- if(event.key==='>'&&a===b&&a>0&&input.value[a-1]==='<'){
-  event.preventDefault();const left='\\left\\langle ',right='\\right\\rangle ';mathEditorReplace(input,a-1,a,left+right,left.length);return true;
- }
  if(event.key==='>'&&a===b&&input.value.slice(a).startsWith('\\right\\rangle')){event.preventDefault();const end=a+'\\right\\rangle'.length+(input.value[a+'\\right\\rangle'.length]===' '?1:0);input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;}
+ if(event.key==='>'&&a===b){
+  const open=vgOpenVector(input.value,a);
+  if(open){event.preventDefault();return vgCompleteVector(input,open.start,open.inner,a);}
+ }
  if(event.key==='|'){
   event.preventDefault();
   const closing=easyMathSizedPairs(input.value).find(q=>q.closeStart===a&&input.value.slice(q.closeStart,q.end)==='\\right|');
