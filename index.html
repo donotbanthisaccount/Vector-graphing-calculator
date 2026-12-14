@@ -5125,9 +5125,18 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
      if(!k)continue;
      const body=n?harmonic(n===1?angle:mul(N(n),angle),sine,A,B):
       add(div(mul(A,pow(X,N(2))),N(2)),mul(B,X));
-     parts.push(mul(div(N(k),N(2**trig.length)),body));
+     const scale=div(N(k),N(2**trig.length));
+     // Combine signed numeric factors before the formatter extracts common factors.
+     if(body.k==='o'&&body.s==='*'&&!depends(body.a)){
+      const combined=mul(scale,body.a);
+      const value=symbolic(combined);
+      const rational=renderedRational(value);
+      const negative=!!rational&&value.latex.startsWith('-');
+      const magnitude=negative?compiled(value.latex.slice(1)):rational||combined;
+      parts.push({negative,term:mul(magnitude,body.b)});
+     }else parts.push({term:mul(scale,body)});
     }
-    return parts.reduce(add,N(0));
+    return parts.reduceRight((sum,{negative,term})=>negative?sub(sum,term):add(sum,term),N(0));
    }
    function harmonic(angle,sine,A,B){
     const {m}=slope(angle);
