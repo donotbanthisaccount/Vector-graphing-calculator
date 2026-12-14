@@ -108,6 +108,9 @@ const basisCircle=type(['i','Tab',...'sint+j','Tab',...'cost'],vectorDefinition)
 check('two right-hand coefficients survive sequential typing',basisCircle===vectorDefinition+'\\hat{\\imath}\\sin{t}+\\hat{\\jmath}\\cos{t}');
 check('two-term basis circle evaluates at quarter turn',JSON.stringify(evalVector(basisCircle,{t:Math.PI/2}))==='[1,0,0]');
 check('coefficient stays outside the suggestion',easyHatSuggestion(vectorDefinition+'ti',vectorDefinition.length+2)?.start===vectorDefinition.length+1);
+check('Tab accents only the final k',type(['u','k','Tab'])==='u\\hat{k}');
+const surfaceHeader='\\vec{r}(a,b)=';
+check('Tab recognizes local coefficients',type(['a','j','Tab'],surfaceHeader)===surfaceHeader+'a\\hat{\\jmath}');
 check('unknown multi-letter identifier gets no hint',easyHatSuggestion('velocityi',9)===null);
 check('no nested hat suggestion inside an existing accent',easyHatSuggestion('\\hat{ti}',7)===null);
 expressions=[{id:1,text:'ti=7'}];rebuildDefinitions();

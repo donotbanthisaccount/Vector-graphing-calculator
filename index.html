@@ -2560,10 +2560,10 @@ function easyCursorStep(source,at,direction){
  const stops=easyCursorPositions(source);
  return direction==='left'?(stops.filter(x=>x<at).at(-1)??0):(stops.find(x=>x>at)??source.length);
 }
-function vgIsScalarNameProduct(source){
- const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
+function vgIsScalarNameProduct(source,parameters=[]){
+ const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...parameters,...scalarDefs.keys()]);
  try{
-  const tokens=tokenize(source);
+  const tokens=tokenize(source,parameters);
   return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
  }catch{return false;}
 }
@@ -2600,8 +2600,12 @@ function easyHatSuggestion(source,at){
  if(start>0&&/[A-Za-z_\\]/.test(source[start-1]))return null;
  // The accent is already present when the name is inside \vec{...} or \hat{...}.
  if(/\\(?:vec|hat|widehat|overrightarrow|mathbf|boldsymbol)\s*\{\s*$/.test(source.slice(0,start)))return null;
- if(base.length>1&&/[ijk]$/.test(base)&&!vectorDefs.has(base)&&!hatVectorDefs.has(base)&&
-    !pointDefs.has(base)&&!scalarDefs.has(base)&&!userFunctions.has(base)&&vgIsScalarNameProduct(base.slice(0,-1))){
+ let parameters=[];
+ if(base.length>1&&/[ijk]$/.test(base)){
+  try{parameters=sourceDefinition(source)?.args||[]}catch{}
+ }
+ if(base.length>1&&/[ijk]$/.test(base)&&!parameters.includes(base)&&!vectorDefs.has(base)&&!hatVectorDefs.has(base)&&
+    !pointDefs.has(base)&&!scalarDefs.has(base)&&!userFunctions.has(base)&&vgIsScalarNameProduct(base.slice(0,-1),['u','v',...parameters])){
   start=pos-1;base=base.at(-1);
  }
  const name=base,def=vectorDefs.get(name);
@@ -5938,7 +5942,11 @@ function compiledCurveEvaluator(entry){
  function make(text){
   let s=text.trim();
   const terms=splitTopVector(s);
-  if(terms.length>1){const evaluators=terms.map(make);if(evaluators.every(Boolean))return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
+  if(terms.length>1){
+   const evaluators=terms.map(make);
+   // Fall back as a sum instead of treating earlier terms as a scalar coefficient.
+   if(!evaluators.every(Boolean))return null;
+   return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
   let sign=1;while(s[0]==='+'||s[0]==='-'){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
@@ -5956,11 +5964,15 @@ function compiledCurveEvaluator(entry){
   }catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
-  const leadingBasis=/^(VGBASIS_[IJK])\*\s*(.+)$/.exec(s);
-  if(leadingBasis){
+  // A basis vector can have scalar factors on both sides, as in u î cos(v).
+  const product=/^(.*?)(VGBASIS_[IJK])\s*\*\s*(.+)$/.exec(s);
+  if(product){
    try{
-    const scalar=checkVariables(compile(leadingBasis[2]),axes),axis=basis[leadingBasis[1]];
-    return tagged(p=>vecScale(axis,sign*evaluate(scalar,p)),degree(scalar)<=1,leadingBasis[1]!=='VGBASIS_K');
+    const prefix=product[1].trim().replace(/\*$/,'').trim();
+    const factors=(prefix?[prefix,product[3]]:[product[3]]).map(q=>checkVariables(compile(q),axes));
+    const axis=basis[product[2]];
+    return tagged(p=>vecScale(axis,factors.reduce((v,a)=>v*evaluate(a,p),sign)),
+     factors.reduce((n,a)=>n+degree(a),0)<=1,product[2]!=='VGBASIS_K');
    }catch{}
   }
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
