@@ -638,6 +638,8 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </dl>
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
+<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
+<p><code>C(u)=\langle\cos(u),\sin(u),u\rangle</code> · <code>S(u,v)=\langle u,v,u^2-v^2\rangle</code> · <code>V(u,v,w)=\langle u,v,w\rangle\forall u\in[0,1]\cap v\in[0,1]\cap w\in[0,1]</code></p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
@@ -1303,9 +1305,9 @@ function rebuildDefinitions(){
 // can be parsed as multiplication by Euler's constant.
 const vgNumberLiteral=/^(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+|e\d+)?/;
 function vgNumberText(n){return String(n).replace('e','E');}
-function tokenize(input){
+function tokenize(input,parameters=[]){
  // Split adjacent known symbols while preserving declared parameter and function names.
- const knownIdentifiers=new Set(['x','y','z','t','pi','tau','phi','e','infinity',...Object.keys(FUN),...CALC_NAMES,...scalarDefs.keys(),...userFunctions.keys(),...Object.values(greekByGlyph)]);
+ const knownIdentifiers=new Set(['x','y','z','t','pi','tau','phi','e','infinity',...Object.keys(FUN),...CALC_NAMES,...parameters,...scalarDefs.keys(),...userFunctions.keys(),...Object.values(greekByGlyph)]);
  const raw=[];
  for(let i=0;i<input.length;){
   if(/\s/.test(input[i])){i++;continue;}
@@ -1383,7 +1385,7 @@ function tokenize(input){
  }
  const expanded=expandBareFunctions(symbols);
  const out=[];for(let j=0;j<expanded.length;j++){let a=expanded[j-1],b=expanded[j];let left=a&&(a.t==='n'||a.t==='name'||a.t===')');let right=b.t==='n'||b.t==='name'||b.t==='(';let isFunction=a&&a.t==='name'&&b.t==='('&&(FUN[a.v]||CALC_NAMES.has(a.v)||userFunctions.has(a.v)||a.v.startsWith('__prime_'));if(left&&right&&!isFunction)out.push({t:'*'});out.push(b)}out.push({t:'end'});return out}
-function parse(input){const t=tokenize(input),i={n:0};const peek=()=>t[i.n].t, take=a=>{if(peek()!==a)throw Error('Expected '+a+', got '+peek());return t[i.n++]};function primary(){if(peek()==='n'){const token=take('n');return {...c(token.v),literal:token.literal};}if(peek()==='name'){const name=take('name').v;if(peek()==='('&&(FUN[name]||CALC_NAMES.has(name)||userFunctions.has(name)||name.startsWith('__prime_'))){take('(');const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){take(',');args.push(expr())}}take(')');
+function parse(input,parameters=[]){const t=tokenize(input,parameters),i={n:0};const peek=()=>t[i.n].t, take=a=>{if(peek()!==a)throw Error('Expected '+a+', got '+peek());return t[i.n++]};function primary(){if(peek()==='n'){const token=take('n');return {...c(token.v),literal:token.literal};}if(peek()==='name'){const name=take('name').v;if(peek()==='('&&(FUN[name]||CALC_NAMES.has(name)||userFunctions.has(name)||name.startsWith('__prime_'))){take('(');const args=[];if(peek()!==')'){args.push(expr());while(peek()===','){take(',');args.push(expr())}}take(')');
  if(name.startsWith('__prime_'))return expandDerivativeFunction(name.slice('__prime_'.length),args);
  if(['diff','partial','derivative'].includes(name)){
   if(args.length!==2||args[1].k!=='v')throw Error('Use diff(expression, variable), e.g. diff(f,x)');
@@ -1590,7 +1592,7 @@ function vgOperatorBody(s,start,externalDomain){
  return {body:body+vgBigOperators(s.slice(chunk,end)),end};
 }
 function vgCurveRanges(raw,parameter){
- const src=vgRelationSource(raw).trim();if(!src)throw Error('Integral bounds: define the curve domain, or enter ∀ '+parameter+' ∈ [a,b]');
+ const src=canonicalGreek(vgRelationSource(raw)).trim();if(!src)throw Error('Integral bounds: define the curve domain, or enter ∀ '+parameter+' ∈ [a,b]');
  const groups=src.split('∪').map(group=>group.split('∩').map(piece=>{
   const m=/^(?:([A-Za-z][A-Za-z0-9_]*)\s*∈\s*)?([\[(])\s*(.*?)\s*,\s*(.*?)\s*([\])])$/.exec(piece.trim());
   if(!m||m[1]&&m[1]!==parameter)throw Error('Integral bounds: use ∀ '+parameter+' ∈ [a,b] (or unions/intersections of intervals)');
@@ -1717,12 +1719,13 @@ function latexPlain(source){
 // signed margin denotes inclusion; union=max, intersection=min. No JS eval.
 const vgDomainCache=new Map();
 function vgFindForall(s){let depth=0;for(let i=0;i<s.length;i++){if(s[i]==='\\'&&['{','}'].includes(s[i+1])){i++;continue}if(s[i]==='{')depth++;else if(s[i]==='}')depth--;if(depth===0){const m=/^(?:\\forall(?![A-Za-z])|∀|forall(?=[A-Za-z\s]))/.exec(s.slice(i));if(m)return {at:i,end:i+m[0].length}}}return null;}
-function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace&&/[<>≤≥∈]|\\(?:leq?|leqslant|geq?|geqslant|in)(?![A-Za-z])/.test(brace[2])?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
+function vgSplitDomain(raw){const s=String(raw).trim(),hit=vgFindForall(s);if(hit){const base=s.slice(0,hit.at).trim().replace(/[,;]$/,'');if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:[sxyz]|\\vec\s*\{[^{}]+\})\s*$/.test(base))return {base:s,domain:''};return {base,domain:s.slice(hit.end).trim()}}const brace=s.match(/^(.*?)\\\{\s*([\s\S]*?)\\\}\s*$/);return brace&&/[<>≤≥∈]|\\(?:leq?|leqslant|geq?|geqslant|in)(?![A-Za-z])/.test(brace[2])?{base:brace[1].trim(),domain:brace[2]}:{base:s,domain:''};}
 function vgRelationSource(s){return String(s).replace(/\\(?:left|right)(?![A-Za-z])/g,'').replace(/\\(?:forall|quad|qquad)(?![A-Za-z])/g,' ').replace(/\\in(?![A-Za-z])|∈/g,' ∈ ').replace(/\\cup(?![A-Za-z])|∪|\bunion\b/g,' ∪ ').replace(/\\cap(?![A-Za-z])|∩|\bintersection\b/g,' ∩ ').replace(/\\(?:leq?|leqslant)(?![A-Za-z])|≤/g,'<=').replace(/\\(?:geq?|geqslant)(?![A-Za-z])|≥/g,'>=').replace(/\\\{|\\\}/g,'').trim();}
-function vgPredicate(raw){
- const key=String(raw);if(vgDomainCache.has(key))return vgDomainCache.get(key);
- const s=vgRelationSource(key);let inherited='';const axes=new Set();
- const parsePart=text=>checkVariables(parse(latexPlain(text.trim())));
+function vgPredicate(raw,parameters=[]){
+ const source=String(raw),key=parameters.length?JSON.stringify([source,parameters]):source;
+ if(vgDomainCache.has(key))return vgDomainCache.get(key);
+ const s=canonicalGreek(vgRelationSource(source));let inherited='';const axes=new Set();
+ const parsePart=text=>checkVariables(parse(latexPlain(text.trim()),parameters),parameters);
  const atom=piece=>{
   piece=piece.trim();
   const interval=piece.match(/^(?:([A-Za-z][A-Za-z0-9_]*)\s*∈\s*)?([\[(])\s*(.*?)\s*,\s*(.*?)\s*([\])])$/);
@@ -1743,10 +1746,10 @@ function vgPredicate(raw){
  const combine=(a,b,union)=>p=>{const A=a(p),B=b(p),choice=union?(A.m>=B.m?A:B):(A.m<=B.m?A:B);return {...choice,included:union?A.included||B.included:A.included&&B.included,strict:A.m===B.m?(union?A.strict&&B.strict:A.strict||B.strict):choice.strict}};
  const groups=s.split('∪').map(group=>group.split(/∩|;(?![^()[\]]*[)\]])/).map(atom));
  const test=groups.map(group=>group.map(part=>part.test).reduce((a,b)=>combine(a,b,false))).reduce((a,b)=>combine(a,b,true));
- const result={test,axes,source:key,groups};
+ const result={test,axes,source,groups};
  if(vgDomainCache.size>128)vgDomainCache.clear();vgDomainCache.set(key,result);return result;
 }
-function vgRegion(raw){const {base,domain}=vgSplitDomain(raw);if(!base)return domain?vgPredicate(domain):null;if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:s|\\vec\s*\{[^{}]+\})\s*(?:\\forall[\s\S]*|$)/.test(base))return null;const clean=vgRelationSource(base).replace(/<[^<>]*,[^<>]*>/g,'');if(!/[<>∈]/.test(clean))return null; // angle-bracket vectors are not relations
+function vgRegion(raw){const {base,domain}=vgSplitDomain(raw);if(!base)return domain?vgPredicate(domain):null;if(/\\int(?![A-Za-z])/.test(base)&&/d\s*(?:[sxyz]|\\vec\s*\{[^{}]+\})\s*(?:\\forall[\s\S]*|$)/.test(base))return null;const clean=vgRelationSource(base).replace(/<[^<>]*,[^<>]*>/g,'');if(!/[<>∈]/.test(clean))return null; // angle-bracket vectors are not relations
  if(/\\(?:langle|rangle)/.test(base)&&!/[<>]/.test(clean))return null;
  const a=vgPredicate(base);if(!domain)return a;const b=vgPredicate(domain);return {axes:new Set([...a.axes,...b.axes]),groups:a.groups.flatMap(group=>b.groups.map(restriction=>[...group,...restriction])),test:p=>{const A=a.test(p),B=b.test(p),q=A.m<=B.m?A:B;return {...q,included:A.included&&B.included}}};}
 function vgAllows(entry,p){const d=entry._vgDomain||vgSplitDomain(entry.text).domain;return !d||(typeof d==='string'?vgPredicate(d):d).test(p).included;}
@@ -2015,6 +2018,8 @@ function vecNorm(a){
 }
 function vecCross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
 function evalVector(text,coords,seen=new Set()){
+ let parameters;
+ const compile=q=>vgCompiledWithParameters(q,parameters??=Object.keys(coords).filter(name=>!isAxis(name)));
  const calculus=vectorCalculusNotation(text);if(calculus)return evaluateVectorCalculus(calculus.kind,calculus.target,coords);
  const def=sourceDefinition(text);let s=vectorNotationPlain(def?def.rhs:text).trim();
  if(def?.accent==='hat')s='UNIT('+s+')';
@@ -2032,7 +2037,7 @@ function evalVector(text,coords,seen=new Set()){
  s=stripVectorEnvelope(s);
  const parts=splitComponents(s);
  if(parts.length===2||parts.length===3){
-  let xyz=parts.map(q=>evaluate(compiled(q),coords));
+  let xyz=parts.map(q=>evaluate(compile(q),coords));
   if(xyz.some(n=>!Number.isFinite(n)))throw Error('Invalid vector component');
   if(xyz.length===2)xyz.push(0);
   return vecScale(xyz,sign);
@@ -2050,13 +2055,13 @@ function evalVector(text,coords,seen=new Set()){
  const derivative=/^VGDERIV\((.*)\)$/.exec(s);
  if(derivative){
   const parts=splitComponents(derivative[1]);if(parts.length!==3)throw Error('Prime notation requires one argument');
-  const unitName=/^UNIT\(([^()]+)\)$/.exec(parts[0]),name=(unitName?unitName[1]:parts[0]),known=vgVectorDefinition(name),order=Number(parts[1]),t=evaluate(compiled(parts[2]),coords);
+  const unitName=/^UNIT\(([^()]+)\)$/.exec(parts[0]),name=(unitName?unitName[1]:parts[0]),known=vgVectorDefinition(name),order=Number(parts[1]),t=evaluate(compile(parts[2]),coords);
   if(!known||known.kind!=='function'||known.args.length!==1)throw Error('Prime notation requires a defined one-variable vector function');
   if(!Number.isFinite(t)||!Number.isInteger(order)||order<1||order>3)throw Error('Vector derivatives support orders 1–3 at finite arguments');
   const formal=known.args[0],scope={...coords,[formal]:t};
   if(!unitName&&known.accent!=='hat')try{
    const tuple=splitComponents(vectorNotationPlain(known.rhs));if(tuple.length!==2&&tuple.length!==3)throw Error('Not a component tuple');
-   const asts=tuple.map(q=>compiled(q));if(asts.length===2)asts.push(c(0));
+   const asts=tuple.map(q=>vgCompiledWithParameters(q,known.args));if(asts.length===2)asts.push(c(0));
    const v=asts.map(ast=>{for(let i=0;i<order;i++)ast=simplify(derive(ast,formal));return evaluate(ast,scope)});
    if(v.every(Number.isFinite))return vecScale(v,sign);
   }catch{}
@@ -2068,14 +2073,14 @@ function evalVector(text,coords,seen=new Set()){
  const unit=/^UNIT\((.+)\)$/.exec(s);
  if(unit)return vecScale(vecNorm(evalVector(unit[1],coords,seen)),sign);
  const frame=frameReference(s);
- if(frame)return vecScale(frenetFrame(frame.name,evaluate(compiled(frame.arg),coords),frame.which,seen,coords).vector,sign);
+ if(frame)return vecScale(frenetFrame(frame.name,evaluate(compile(frame.arg),coords),frame.which,seen,coords).vector,sign);
  const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};
  if(basis[s])return vecScale(basis[s],sign);
  // Scalar coefficient adjacent to basis/hat/arrow, including a\\hat{i}, (2+t)\\hat{j}, 3\\vec{k}.
  let implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|FRAME[TNB]\([^()]*\)|VGBASIS_[IJK])$/.exec(s);
  if(implied){try{
   let coefficient=implied[1].trim().replace(/\*$/,'').trim();
-  if(coefficient){let val=evaluate(compiled(coefficient),coords);
+  if(coefficient){let val=evaluate(compile(coefficient),coords);
    if(Number.isFinite(val))return vecScale(evalVector(implied[2],coords,seen),sign*val)}
   }catch{}
  }
@@ -2086,7 +2091,7 @@ function evalVector(text,coords,seen=new Set()){
   if(ch==='*'&&depth===0){
    let left=s.slice(0,i).trim(),right=s.slice(i+1).trim();
    for(let [factor,vector] of [[left,right],[right,left]]){
-    try{const n=evaluate(compiled(factor),coords);if(!Number.isFinite(n))continue;
+    try{const n=evaluate(compile(factor),coords);if(!Number.isFinite(n))continue;
      return vecScale(evalVector(vector,coords,seen),sign*n)}catch{}
    }
   }
@@ -2102,9 +2107,9 @@ function evalVector(text,coords,seen=new Set()){
  if(fn&&vgVectorDefinition(fn[1])){
   const known=vgVectorDefinition(fn[1]),args=splitComponents(fn[2]);
   if(args.length!==known.args.length)throw Error('Expected '+known.args.length+' arguments for '+known.name);
-  const parameters={...coords};known.args.forEach((k,i)=>parameters[k]=evaluate(compiled(args[i]),coords));
+  const scope={...coords};known.args.forEach((k,i)=>scope[k]=evaluate(compile(args[i]),coords));
   const key=fn[1];if(seen.has(key))throw Error('Circular vector definition: '+known.name);
-  const v=evalVector(known.rhs,parameters,new Set([...seen,key]));return vecScale(known.accent==='hat'?vecNorm(v):v,sign);
+  const v=evalVector(known.rhs,scope,new Set([...seen,key]));return vecScale(known.accent==='hat'?vecNorm(v):v,sign);
  }
  throw Error('Unrecognized vector notation: '+s+'; try \\hat{i}, 2\\vec{j}, or ⟨a,b,c⟩');
 }
@@ -2140,7 +2145,7 @@ function frenetFrame(name,t,which,seen=new Set(),coords={}){
  // fall back to centered finite differences for arbitrary vector expressions.
  try{
   const components=splitComponents(vectorNotationPlain(def.rhs));if(def.accent==='hat'||components.length!==2&&components.length!==3)throw Error('not tuple');
-  let ast=components.map(q=>compiled(q));if(ast.length===2)ast.push(c(0));
+  let ast=components.map(q=>vgCompiledWithParameters(q,def.args));if(ast.length===2)ast.push(c(0));
   const derivative=()=>{ast=ast.map(a=>simplify(derive(a,formal)));return ast.map(a=>evaluate(a,scope))};
   d1=derivative();d2=derivative();d3=derivative();if(![...d1,...d2,...d3].every(Number.isFinite))throw Error('nonfinite');
  }catch{
@@ -2201,7 +2206,13 @@ function splitComponents(s){
  let result=[],start=0,depth=0;for(let i=0;i<str.length;i++){let ch=str[i];if('({[⟨'.includes(ch))depth++;if(')}]⟩'.includes(ch))depth--;if(ch===','&&depth===0){result.push(str.slice(start,i).trim());start=i+1}}result.push(str.slice(start).trim());
  if(result.length===1&&str.startsWith('(')&&str.endsWith(')')){let inner=str.slice(1,-1);if(inner.includes(','))return splitComponents(inner)}return result;
 }
-function compiled(s,kind=''){let source=unwrapEquation(latexPlain(vgSplitDomain(s).base),kind);let key=kind+'\n'+source;if(!plotCache.has(key)){if(plotCache.size>=1024)plotCache.clear();plotCache.set(key,parse(source));}return plotCache.get(key)}
+function compiled(s,kind=''){return vgCompiledWithParameters(s,[],kind);}
+function vgCompiledWithParameters(s,parameters,kind=''){
+ const source=unwrapEquation(latexPlain(vgSplitDomain(s).base),kind);
+ const key=kind+'\n'+parameters.join(',')+'\n'+source;
+ if(!plotCache.has(key)){if(plotCache.size>=1024)plotCache.clear();plotCache.set(key,parse(source,parameters));}
+ return plotCache.get(key);
+}
 function latexForDisplay(s){
  let raw=String(s||'').trim();if(!raw)return '';
  if(raw.includes('\\'))return raw;
@@ -2224,7 +2235,7 @@ function typeset(node,latex){
  node.classList.remove('math-error');
 }
 
-const kindLabels={value:'Value',parameter:'Variable',vdef:'Vector definition',surface:'Height surface',scalar2:'Scalar field f(x,y)',cloud3:'Volume field f(x,y,z)',implicit3:'Implicit 3D equation',curve3:'Parametric path',vector3:'Vector',field3:'3D vector field',func2:'2D function',implicit2:'Implicit 2D equation',curve2:'Parametric path',vector2:'Vector',field2:'2D vector field'};
+const kindLabels={value:'Value',parameter:'Variable',vdef:'Vector definition',surface:'Height surface',scalar2:'Scalar field f(x,y)',cloud3:'Volume field f(x,y,z)',implicit3:'Implicit 3D equation',curve3:'Parametric path',parametricSurface:'Parametric surface',parametricSolid:'Parametric solid',vector3:'Vector',field3:'3D vector field',func2:'2D function',implicit2:'Implicit 2D equation',curve2:'Parametric path',vector2:'Vector',field2:'2D vector field'};
 function vectorFreeAxes(target,seen=new Set()){
  const name=normalizeDefName(target).trim();
  if(seen.has(name))return new Set();seen.add(name);
@@ -2263,8 +2274,8 @@ function variableSet(ast,result=new Set()){
  else if(ast.k==='f')for(let a of ast.args)variableSet(a,result);
  return result;
 }
-function checkVariables(ast){
- for(let variable of variableSet(ast))if(!['x','y','z','t'].includes(variable)&&!scalarDefs.has(variable))throw Error('Unknown variable "'+variable+'". Define it with '+variable+'=1.');
+function checkVariables(ast,parameters=[]){
+ for(let variable of variableSet(ast))if(!['x','y','z','t'].includes(variable)&&!parameters.includes(variable)&&!scalarDefs.has(variable))throw Error('Unknown variable "'+variable+'". Define it with '+variable+'=1.');
  return ast;
 }
 // Only rewrite identities that preserve their domain for a free angle.
@@ -2348,12 +2359,20 @@ function vgTrigPreview(ast){
  const result=visit(ast),preview=result===ast?null:result;
  vgTrigPreviewCache.set(ast,preview);return preview;
 }
+function vgParametricAxes(def){
+ if(def?.kind!=='function')return null;
+ if(def.args.length>1&&def.args.every(a=>['x','y','z'].includes(a)))return null;
+ if(!(def.accent||looksVector(def.rhs)||vectorCalculusNotation(def.rhs)))return null;
+ if(def.args.length>3)throw Error('A parametric graph supports up to three parameters');
+ if(new Set(def.args).size!==def.args.length)throw Error('Use a different name for each parameter');
+ return def.args;
+}
 function inferKind(text){
- const split=vgSplitDomain(text),raw=split.base;if(split.domain)vgPredicate(split.domain);const region=vgRegion(text);if(region){if(region.axes.has('t'))throw Error('t requires a parametric curve; use x, y or z for a spatial inequality.');return region.axes.has('z')?'inequality3':'inequality2';}if(!raw)return 'func2';
+ const split=vgSplitDomain(text),raw=split.base,def=sourceDefinition(raw),parameters=vgParametricAxes(def);
+ if(split.domain)vgPredicate(split.domain,parameters??[]);const region=vgRegion(text);if(region){if(region.axes.has('t'))throw Error('t requires a parametric curve; use x, y or z for a spatial inequality.');return region.axes.has('z')?'inequality3':'inequality2';}if(!raw)return 'func2';
  // Calculus expressions may contain vector bounds/integrands yet return a scalar.
  if(/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(raw)){const ast=checkVariables(compiled(raw)),vars=variableSet(ast);return vars.has('z')?'cloud3':vars.has('y')?'scalar2':vars.has('x')||vars.has('t')?'func2':'value'}
  
- const def=sourceDefinition(raw);
  if(def?.name==='O')throw Error('O is the fixed origin (0,0,0)');
  if(raw==='O')return 'point';
  if(raw==='t'&&!scalarDefs.has('t'))throw Error('t is a curve parameter. Define a parametric curve or a function f(t); use x, y or z for a spatial equation.');
@@ -2370,13 +2389,16 @@ function inferKind(text){
  }
  if(!def&&pointComponentsFromText(raw).length)return 'point';
  if(def&&def.kind==='function'){
-  if(def.args.some(a=>!isAxis(a)))return 'definition';
-  if(def.accent||looksVector(def.rhs)||vectorCalculusNotation(def.rhs)){
-   const vars=vectorVariableNames(def.rhs),dependsOnT=vars.has('t');
-   // A vector-valued function that is independent of its argument is simply an arrow.
-   if(def.args.includes('t'))return dependsOnT?(splitComponents(vectorNotationPlain(def.rhs)).length===2?'curve2':'curve3'):'vector3';
-   return def.args.includes('z')||def.args.length===3?'field3': 'field2';
+  if(parameters){
+   if(parameters.length===3)return 'parametricSolid';
+   if(parameters.length===2)return 'parametricSurface';
+   const components=splitComponents(vectorNotationPlain(def.rhs));
+   // Preserve the constant-arrow behavior of a legacy t-only definition.
+   if(parameters[0]==='t'&&!vectorVariableNames(def.rhs).has('t'))return 'vector3';
+   return components.length===2?'curve2':'curve3';
   }
+  if(def.args.some(a=>!isAxis(a)))return 'definition';
+  if(def.accent||looksVector(def.rhs)||vectorCalculusNotation(def.rhs))return def.args.includes('z')?'field3':'field2';
   if(def.args.length>=3)return 'cloud3';
   if(def.args.length===2)return 'scalar2';
   if(def.args.length===1)return 'func2';
@@ -3634,7 +3656,7 @@ function renderRows(focusId=null,constantMode=false){
  const boundaryOpacityLine=regionOpacityControl('boundaryOpacity','Exclusive opacity',.48);
  const regionOpacityLine=regionOpacityControl('regionOpacity','Cloud opacity',.65);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3');if(spatialRegion)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!spatialRegion;const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3'),solid=mode==='3d'&&kind==='parametricSolid';if(spatialRegion||solid)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!(spatialRegion||solid);const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -3976,7 +3998,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   function vector(text,env=new Map(),allowProjectionRatio=false){
    tick();
    if(seen.size>40||String(text).length>20000)fail();
-   const scalar=q=>scalarValue(compiled(q),env);
+   const scalar=q=>scalarValue(vgCompiledWithParameters(q,[...env.keys()]),env);
    const def=sourceDefinition(text);
    const calculus=vectorCalculusNotation(text);
    if(calculus){if(calculus.kind!=='cross')fail();const p=splitComponents(calculus.target);if(p.length!==2)fail();return crossProduct(vector(p[0],env),vector(p[1],env));}
@@ -4797,7 +4819,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    const def=parameter&&vgVectorDefinition(name);
    const end=parameter?null:vectorMath.vector(high);
    if(parameter&&!def)fail();
-   const path=def?vectorMath.vector(def.rhs):vectorMath.vector(low).map((x,i)=>
+   const path=def?vectorMath.vector(def.rhs,new Map([[axis,v(axis)]])):vectorMath.vector(low).map((x,i)=>
     add(x,mul(v(axis),sub(end[i],x))));
    const velocity=path.map(component=>{
     const [,slope,curve]=quadratic(component,axis);
@@ -5165,6 +5187,18 @@ function validateRow(e,err){
   if(kind==='parameter'){
    let def=sourceDefinition(e.text);if(!def||def.kind!=='constant')throw Error('Use a=1 or b=2a');
    if(!Object.prototype.hasOwnProperty.call(scalarVals,def.name)||!Number.isFinite(scalarVals[def.name]))throw Error('Parameter must be a finite constant without circular references');
+  }else if((kind.startsWith('curve')||kind.startsWith('parametric'))&&vgParametricAxes(sourceDefinition(e.text))){
+   const evaluatePoint=compiledCurveEvaluator(e),axes=evaluatePoint.vgParameters;
+   const domain=vgParameterDomain(e,axes),boxes=vgParameterBoxes(domain,axes,axes.map(()=>[-Math.PI,Math.PI]));
+   if(boxes.length){
+    let error;
+    const hasValue=boxes.some(box=>[.5,.25,.75].some(f=>{try{
+     const scope=vgCoords(0,0,0);
+     for(let i=0;i<axes.length;i++)scope[axes[i]]=box[i][0]+f*(box[i][1]-box[i][0]);
+     return evaluatePoint(scope).every(Number.isFinite);
+    }catch(ex){error=ex;return false;}}));
+    if(!hasValue)throw error||Error('The vector function is undefined at the sampled parameters');
+   }
   }else if(kind==='point'){pointFromExpression(e);
   }else if(kind==='vdef'||kind.startsWith('vector')||kind.startsWith('field')||kind.startsWith('curve')){
    const vec=evalVector(e.text,{x:1,y:2,z:3,t:frameTime});if(vec.some(n=>!Number.isFinite(n)))throw Error('Vector is undefined');
@@ -5528,8 +5562,8 @@ function vgCanUseGPULabels(plottable){
  // Preserve the old depth-aware label pass rather than drawing over them.
  for(const {entry:e,kind} of plottable){
   let category=null;
-  if(['surface','scalar2','implicit3','inequality3','inequality2'].includes(kind)||(['func2','implicit2'].includes(kind)&&extends3D(e)))category='surfaces';
-  else if(['func2','implicit2','curve3'].includes(kind))category='lines';
+  if(['surface','scalar2','implicit3','inequality3','inequality2','parametricSurface','parametricSolid'].includes(kind)||(['func2','implicit2'].includes(kind)&&extends3D(e)))category='surfaces';
+  else if(['func2','implicit2','curve3','curve2'].includes(kind))category='lines';
   else if(['vector3','field3','field2'].includes(kind))category='vectors';
   else if(kind==='point')category='points';
   if(category&&!vgPrefersGPU(category))return false;
@@ -5851,7 +5885,7 @@ function drawPolygon(q){
 // Estimate persistent linear drift at +/-2π (periodic components cancel); use it
 // to adapt parameter extent and clip every segment to the actual plotting box.
 function curveDomain(entry,is3){
- const evaluator=compiledCurveEvaluator(entry),p=t=>evaluator({x:0,y:0,z:0,t});
+ const evaluator=compiledCurveEvaluator(entry),p=t=>evaluator(vgCurveScope(evaluator,t));
  let center,left,right;
  try{center=p(0);left=p(-2*Math.PI);right=p(2*Math.PI);if(![center,left,right].every(v=>Array.isArray(v)&&v.every(Number.isFinite)))return [-3*Math.PI,3*Math.PI]}catch{return [-3*Math.PI,3*Math.PI]}
  let extent=Infinity,hasDrift=false;
@@ -5881,6 +5915,14 @@ function clipParametricSegment(a,b,is3){
 // Parse a vector once per edit; reuse scalar ASTs for every vertex.
 // Falls back to the full vector evaluator for uncommon nested constructs.
 const curveEvaluatorCache=new Map();
+// Certify a straight ruling while the other parameter is free to vary.
+function vgAffineInParameter(ast,axis){
+ if(!variableSet(ast).has(axis)||ast.k==='v')return true;
+ if(ast.k!=='o')return false;
+ if(ast.s==='+'||ast.s==='-')return vgAffineInParameter(ast.a,axis)&&vgAffineInParameter(ast.b,axis);
+ if(ast.s==='*'&&!variableSet(ast.a).has(axis))return vgAffineInParameter(ast.b,axis);
+ return (ast.s==='*'||ast.s==='/')&&!variableSet(ast.b).has(axis)&&vgAffineInParameter(ast.a,axis);
+}
 function compiledCurveEvaluator(entry){
  const key=entry.text;
  if(curveEvaluatorCache.has(key))return curveEvaluatorCache.get(key);
@@ -5888,8 +5930,10 @@ function compiledCurveEvaluator(entry){
  // Only certify expressions whose AST is affine in t and defined at the fixed
  // non-parameter coordinates. Unknown operations conservatively take the
  // adaptive path, including functions that happen to look linear at a midpoint.
- const fixed={x:0,y:0,z:0,t:0};
- const degree=a=>vgPolynomialDegree(a,['t'],fixed);
+ const axes=vgParametricAxes(def)??['t'];
+ const fixed={x:0,y:0,z:0,t:0,...Object.fromEntries(axes.map(name=>[name,0]))};
+ const degree=a=>vgPolynomialDegree(a,axes,fixed);
+ const compile=q=>vgCompiledWithParameters(q,axes);
  const tagged=(fn,affine,zeroZ=false)=>Object.assign(fn,{vgAffine:affine,vgZeroZ:zeroZ});
  function make(text){
   let s=text.trim();
@@ -5898,59 +5942,100 @@ function compiledCurveEvaluator(entry){
   let sign=1;while(s[0]==='+'||s[0]==='-'){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
-  if(components.length===2||components.length===3){try{const asts=components.map(q=>compiled(q));return tagged(p=>{const v=asts.map(ast=>evaluate(ast,p));return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)]},asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0)}catch{return null}}
+  if(components.length===2||components.length===3){try{
+   const asts=components.map(compile);
+   const evaluateTuple=tagged(p=>{
+    const v=asts.map(ast=>evaluate(ast,p));
+    return sign===1?[v[0],v[1],v[2]??0]:[-v[0],-v[1],-(v[2]??0)];
+   },asts.every(a=>degree(a)<=1),asts.length===2||degree(asts[2])===0&&evaluate(asts[2],fixed)===0);
+   if(axes.length===2){
+    const straight=axes.map(axis=>asts.every(ast=>vgAffineInParameter(ast,axis)));
+    if(straight[0]!==straight[1])evaluateTuple.vgRuling=straight.indexOf(true);
+   }
+   return evaluateTuple;
+  }catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
   const leadingBasis=/^(VGBASIS_[IJK])\*\s*(.+)$/.exec(s);
   if(leadingBasis){
    try{
-    const scalar=checkVariables(compiled(leadingBasis[2])),axis=basis[leadingBasis[1]];
+    const scalar=checkVariables(compile(leadingBasis[2]),axes),axis=basis[leadingBasis[1]];
     return tagged(p=>vecScale(axis,sign*evaluate(scalar,p)),degree(scalar)<=1,leadingBasis[1]!=='VGBASIS_K');
    }catch{}
   }
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
-  if(implied){try{const scalar=compiled(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
+  if(implied){try{const scalar=compile(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
   return null;
  }
  let fn;try{fn=make(source)}catch{}
  if(!fn)fn=p=>evalVector(key,p);
  if(curveEvaluatorCache.size>128)curveEvaluatorCache.clear();
+ fn.vgParameters=axes;
  curveEvaluatorCache.set(key,fn);return fn;
 }
+function vgParameterDomain(entry,axes){
+ const raw=vgSplitDomain(entry.text).domain;
+ return entry._vgDomain||(raw?vgPredicate(raw,axes):null);
+}
+function vgFiniteParameterBox(box,fallback){
+ return box.map(([lo,hi],i)=>{
+  const [a,b]=fallback[i],width=b-a;
+  return [Number.isFinite(lo)?lo:Number.isFinite(hi)?Math.min(a,hi-width):a,
+   Number.isFinite(hi)?hi:Number.isFinite(lo)?Math.max(b,lo+width):b];
+ });
+}
+function vgParameterBoxes(domain,axes,fallback){
+ const unlimited=axes.map(()=>[-Infinity,Infinity]);
+ return vgFieldSampleBoxes(domain,unlimited,axes).map(box=>vgFiniteParameterBox(box,fallback));
+}
+function vgCurveScope(evaluator,value){
+ return {...vgCoords(0,0,0),[evaluator.vgParameters[0]]:value};
+}
+function vgCurveIntervals(entry,is3,evaluator,domain){
+ return vgParameterBoxes(domain,evaluator.vgParameters,[curveDomain(entry,is3)]).map(box=>box[0]);
+}
+function vgCurvePoint(evaluator,domain,value){
+ const point=evaluator(vgCurveScope(evaluator,value));
+ return point.every(Number.isFinite)&&(!domain||domain.test({
+  ...vgCoords(...point,value),[evaluator.vgParameters[0]]:value
+ }).included)?point:null;
+}
 function curveSegments(entry,is3){
- const evalAt=compiledCurveEvaluator(entry),[tmin,tmax]=curveDomain(entry,is3),pieces=[];
+ const evalAt=compiledCurveEvaluator(entry),domain=vgParameterDomain(entry,evalAt.vgParameters),pieces=[];
  const project=p=>is3?project3(...p):project2(p[0],p[1]);
  const append=(a,b)=>{const clipped=clipParametricSegment(a,b,is3);if(!clipped)return;
   const A=project(clipped[0]),B=project(clipped[1]);
   if(A.every(Number.isFinite)&&B.every(Number.isFinite))pieces.push([A,B]);};
- const sample=t=>{try{const v=evalAt({x:0,y:0,z:0,t});return Array.isArray(v)&&v.length>=3&&v.every(Number.isFinite)&&vgAllows(entry,vgCoords(v[0],v[1],v[2],t))?v:null}catch{return null}};
- // Only AST-certified affine curves may use the single clipped segment.
- // In particular, a long visible straight line must not be dropped.
- if(evalAt.vgAffine&&!entry._vgDomain&&!vgSplitDomain(entry.text).domain){
-  const a=sample(tmin),b=sample(tmax);if(a&&b){append(a,b);return pieces;}
- }
+ const sample=t=>{try{return vgCurvePoint(evalAt,domain,t)}catch{return null}};
  const base=48,maxSegments=1400,maxDepth=8,intervalBudget=96;
- for(let i=0;i<base&&pieces.length<maxSegments;i++){
-  const t0=tmin+(tmax-tmin)*i/base,t1=tmin+(tmax-tmin)*(i+1)/base,cache=new Map();
-  const at=t=>{if(cache.has(t))return cache.get(t);if(cache.size>=intervalBudget)return null;const p=sample(t);cache.set(t,p);return p;};
-  const subdivide=(a,b,depth)=>{
-   if(pieces.length>=maxSegments||cache.size>=intervalBudget)return;
-   const mid=a+(b-a)/2,q1=a+(b-a)/4,q3=a+3*(b-a)/4;
-   if(mid===a||mid===b)return;
-   const ts=[a,q1,mid,q3,b],ps=ts.map(at),valid=ps.filter(Boolean).length;
-   if(!valid)return;
-   if(valid===5){
-    const qs=ps.map(project);
-    if(qs.every(q=>q.every(Number.isFinite))){
-     const err=Math.max(...qs.slice(1,4).map((q,k)=>Math.hypot(q[0]-(qs[0][0]+(qs[4][0]-qs[0][0])*(k+1)/4),q[1]-(qs[0][1]+(qs[4][1]-qs[0][1])*(k+1)/4))));
-     if(err<=.85){append(ps[0],ps[4]);return;}
-     if(depth>=maxDepth){if(err<=2)append(ps[0],ps[4]);return;}
+ for(const [tmin,tmax] of vgCurveIntervals(entry,is3,evalAt,domain)){
+  // Only AST-certified affine curves may use the single clipped segment.
+  // In particular, a long visible straight line must not be dropped.
+  if(evalAt.vgAffine&&!domain){
+   const a=sample(tmin),b=sample(tmax);if(a&&b){append(a,b);return pieces;}
+  }
+  for(let i=0;i<base&&pieces.length<maxSegments;i++){
+   const t0=tmin+(tmax-tmin)*i/base,t1=tmin+(tmax-tmin)*(i+1)/base,cache=new Map();
+   const at=t=>{if(cache.has(t))return cache.get(t);if(cache.size>=intervalBudget)return null;const p=sample(t);cache.set(t,p);return p;};
+   const subdivide=(a,b,depth)=>{
+    if(pieces.length>=maxSegments||cache.size>=intervalBudget)return;
+    const mid=a+(b-a)/2,q1=a+(b-a)/4,q3=a+3*(b-a)/4;
+    if(mid===a||mid===b)return;
+    const ts=[a,q1,mid,q3,b],ps=ts.map(at),valid=ps.filter(Boolean).length;
+    if(!valid)return;
+    if(valid===5){
+     const qs=ps.map(project);
+     if(qs.every(q=>q.every(Number.isFinite))){
+      const err=Math.max(...qs.slice(1,4).map((q,k)=>Math.hypot(q[0]-(qs[0][0]+(qs[4][0]-qs[0][0])*(k+1)/4),q[1]-(qs[0][1]+(qs[4][1]-qs[0][1])*(k+1)/4))));
+      if(err<=.85){append(ps[0],ps[4]);return;}
+      if(depth>=maxDepth){if(err<=2)append(ps[0],ps[4]);return;}
+     }
     }
-   }
-   if(depth<maxDepth){subdivide(a,mid,depth+1);subdivide(mid,b,depth+1);}
-   // Do not bridge unresolved jumps, poles, or invalid intervals at the cap.
-  };
-  subdivide(t0,t1,0);
+    if(depth<maxDepth){subdivide(a,mid,depth+1);subdivide(mid,b,depth+1);}
+    // Do not bridge unresolved jumps, poles, or invalid intervals at the cap.
+   };
+   subdivide(t0,t1,0);
+  }
  }
  return pieces;
 }
@@ -5959,7 +6044,7 @@ function curveSegments(entry,is3){
 // A single isolated intersection can be shown as a position vector.
 // Planar segments and sets of crossings retain their usual rendering.
 function drawParametricSlice2(entry){
- const [lo,hi]=curveDomain(entry,true),evalAt=compiledCurveEvaluator(entry);
+ const evalAt=compiledCurveEvaluator(entry),domain=vgParameterDomain(entry,evalAt.vgParameters);
  // A handful of zero samples cannot prove a curve lies in the slice plane.
  if(evalAt.vgZeroZ){
   const segments=curveSegments(entry,false);if(gpuCapture){for(const [a,b] of segments)gpuGeometry.line(a,b,entryRGBA(entry),vgLineWeight(entry,2.7))}
@@ -5969,35 +6054,38 @@ function drawParametricSlice2(entry){
  const steps=Math.min(500,Math.max(100,Math.round(Math.max(CW,CH)/4)));
  const zTolerance=Math.max(1e-9,viewHalf('z')*1e-8), intersections=[];
  const [xmin,xmax]=bounds('x'),[ymin,ymax]=bounds('y');
- let prev=null,prevT=0,anySegment=false;
+ let anySegment=false;
  ctx.save();beginGraphPath();
- for(let j=0;j<=steps;j++){
-  const t=lo+(hi-lo)*j/steps;let p=null;
-  try{p=evalAt({x:0,y:0,z:0,t});if(!p.every(Number.isFinite)||!vgAllows(entry,vgCoords(p[0],p[1],p[2],t)))p=null}catch{}
-  if(p&&prev){
-   const a=prev[2],b=p[2],ap=Math.abs(a)<=zTolerance,bp=Math.abs(b)<=zTolerance;
-   if(ap&&bp){
-    const line2=clipParametricSegment(prev,p,false);
-    if(line2){const A=project2(line2[0][0],line2[0][1]),B=project2(line2[1][0],line2[1][1]);
-     moveGraphPath(...A);lineGraphPath(...B);anySegment=true;}
-   }else if(ap||bp||a*b<0){
-    let ta=prevT,tb=t,va=a,vb=b;
-    if(ap)tb=ta;else if(bp)ta=tb;
-    else for(let i=0;i<24;i++){
-     const tm=(ta+tb)/2;let mid;
-     try{mid=evalAt({x:0,y:0,z:0,t:tm})[2]}catch{break}
-     if(!Number.isFinite(mid))break;
-     if(Math.sign(mid)===Math.sign(va)){ta=tm;va=mid}else{tb=tm;vb=mid}
-    }
-    const root=(ta+tb)/2;
-    let at=null;try{at=evalAt({x:0,y:0,z:0,t:root})}catch{}
-    if(at&&at.every(Number.isFinite)&&vgAllows(entry,vgCoords(at[0],at[1],at[2],root))&&Math.abs(at[2])<=Math.max(zTolerance,Math.abs(b-a)*0.001)){
-     const samePoint=intersections.some(([x,y])=>Math.hypot(x-at[0],y-at[1])<=1e-9*Math.max(1,Math.hypot(x,y),Math.hypot(at[0],at[1])));
-     if(!samePoint)intersections.push([at[0],at[1]]);
+ for(const [lo,hi] of vgCurveIntervals(entry,true,evalAt,domain)){
+  let prev=null,prevT=0;
+  for(let j=0;j<=steps;j++){
+   const t=lo+(hi-lo)*j/steps;let p=null;
+   try{p=vgCurvePoint(evalAt,domain,t)}catch{}
+   if(p&&prev){
+    const a=prev[2],b=p[2],ap=Math.abs(a)<=zTolerance,bp=Math.abs(b)<=zTolerance;
+    if(ap&&bp){
+     const line2=clipParametricSegment(prev,p,false);
+     if(line2){const A=project2(line2[0][0],line2[0][1]),B=project2(line2[1][0],line2[1][1]);
+      moveGraphPath(...A);lineGraphPath(...B);anySegment=true;}
+    }else if(ap||bp||a*b<0){
+     let ta=prevT,tb=t,va=a,vb=b;
+     if(ap)tb=ta;else if(bp)ta=tb;
+     else for(let i=0;i<24;i++){
+      const tm=(ta+tb)/2;let mid;
+      try{mid=evalAt(vgCurveScope(evalAt,tm))[2]}catch{break}
+      if(!Number.isFinite(mid))break;
+      if(Math.sign(mid)===Math.sign(va)){ta=tm;va=mid}else{tb=tm;vb=mid}
+     }
+     const root=(ta+tb)/2;
+     let at=null;try{at=vgCurvePoint(evalAt,domain,root)}catch{}
+     if(at&&Math.abs(at[2])<=Math.max(zTolerance,Math.abs(b-a)*0.001)){
+      const samePoint=intersections.some(([x,y])=>Math.hypot(x-at[0],y-at[1])<=1e-9*Math.max(1,Math.hypot(x,y),Math.hypot(at[0],at[1])));
+      if(!samePoint)intersections.push([at[0],at[1]]);
+     }
     }
    }
+   prev=p;prevT=t;
   }
-  prev=p;prevT=t;
  }
  if(anySegment){strokeGraphPath(entryRGBA(entry),vgLineWeight(entry,2.7));}
  const origin=project2(0,0),markers=[];
@@ -6132,6 +6220,290 @@ function vgInequalityFrames(entry,region){
  if(materials.every(material=>material.opacity===0))return [];
  return inequalityBoundaryMeshes(entry,region).flatMap((mesh,i)=>
   mesh.polygons.length&&materials[i].opacity>0?[{mesh,material:materials[i]}]:[]);
+}
+// Estimate the visible preimage by fitting viewport points to the surface.
+// A handful of starting points handles folds without expanding every parameter
+// by the same amount. Explicit endpoints always win over the fitted window.
+function vgSurfaceWindow(limits,seedBox,sample,world,affine){
+ if(limits.every(range=>range.every(Number.isFinite)))return limits;
+ const center=world.map(([a,b])=>a+(b-a)/2);
+ const half=world.map(([a,b])=>(b-a)/2);
+ if(!half.every(h=>h>0&&Number.isFinite(h)))return seedBox;
+ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+ const clamp=(x,i)=>Math.max(limits[i][0],Math.min(limits[i][1],x));
+ const at=parameters=>{
+  const point=sample(parameters);
+  const normalized=point?.map((x,i)=>(x-center[i])/half[i]);
+  return normalized?.every(Number.isFinite)?normalized:null;
+ };
+ const seeds=[[.5,.5],[.2,.2],[.2,.8],[.8,.2],[.8,.8]].map(fractions=>
+  seedBox.map(([a,b],i)=>a+(b-a)*fractions[i]));
+ const visibleSeeds=seeds.filter(seed=>at(seed)?.every(x=>Math.abs(x)<=1));
+ function fit(target,starts){
+  let best=null;
+  for(const seed of starts){
+   let values=seed,point=at(values);
+   if(!point)continue;
+   let remainder=sub(target,point),error=vgDot(remainder,remainder);
+   for(let step=0;step<(affine?3:12)&&error>1e-16;step++){
+    const columns=values.map((x,i)=>{
+     const delta=Math.max(1,Math.abs(x))*1e-5;
+     const probe=values.slice();probe[i]+=delta;
+     let p=at(probe);
+     if(p)return sub(p,point).map(v=>v/delta);
+     probe[i]=x-delta;p=at(probe);
+     return p?sub(point,p).map(v=>v/delta):[0,0,0];
+    });
+    const lengths=columns.map(a=>Math.hypot(...a));
+    const directions=columns.map((a,i)=>lengths[i]>0?a.map(x=>x/lengths[i]):a);
+    const [a,b]=directions.map(d=>vgDot(d,remainder));
+    const dot=vgDot(...directions);
+    const orthogonal=directions[1].map((x,i)=>x-dot*directions[0][i]);
+    const det=vgDot(orthogonal,orthogonal);
+    const independent=[a,b].map((x,i)=>lengths[i]>0?x/lengths[i]:0);
+    let joint=null;
+    if(det>(affine?1e-20:1e-8)&&lengths.every(x=>x>0)){
+     const b=vgDot(orthogonal,remainder)/det;
+     joint=[(a-dot*b)/lengths[0],b/lengths[1]];
+    }
+    const moves=joint?[joint,[independent[0],0],[0,independent[1]]]:
+     Math.abs(a)>=Math.abs(b)?[[independent[0],0],[0,independent[1]]]:[[0,independent[1]],[independent[0],0]];
+    let next=null;
+    for(const move of moves){
+     const delta=move.map((d,i)=>{
+      const cap=affine?Infinity:4*(Math.PI+Math.abs(values[i]));
+      return Math.max(-cap,Math.min(cap,d));
+     });
+     for(const scale of [1,.5,.25]){
+      const candidate=values.map((x,i)=>clamp(x+scale*delta[i],i));
+      if(candidate.every((x,i)=>x===values[i]))break;
+      const image=at(candidate);
+      if(!image)continue;
+      const residual=sub(target,image),distance=vgDot(residual,residual);
+      if(distance<error-1e-12){next={candidate,image,residual,distance};break;}
+     }
+     if(next)break;
+    }
+    if(!next)break;
+    ({candidate:values,image:point,residual:remainder,distance:error}=next);
+   }
+   if(!best||error<best.error-1e-9)best={values,error};
+   if(best.error<1e-16)break;
+  }
+  return best?.values;
+ }
+ const middle=fit([0,0,0],seeds);
+ const starts=middle?[middle,...seeds]:seeds;
+ const matches=middle?[middle,...visibleSeeds]:visibleSeeds;
+ const fitTarget=target=>{const match=fit(target,starts);if(match)matches.push(match);};
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])fitTarget([x,y,z]);
+ if(!affine)for(let i=0;i<3;i++)for(const sign of [-1,1])fitTarget([0,1,2].map(j=>i===j?sign:0));
+ if(!matches.length)return seedBox;
+ return limits.map(([lo,hi],i)=>{
+  const [a,b]=seedBox[i],values=matches.map(m=>m[i]);
+  const min=Math.min(...values),max=Math.max(...values);
+  const pad=Math.max((max-min)*.12,Math.abs(min)*1e-10,Math.abs(max)*1e-10);
+  if(!(pad>0)||!Number.isFinite(pad))return [a,b];
+  return [Number.isFinite(lo)?lo:min-pad,Number.isFinite(hi)?hi:max+pad];
+ });
+}
+function vgSurfaceGrid(box,steps,ruling,world,sample){
+ const grid=(axis,count)=>Array.from({length:count+1},(_,i)=>{
+  const [a,b]=box[axis];return i===count?b:a+(b-a)*i/count;
+ });
+ if(ruling===undefined)return [grid(0,steps),grid(1,steps)];
+ const curved=1-ruling,initial=grid(curved,steps);
+ const width=world.map(([a,b])=>Math.max(Number.EPSILON,b-a));
+ const edges=box[ruling];
+ const at=t=>edges.map(edge=>sample(ruling===0?[edge,t]:[t,edge],true));
+ const error=(a,b,q,f)=>q.some((p,i)=>p&&a[i]&&b[i]&&p.some((x,k)=>
+  Math.abs(x-(a[i][k]+f*(b[i][k]-a[i][k])))>width[k]*.0008));
+ const positions=[initial[0]];
+ function refine(lo,hi,a,b,depth){
+  const mid=(lo+hi)/2,m=at(mid);
+  // Quarter probes catch bends that can cancel at the midpoint.
+  if(depth<3&&(error(a,b,m,.5)||error(a,b,at(lo+(hi-lo)/4),.25)||error(a,b,at(lo+3*(hi-lo)/4),.75))){
+   refine(lo,mid,a,m,depth+1);refine(mid,hi,m,b,depth+1);
+  }else positions.push(hi);
+ }
+ let previous=at(initial[0]);
+ for(let i=1;i<initial.length;i++){
+  const next=at(initial[i]);
+  refine(initial[i-1],initial[i],previous,next,0);
+  previous=next;
+ }
+ if(positions.length===initial.length)return [grid(0,steps),grid(1,steps)];
+ // Spend the same cell budget, with fewer subdivisions across straight rulings.
+ const across=grid(ruling,Math.max(1,Math.floor(steps*steps/(positions.length-1))));
+ return ruling===0?[across,positions]:[positions,across];
+}
+// Sample the parameter domain, then use the mapped geometry in world space.
+function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
+ const evaluatePoint=compiledCurveEvaluator(entry),axes=evaluatePoint.vgParameters;
+ const domain=vgParameterDomain(entry,axes);
+ const solid=axes.length===3;
+ const ruling=(!domain||vgUniformRegionBox(domain,axes))?evaluatePoint.vgRuling:undefined;
+ const limits=solid?null:vgFieldSampleBoxes(domain,axes.map(()=>[-Infinity,Infinity]),axes);
+ const useViewport=limits?.some(box=>box.some(range=>!range.every(Number.isFinite)));
+ const key=JSON.stringify([kind,entry.text,domain?.source,quality,frameTime,useViewport||ruling!==undefined?world:null]);
+ if(surfaceMeshCache.has(key))return surfaceMeshCache.get(key);
+ const fallback=axes.map(()=>[-Math.PI,Math.PI]);
+ const boxes=solid?vgParameterBoxes(domain,axes,fallback):limits.map(box=>vgFiniteParameterBox(box,fallback));
+ const samples=Math.round(quality)||42;
+ const steps=solid?Math.max(8,Math.min(18,Math.round(samples/3))):Math.max(12,Math.min(64,samples));
+ const sample=(values,boundary=false,respectDomain=true)=>{
+  const scope=vgCoords(0,0,0);
+  for(let i=0;i<axes.length;i++)scope[axes[i]]=values[i];
+  if(domain&&respectDomain){
+   const test=domain.test(scope);
+   if(!test.included&&!(boundary&&test.m===0))return null;
+  }
+  try{
+   const p=evaluatePoint(scope);
+   return p.every(x=>Number.isFinite(x)&&Math.abs(x)<1e20)?p:null;
+  }catch{return null;}
+ };
+ const polygons=[];
+ const face=p=>{
+  if(p.some(v=>!v))return;
+  const [a,b,c]=p,normal=vecCross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
+  if(Math.hypot(...normal)>0)polygons.push({p,shade:implicitSurfaceShade(p)});
+ };
+ if(!solid){
+  for(let i=0;i<boxes.length;i++){
+   const box=useViewport?vgSurfaceWindow(limits[i],boxes[i],p=>sample(p,false,false),world,evaluatePoint.vgAffine):boxes[i];
+   const values=vgSurfaceGrid(box,steps,ruling,world,sample);
+   const rows=values[1].map(v=>values[0].map(u=>sample([u,v],true)));
+   const mid=values.map(axis=>axis.slice(1).map((value,i)=>(axis[i]+value)/2));
+   // Along a certified straight ruling the midpoint validity only needs
+   // checking once per curved strip. Grid vertices still check each endpoint.
+   const strips=ruling===undefined?null:mid[1-ruling].map(value=>{
+    const [lo,hi]=box[ruling],center=(lo+hi)/2;
+    return sample(ruling===0?[center,value]:[value,center]);
+   });
+   for(let j=0;j<rows.length-1;j++)for(let i=0;i<values[0].length-1;i++){
+    const a=rows[j][i],b=rows[j][i+1],c=rows[j+1][i+1],d=rows[j+1][i];
+    if(!(strips?strips[ruling===0?j:i]:sample([mid[0][i],mid[1][j]])))continue;
+    face([a,b,c]);face([a,c,d]);
+   }
+  }
+  return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,region:null});
+ }
+ const size=Math.max(28,Math.min(48,samples));
+ const region=vgMappedVolume(boxes,steps,size,sample,face);
+ if(region){
+  const {size,box,step}=region;
+  const padded=box.map(([a,b],i)=>[a-step[i]/2,b+step[i]/2]);
+  for(const p of extractImplicitSurface(size+2,padded,null,region))polygons.push({p,shade:1});
+ }
+ return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,region});
+}
+
+// Rasterize the union of the mapped parameter cells. Sampling a Jacobian
+// inside each cell guards against turning rank-deficient curved sheets into fog.
+function vgMappedVolume(boxes,steps,size,sample,face){
+ const corners=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+ const tetrahedra=[[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6],[0,5,1,6]];
+ const sides=[[0,3,7,4],[1,2,6,5],[0,1,5,4],[3,2,6,7],[0,1,2,3],[4,5,6,7]];
+ const box=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];
+ const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+ const fullCells=[],boundaryFaces=[];
+ const width=steps+1,index=(i,j,k)=>(k*width+j)*width+i;
+ const offsets=corners.map(p=>index(...p));
+ for(const limits of boxes){
+  const spacing=limits.map(([a,b])=>(b-a)/steps);
+  const parameters=p=>p.map((v,i)=>limits[i][0]+v*spacing[i]);
+  const points=[];
+  for(let k=0;k<=steps;k++)for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++)points.push(sample(parameters([i,j,k]),true));
+  for(let k=0;k<steps;k++)for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
+   const cell=[i,j,k],start=index(...cell),pointsInCell=offsets.map(n=>points[start+n]);
+   const center=parameters(cell.map(x=>x+.5));
+   if(!sample(center))continue;
+   if(pointsInCell.every(Boolean)){
+    const columns=spacing.map((h,axis)=>{
+     const a=center.slice(),b=center.slice(),delta=h*.0001;
+     a[axis]-=delta;b[axis]+=delta;
+     const left=sample(a),right=sample(b);
+     return left&&right?sub(right,left):[0,0,0];
+    });
+    const magnitude=columns.reduce((total,v)=>total*Math.hypot(...v),1);
+    if(magnitude>0&&Math.abs(vgDot(columns[0],vecCross(columns[1],columns[2])))>1e-7*magnitude){
+     fullCells.push(pointsInCell);
+     for(const p of pointsInCell)for(let axis=0;axis<3;axis++){
+      box[axis][0]=Math.min(box[axis][0],p[axis]);box[axis][1]=Math.max(box[axis][1],p[axis]);
+     }
+    }
+   }
+   for(let axis=0;axis<3;axis++)for(let end=0;end<2;end++)if(cell[axis]===(end?steps-1:0)){
+    const [a,b,c,d]=sides[2*axis+end].map(n=>pointsInCell[n]);
+    boundaryFaces.push([a,b,c],[a,c,d]);
+   }
+  }
+ }
+ if(!fullCells.length){
+  for(const p of boundaryFaces)face(p);
+  return null;
+ }
+
+ const step=box.map(([a,b])=>(b-a)/size);
+ if(step.some(x=>!(x>0)))return null;
+ const filled=new Uint8Array(size**3),voxelIndex=(i,j,k)=>(k*size+j)*size+i;
+ const gridPoint=p=>p.map((n,i)=>(n-box[i][0])/step[i]);
+ let budget=5_000_000;
+ for(const cell of fullCells){
+  const grid=cell.map(gridPoint);
+  for(const tetra of tetrahedra){
+   const vertices=tetra.map(i=>grid[i]);
+   const [a,b,c,d]=vertices,[u,v,w]=[b,c,d].map(p=>sub(p,a));
+   const U=vecCross(v,w),V=vecCross(w,u),W=vecCross(u,v),det=vgDot(u,U);
+   if(Math.abs(det)<=1e-12)continue;
+   const ranges=a.map((_,i)=>{
+    const values=vertices.map(p=>p[i]);
+    return [Math.max(0,Math.ceil(Math.min(...values)-.5)),Math.min(size-1,Math.floor(Math.max(...values)-.5))];
+   });
+   const [[x0,x1],[y0,y1],[z0,z1]]=ranges;
+   for(let k=z0;k<=z1;k++)for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+    if(--budget<0)throw Error('The mapped solid is too complex at this quality. Try narrower parameter bounds.');
+    const index=voxelIndex(i,j,k);
+    if(filled[index])continue;
+    const p=[i+.5-a[0],j+.5-a[1],k+.5-a[2]];
+    const x=vgDot(p,U)/det,y=vgDot(p,V)/det,z=vgDot(p,W)/det;
+    if(Math.min(x,y,z)>=-1e-9&&x+y+z<=1+1e-9)filled[index]=1;
+   }
+  }
+ }
+ if(!filled.some(Boolean)){
+  for(const p of boundaryFaces)face(p);
+  return null;
+ }
+ function contains(x,y,z){
+  const i=Math.floor((x-box[0][0])/step[0]),j=Math.floor((y-box[1][0])/step[1]),k=Math.floor((z-box[2][0])/step[2]);
+  return i>=0&&i<size&&j>=0&&j<size&&k>=0&&k<size&&filled[voxelIndex(i,j,k)]===1;
+ }
+ const test=({x,y,z})=>{const included=contains(x,y,z);return {included,m:included?1:-1,strict:false};};
+ return {parametric:true,test,contains,filled,box,size,step};
+}
+function vgParametricFrames(entry,model){
+ const axes=['x','y','z'],world=axes.map(bounds),origin=axes.map(a=>pan[a]),half=axes.map(viewHalf);
+ const key=JSON.stringify([world,origin,half]);
+ let mesh=model.frame?.key===key?model.frame.mesh:null;
+ if(!mesh){
+  const polygons=[];
+  for(const face of model.polygons){
+   let p=face.p;
+   for(let axis=0;axis<3&&p.length>=3;axis++){
+    const [a,b]=world[axis];
+    if(p.some(v=>v[axis]<a))p=vgClipTileEdge(p,axis,a,true);
+    if(p.some(v=>v[axis]>b))p=vgClipTileEdge(p,axis,b,false);
+   }
+   if(p.length>=3)polygons.push({p,shade:face.shade});
+  }
+  mesh={polygons,grid:model.region?0:quality,gridStyle:0,opacity:model.region?1:.87,origin,half};
+  model.frame={key,mesh};
+ }
+ if(!mesh.polygons.length)return [];
+ const material=model.region?{color:entry.color,opacity:.22*entryAlpha(entry)}:entry;
+ return [{mesh,material}];
 }
 // Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
 // Each coarse interval has its own budget, so an expensive feature cannot
@@ -6652,7 +7024,7 @@ function extractImplicitSurface(N,B,ast,region=null){
   const key=ids[a]*grid.length+ids[b];
   if(intersections.has(key))return intersections.get(key);
   const A=positions[a],B=positions[b],fa=values[a],fb=values[b];
-  const root=contour?contour.root(A,B,fa,fb):vgEdgeZero(p=>value(...p),A,B,fa,fb);
+  const root=contour?contour.root(A,B,fa,fb):region.parametric?A.map((v,i)=>(v+B[i])/2):vgEdgeZero(p=>value(...p),A,B,fa,fb);
   intersections.set(key,root);
   return root;
  }
@@ -6749,24 +7121,24 @@ function runImplicitJob(){
  try{implicitJobs.worker.postMessage(next);}catch{failImplicitWorker();}
 }
 
-function vgSpatialLimitAxis(axis,limit){
- if(axis.k!=='v'||!['x','y','z'].includes(axis.s))return -1;
- return [...variableSet(limit)].some(name=>['x','y','z'].includes(name))?-1:'xyz'.indexOf(axis.s);
+function vgSpatialLimitAxis(axis,limit,axes=['x','y','z']){
+ if(axis.k!=='v'||!axes.includes(axis.s))return -1;
+ return [...variableSet(limit)].some(name=>axes.includes(name))?-1:axes.indexOf(axis.s);
 }
-function vgUniformRegionBox(region){
+function vgUniformRegionBox(region,axes){
  return region.groups.length===1&&region.groups[0].every(({asts,ops})=>ops.every((_,i)=>
-  vgSpatialLimitAxis(asts[i],asts[i+1])>=0||vgSpatialLimitAxis(asts[i+1],asts[i])>=0));
+  vgSpatialLimitAxis(asts[i],asts[i+1],axes)>=0||vgSpatialLimitAxis(asts[i+1],asts[i],axes)>=0));
 }
 // Find conservative per-group sampling boxes for independent coordinate bounds.
 // The predicate still decides membership, including strict endpoints and coupled constraints.
-function vgFieldSampleBoxes(domain,box){
+function vgFieldSampleBoxes(domain,box,axes){
  if(!domain)return [box];
  const fixed=vgCoords(0,0);
  const boxes=[];
  for(const group of domain.groups){
   const clipped=box.map(range=>range.slice());
   const tighten=(axis,limit,side)=>{
-   const index=vgSpatialLimitAxis(axis,limit);
+   const index=vgSpatialLimitAxis(axis,limit,axes);
    if(index<0)return;
    const value=evaluate(limit,fixed);
    if(side===0)clipped[index][0]=Math.max(clipped[index][0],value);
@@ -7110,13 +7482,14 @@ function vgSceneVolumes(plottable,box){
   const alpha=region?vgClampSize(entry.regionOpacity,.65,0,1):entryAlpha(entry);
   if(!alpha)continue;
   try{
-   const domain=region||entry._vgDomain,boxes=vgFieldSampleBoxes(domain,box);
+   const domain=region||entry._vgDomain;
+   const boxes=region?.parametric?[box.map(([a,b],i)=>[Math.max(a,region.box[i][0]),Math.min(b,region.box[i][1])])].filter(r=>r.every(([a,b])=>a<b)):vgFieldSampleBoxes(domain,box);
    if(!boxes.length)continue;
    const ast=region?c(1):checkVariables(compiled(entry.text));
    const scale=region?[1,1]:vgVolumeTransfer(ast,entry,boxes);
    if(!scale[0])continue;
    const colors=region?[hexRgb(entry.color),hexRgb(entry.color)]:[hexRgb(entryFieldColor(entry,-1)),hexRgb(entryFieldColor(entry,1))];
-   volumes.push({ast,scale,boxes,domain,region,uniformBox:!!region&&vgUniformRegionBox(region),alpha,colors});
+   volumes.push({ast,scale,boxes,domain,region,uniformBox:!!region&&!region.parametric&&vgUniformRegionBox(region),alpha,colors});
   }catch{}
  }
  return volumes;
@@ -7156,7 +7529,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
     let sigma=0,rr=0,gg=0,bb=0;
     for(const v of volumes){
      const p=vgCoords(x,y,z);
-     if(v.domain&&!v.domain.test(p).included)continue;
+     if(v.region?.parametric?!v.region.contains(x,y,z):v.domain&&!v.domain.test(p).included)continue;
      const val=v.region?1:bounded(v.ast,p,1e20);
      if(!Number.isFinite(val))continue;
      const sign=val<0?0:1,strength=Math.min(1,Math.abs(val)/v.scale[sign]);
@@ -7197,7 +7570,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
 // Real WebGL 2 fragment-shader ray marcher. The existing safe expression AST is
 // compiled to GLSL (never eval'd), while ordinary surfaces/vectors generate a
 // depth/color texture for correct front-to-back volume compositing.
-const gpuRenderer={canvas:null,gl:null,program:null,key:'',uniforms:null,error:'',depthUpload:null,depthWidth:0,depthHeight:0};
+const gpuRenderer={canvas:null,gl:null,program:null,key:'',uniforms:null,error:'',depthUpload:null,depthWidth:0,depthHeight:0,mappedTextures:[]};
 function gpuNumber(n){if(!Number.isFinite(n))throw Error('Non-finite shader constant');if(n===0)return '0.0';let x=Number(n).toPrecision(10);return x.includes('.')||/[eE]/.test(x)?x:x+'.0'}
 function glslPower(base,exponent,constant){
  const a='('+base+')',b='('+exponent+')',invalid='uintBitsToFloat(0x7fc00000u)';
@@ -7313,10 +7686,19 @@ function ensureGPU(){
 function installGPUProgram(volumes){
  const g=gpuRenderer,gl=ensureGPU(),params=new Map();
  const uniformBox=volumes.length===1&&volumes[0].uniformBox;
- const terms=uniformBox?[]:volumes.map(v=>({value:glslExpression(v.ast,params),includes:glslDomain(v.domain,params),uniformRegion:!!v.region}));
+ const terms=uniformBox?[]:volumes.map((v,i)=>{
+  if(v.region?.parametric){
+   const min='uMapMin'+i,max='uMapMax'+i,voxels='uMapVoxels'+i;
+   const includes='all(greaterThanEqual(p,'+min+'))&&all(lessThan(p,'+max+'))&&texture('+voxels+', (p-'+min+')/('+max+'-'+min+')).r>0.0';
+   return {includes,uniformRegion:true,mapped:[min,max,voxels]};
+  }
+  return {value:glslExpression(v.ast,params),includes:glslDomain(v.domain,params),uniformRegion:!!v.region};
+ });
  const key=JSON.stringify([uniformBox,terms,[...params]]);
  if(g.program&&key===g.key)return;
- const uniforms=[...params].map(([name,u])=>'uniform float '+u+';').join('\n');
+ const uniforms=[...params.values()].map(u=>'uniform float '+u+';').join('\n');
+ const mappedUniforms=terms.filter(t=>t.mapped).map(({mapped:[min,max,voxels]})=>
+  'uniform vec3 '+min+','+max+';uniform highp sampler3D '+voxels+';').join('\n');
  const code=terms.map(({value,includes,uniformRegion},i)=>uniformRegion?`if(${includes}){
     sigma+=uFieldAlpha${i};weighted+=uFieldAlpha${i}*uFieldPositive${i};
    }`:`if(${includes}){
@@ -7342,6 +7724,7 @@ function installGPUProgram(volumes){
  uniform int uSteps;
  uniform sampler2D uDepthTex,uSceneTex;
  ${uniforms}
+ ${mappedUniforms}
  out vec4 outColor;
  bool rayBox(vec3 o,vec3 d,vec3 lower,vec3 upper,out float nearT,out float farT){
   nearT=-1.0e20;farT=1.0e20;
@@ -7418,11 +7801,30 @@ function installGPUProgram(volumes){
  }
  if(g.program)gl.deleteProgram(g.program);g.program=program;g.key=key;g.params=[...params];
  g.locations={};
- for(const name of ['uSize','uCanvas','uPan','uHalf','uBMin','uBMax','uSampleMin','uSampleMax','uClipSamples','uAngles','uUnit','uCameraDistance','uOpacity','uThreshold','uTime','uSteps','uDepthTex','uSceneTex','uNegative','uPositive',...volumes.flatMap((_,i)=>['uFieldNegative'+i,'uFieldPositive'+i,'uFieldAlpha'+i,'uFieldScale'+i]),...params.values()])g.locations[name]=gl.getUniformLocation(program,name);
+ for(const name of ['uSize','uCanvas','uPan','uHalf','uBMin','uBMax','uSampleMin','uSampleMax','uClipSamples','uAngles','uUnit','uCameraDistance','uOpacity','uThreshold','uTime','uSteps','uDepthTex','uSceneTex','uNegative','uPositive',...volumes.flatMap((_,i)=>['uFieldNegative'+i,'uFieldPositive'+i,'uFieldAlpha'+i,'uFieldScale'+i]),...terms.flatMap(t=>t.mapped??[]),...params.values()])g.locations[name]=gl.getUniformLocation(program,name);
  gl.useProgram(program);gl.uniform1i(g.locations.uDepthTex,0);gl.uniform1i(g.locations.uSceneTex,1);
 }
 function drawEmptyVolumeScene(plottable){return 0;} // Exact no-op: zero-valued volumes cannot alter pixels.
 
+function vgBindMappedVolume(gl,g,region,slot){
+ const unit=slot+2,target=gl.TEXTURE_3D;
+ const texture=g.mappedTextures[slot]??={object:gl.createTexture()};
+ gl.activeTexture(gl.TEXTURE0+unit);
+ gl.bindTexture(target,texture.object);
+ if(texture.region!==region){
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_R,gl.CLAMP_TO_EDGE);
+  const {size,filled}=region;
+  gl.texImage3D(target,0,gl.R8,size,size,size,0,gl.RED,gl.UNSIGNED_BYTE,filled);
+  texture.region=region;
+ }
+ gl.uniform1i(g.locations['uMapVoxels'+slot],unit);
+ gl.uniform3fv(g.locations['uMapMin'+slot],region.box.map(([a])=>a));
+ gl.uniform3fv(g.locations['uMapMax'+slot],region.box.map(([,b])=>b));
+}
 function drawVolumeSceneGPU(plottable,surfaceFrames){
  const gl=ensureGPU(),g=gpuRenderer;
  // Match the physical display resolution for crisp vector/surface depth edges.
@@ -7467,6 +7869,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  gl.uniform3fv(U['uFieldPositive'+i],volumes[i].colors[1].map(n=>n/255));
  gl.uniform1f(U['uFieldAlpha'+i],volumes[i].alpha);
  gl.uniform2fv(U['uFieldScale'+i],volumes[i].scale);
+ if(volumes[i].region?.parametric)vgBindMappedVolume(gl,g,volumes[i].region,i);
  }
  gl.uniform1i(U.uSteps,Math.min(128,Math.max(12,cloudDensity*2)));
  for(const [name,u] of g.params)gl.uniform1f(U[u],scalarVals[name]);
@@ -8024,8 +8427,13 @@ function draw(fullDetail=false){
  for(let e of active){try{
   const kind=resolvedKind(e),d=vgSplitDomain(e.text);
   if(kind.startsWith('inequality'))plottable.push({entry:e,kind,region:vgRegion(e.text)});
-  else plottable.push({entry:d.domain?{...e,text:d.base,_vgDomain:vgPredicate(d.domain)}:e,kind});
- }catch{}}
+  else{
+   const entry=d.domain?{...e,text:d.base,_vgDomain:vgPredicate(d.domain,vgParametricAxes(sourceDefinition(d.base))??[])}:e;
+   const parametric=kind==='parametricSurface'||kind==='parametricSolid';
+   const model=parametric&&mode==='3d'?vgParametricModel(entry,kind):null;
+   plottable.push({entry,kind,model,region:model?.region});
+  }
+ }catch(ex){report(e,ex)}}
  let legend=false,legendRange=0;
  if(mode==='2d'){
   gpuStatus='';
@@ -8064,11 +8472,12 @@ function draw(fullDetail=false){
   const labelsOnGPU=vgCanUseGPULabels(plottable);
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
-  for(const {entry:e,kind,region} of plottable){try{
+  for(const {entry:e,kind,region,model} of plottable){try{
    const extruded=(kind==='func2'||kind==='implicit2')&&extends3D(e);
    const isSurface=kind==='surface'||kind==='scalar2'||kind==='implicit3'||extruded;
    let frames;
-   if(region)frames=vgInequalityFrames(e,region);
+   if(model)frames=vgParametricFrames(e,model);
+   else if(region)frames=vgInequalityFrames(e,region);
    else if(isSurface&&entryAlpha(e)>0)frames=[{mesh:surfaceMesh(e,kind,surfacesOnGPU,true),material:e}];
    else continue;
    surfaceFrames.set(e,frames);
@@ -8085,7 +8494,7 @@ function draw(fullDetail=false){
   for(let {entry:e,kind} of plottable){try{
    if(kind==='func2'&&!extends3D(e))withGPU('lines',()=>draw2Func(e,true));
    else if(kind==='implicit2'&&!extends3D(e))withGPU('lines',()=>drawImplicit2(e,kind,true));
-   else if(kind==='curve3')withGPU('lines',()=>sampleCurve(e,true));
+   else if(kind==='curve3'||kind==='curve2')withGPU('lines',()=>sampleCurve(e,true));
    else if(kind==='vector3')withGPU('vectors',()=>drawVec(e,true,false));
    else if(kind==='field3')withGPU('vectors',()=>drawVec(e,true,true));
    else if(kind==='field2')withGPU('vectors',()=>drawVec(e,true,true,true));
