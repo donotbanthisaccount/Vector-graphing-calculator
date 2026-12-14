@@ -1263,7 +1263,10 @@ function storeVectorDefinition(def){
 }
 function vgVectorDefinition(name){return name.startsWith('vghat_')?hatVectorDefs.get(name.slice(6)):vectorDefs.get(name)}
 let vgDefinitionSignature=null;
+// A line integral binds its own coordinates, so all samples of a graph share it.
+const vgLineValues=new Map();
 function rebuildDefinitions(){
+ vgLineValues.clear();
  scalarDefs=new Map();vectorDefs=new Map();hatVectorDefs=new Map();pointDefs=new Map();userFunctions=new Map();scalarVals=Object.create(null);
  const fixedOrigin={name:'O',args:[],rhs:'(0,0,0)',kind:'constant',id:null};pointDefs.set('O',fixedOrigin);vectorDefs.set('O',fixedOrigin);
  for(const entry of [...expressions,...constants]){if(!entry.text||!entry.text.trim())continue;let def=sourceDefinition(entry.text);if(!def||def.name==='O')continue;
@@ -1290,6 +1293,7 @@ function rebuildDefinitions(){
   }finally{resolving.delete(n)}
  };
  for(let n of scalarDefs.keys())try{get(n)}catch(e){scalarVals[n]=NaN}
+ vgLineValues.clear(); // Discard results obtained while resolving constants.
  // Parsed expressions depend on identifier names and expanded definitions.
  // Unrelated edits do not invalidate every cached graph.
  const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent,d.domain])));
@@ -1628,7 +1632,7 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
   const endpoints=()=>{const A=evalVector(low,{}),B=evalVector(high,{});return [A,B.map((x,i)=>x-A[i])]};path=t=>{const [A,D]=endpoints();return A.map((x,i)=>x+t*D[i])};velocity=()=>endpoints()[1];
  }
  const key=JSON.stringify(['line',low,high,body,differential,domainKey,parameter]);
- const source=registerScalarOp(key,[],()=>{
+ const integrate=()=>{
   // A bare z can refer to a unique height graph along a planar named curve.
   // Space curves still use their own z coordinate, and ds measures the given path.
   let scalar;
@@ -1650,6 +1654,18 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
    if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);
    return scalar(p)*(coordinate<0?Math.hypot(...v):v[coordinate]);
   },from,to),0);
+ };
+ const source=registerScalarOp(key,[],()=>{
+  const saved=vgLineValues.get(key);
+  if(saved&&saved.time===frameTime&&saved.mode===mode){
+   if(saved.error)throw saved.error;
+   return saved.value;
+  }
+  const result={time:frameTime,mode};
+  try{result.value=integrate()}catch(error){result.error=error}
+  vgLineValues.set(key,result);
+  if(result.error)throw result.error;
+  return result.value;
  });
  const bounds=parameter?ranges.singleInterval:['0','1'];
  if(bounds&&!work&&!(differential==='s'&&parameter&&integrand.trim()==='z')){
@@ -4825,12 +4841,31 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    if(parameter&&!def)fail();
    const path=def?vectorMath.vector(def.rhs,new Map([[axis,v(axis)]])):vectorMath.vector(low).map((x,i)=>
     add(x,mul(v(axis),sub(end[i],x))));
+   // For circular motion the two squared velocity components sum to
+   // (radius * angular speed)^2. Keep the remaining affine slope for helices.
+   const circular=[];
    const velocity=path.map(component=>{
+    const factors=[];flattenProduct(component,factors);
+    const trig=factors.find(q=>(isCall(q,'sin')||isCall(q,'cos'))&&variableSet(q).has(axis));
+    if(trig){
+     if(coordinate>=0)fail();
+     factors.splice(factors.indexOf(trig),1);
+     if(factors.some(q=>variableSet(q).has(axis)))fail();
+     const angle=trig.args[0], [,rate,degreeTwo]=quadratic(angle,axis);
+     if(!isInt(degreeTwo,0))fail();
+     const radius=factors.reduce(mul,N(1));
+     circular.push({angle,radius,fn:trig.s});
+     return circular.length===1?mul(radius,rate):N(0);
+    }
     const [,slope,curve]=quadratic(component,axis);
     if(!isInt(curve,0))fail();
     const value=symbolic(slope);
     return renderedRational(value)||slope;
    });
+   if(circular.length){
+    const [a,b]=circular;
+    if(circular.length!==2||a.fn===b.fn||!same(a.angle,b.angle)||!same(a.radius,b.radius))fail();
+   }
    const differential=coordinate<0?vectorMath.norm(velocity):velocity[coordinate];
    const env=new Map([['t',v(axis)],...path.map((component,i)=>['xyz'[i],component])]);
    const expr=bindVectorScalar(compiled(integrand),env);
@@ -5003,13 +5038,39 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const ratio=isInt(rate,0)?div(offset,linear):div(slope,rate);
     return mul(ratio,div(pow(base,argument),call('ln',base)));
    }
+   // Reduce sin(u) cos(u) to sin(2u)/2, then integrate an affine
+   // coefficient times sine or cosine by parts.
+   function trigProduct(q){
+    const factors=[];flattenProduct(q,factors);
+    const trig=factors.filter(f=>(isCall(f,'sin')||isCall(f,'cos'))&&depends(f));
+    if(!trig.length)return null;
+    let angle=trig[0].args[0];
+    const rest=factors.filter(f=>!trig.includes(f));
+    if(trig.length>1){
+     if(trig.length!==2||trig[0].s===trig[1].s||!same(angle,trig[1].args[0]))fail();
+     angle=mul(N(2),angle);
+    }
+    const sine=trig.length===2||trig[0].s==='sin';
+    const {m}=slope(angle),[linear,offset]=affine(rest.reduce(mul,N(1)));
+    const A=renderedRational(symbolic(linear))||linear,B=renderedRational(symbolic(offset))||offset;
+    const sin=call('sin',angle),cos=call('cos',angle);
+    const denominator=mul(N(trig.length),pow(m,N(2)));
+    if(isInt(B,0)){
+     const phase=mul(m,X);
+     const body=sine?sub(sin,mul(phase,cos)):add(mul(phase,sin),cos);
+     return mul(div(A,denominator),body);
+    }
+    const weight=add(mul(A,X),B);
+    const first=mul(m, mul(weight,sine?cos:sin)),second=mul(A,sine?sin:cos);
+    return div(sine?sub(second,first):add(first,second),denominator);
+   }
    function primitive(q){
     tick();
     if(!depends(q)){constant(q);return mul(q,X);}
     if(q.k==='v'&&q.s===axis)return div(pow(X,N(2)),N(2));
     if(q.k==='o'){
      if(q.s==='+'||q.s==='-')return op(q.s,primitive(q.a),primitive(q.b));
-     if(q.s==='*'){if(!depends(q.a)){constant(q.a);return mul(q.a,primitive(q.b));}if(!depends(q.b)){constant(q.b);return mul(primitive(q.a),q.b);}return exponentialSubstitution(q);}
+     if(q.s==='*'){if(!depends(q.a)){constant(q.a);return mul(q.a,primitive(q.b));}if(!depends(q.b)){constant(q.b);return mul(primitive(q.a),q.b);}return trigProduct(q)??exponentialSubstitution(q);}
      if(q.s==='/'){if(!depends(q.b)){if(constant(q.b).approx===0)bad();return div(primitive(q.a),q.b);}if(!depends(q.a)){constant(q.a);return mul(q.a,powerRule(q.b,-1,1));}}
      if(q.s==='^'){
       if(!depends(q.b)){const [n,d]=ratParts(q.b);return powerRule(q.a,n,d);}

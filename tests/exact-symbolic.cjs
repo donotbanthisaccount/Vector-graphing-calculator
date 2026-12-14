@@ -57,6 +57,23 @@ check('curved path retains the numerical fallback',vgExactScalar(compiled('\\int
 check('quadratic exponential substitution also works in an ordinary integral',parity(vgExactScalar(compiled('integral(t*exp(6*t^2),t,0,1)'))?.approx,Math.expm1(6)/12));
 check('nonproportional multiplier retains the numerical fallback',vgExactScalar(compiled('integral((t+1)*exp(t^2),t,0,1)'))===null);
 expressions=[];rebuildDefinitions();
+const helix={id:1,text:'\\vec{r}(t)=\\langle 3\\cos(t),3\\sin(t),t/2\\rangle\\forall t\\in(0,1)'};
+expressions=[helix];rebuildDefinitions();
+const ds='\\int_{\\vec{r}}^{}xyzds',expectedHelix=9*Math.sqrt(37)/32*(Math.sin(2)-2*Math.cos(2));
+const graph=compiled(ds+'+y'),originalQuadrature=vgQuadrature;
+let integrations=0;
+try{
+ vgQuadrature=(...args)=>{integrations++;return originalQuadrature(...args)};
+ for(const y of [-1,0,2,5])check('free y stays outside the integral',parity(evaluate(graph,{y}),expectedHelix+y));
+ check('surface samples reuse the definite integral',integrations===1);
+}finally{vgQuadrature=originalQuadrature}
+for(const factor of [false,true]){
+ const answer=vgExactScalar(compiled(ds),factor);
+ check('helix has an exact result',answer?.latex.includes('\\sqrt{37}')&&answer.latex.includes('\\sin')&&answer.latex.includes('\\cos')&&parity(answer.approx,expectedHelix));
+}
+helix.text=helix.text.replace('3\\cos','2\\cos');rebuildDefinitions();
+check('elliptical path has variable speed',vgExactScalar(compiled(ds))===null&&!parity(evaluate(graph,{y:0}),expectedHelix));
+expressions=[];rebuildDefinitions();
 const examples=[
  ['\\int_{2}^{3}\\cos x dx','\\sin\\left(3\\right)-\\sin\\left(2\\right)'],
  ['integral(cos(x),x,2,3)','\\sin\\left(3\\right)-\\sin\\left(2\\right)'],
