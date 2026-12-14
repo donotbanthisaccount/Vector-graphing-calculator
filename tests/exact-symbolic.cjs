@@ -80,6 +80,12 @@ for(const [source,want] of [[dx,helixX],[dy,helixY],[ds.replace('xyzds','xdz'),1
   check('exact coordinate integral '+source,result?.latex.includes('\\sin')&&parity(result.approx,want));
  }
 }
+for(const [tail,want] of [['+zdy',helixX+helixY],['-zdy+xdz',helixX-helixY+1.5*Math.sin(1)],['+(z+1)dy',helixX+helixY+3*Math.sin(1)]]){
+ const form=compiled(dx+tail);
+ check('coordinate sum '+tail,parity(evaluate(form,{}),want));
+ if(tail==='+zdy')check('exact sum of coordinate terms',parity(vgExactScalar(form,true)?.approx,want));
+}
+check('outside variable after differential sum',parity(evaluate(compiled(dx+'+zdy+y'),{y:7}),helixX+helixY+7));
 helix.text=helix.text.replace('3\\cos','2\\cos');rebuildDefinitions();
 check('elliptical path has variable speed',vgExactScalar(compiled(ds))===null&&!parity(evaluate(graph,{y:0}),expectedHelix));
 expressions=[];rebuildDefinitions();

@@ -1553,7 +1553,25 @@ function vgReadBigOperator(s,start,externalDomain){
  if(low===null)throw Error('Enter the integral bounds');
  const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
  const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
- if(vectorBound)return {text:vgLineIntegralSource(low,high,body,axis,externalDomain),end};
+ if(vectorBound){
+  const first=vgLineIntegralSource(low,high,body,axis,externalDomain);
+  let text=first;
+  // A following signed term belongs to this path only if it carries
+  // its own differential. Leave ordinary sums and new integrals outside.
+  while(/^[xyzs]$/.test(axis)){
+   const sign=/^\s*([+−-])\s*/.exec(s.slice(end));
+   if(!sign)break;
+   const start=end+sign[0].length;
+   if(/^\\(?:int|sum|prod|lim)\b/.test(s.slice(start)))break;
+   const term=vgOperatorBody(s,start,externalDomain);
+   const cleanTerm=term.body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d').trim();
+   const part=/^(.+?)d\s*([xyzs])$/.exec(cleanTerm);
+   if(!part||scalarDefs.has(cleanTerm))break;
+   text+=(sign[1]==='+'?'+':'-')+vgLineIntegralSource(low,high,part[1].trim(),part[2],externalDomain);
+   end=term.end;
+  }
+  return {text:text===first?first:'('+text+')',end};
+ }
  if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
  return {text:'integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')',end};
 }
@@ -4413,7 +4431,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const canonical=vgExactCanonical(ast,false,factor)||(factor?vgExactCanonical(ast):null);
   if(!ast||canonical?.undefined||canonical&&(!factor||canonical.factored))return canonical;
   const factorRational=factor&&ast.k!=='exactvector';
-  let budget=ast.k==='exactvector'?1600:320;
+  let budget=ast.k==='exactvector'?1600:320,lineAllowance=4;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
   const tick=()=>{if(--budget<0)fail()};
@@ -4835,6 +4853,8 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    fail();
   }
   function exactLineIntegral(a,meta){
+   // Allow each term of a differential sum its own bounded symbolic work.
+   if(lineAllowance>0){lineAllowance--;budget+=320;}
    const {name,parameter,low,high,integrand,bounds,coordinate}=meta, axis=parameter||'t';
    const def=parameter&&vgVectorDefinition(name);
    const end=parameter?null:vectorMath.vector(high);
