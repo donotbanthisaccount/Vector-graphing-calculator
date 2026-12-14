@@ -681,7 +681,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 
 </div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced</summary>
 
-<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
+<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label><span>3D field rotation</span><select id="fieldOrbit"><option value="cached">Cached arrows</option><option value="stock">Original</option><option value="shader">Shader</option><option value="cached shader">Cache + shader</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
 <p class="render-settings-help"><strong>Auto</strong> uses Canvas in 2D and WebGL 2 in 3D. <strong>Canvas</strong> draws through the browser’s drawing API. <strong>WebGL 2</strong> uses graphics acceleration and falls back to Canvas when needed.</p>
 </details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><button class="help-restore" id="expandHelp" type="button" title="Expand graph panel" aria-label="Expand graph panel" aria-controls="graphHelp" hidden>+</button><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
 </div>
@@ -6989,7 +6989,17 @@ function vectorArrows(entry,is3,field,field2D=false){
 }
 function drawVec(e,is3,field,field2D=false){
  const project=is3?project3:project2;
- for(const [a,b,original=[]] of vectorArrows(e,is3,field,field2D)){
+ const key=is3&&field&&fieldOrbitMode.includes('cached')?JSON.stringify([e.text,e._vgDomain?.source,field2D,e.extend3d,fieldEntryDensity(e),fieldGridMode,fieldLengthMode,fieldFixedFraction,fieldRelativeFraction,vectorLengthScale,offscreenVectors,offscreenArrowheads,frameTime,vgDefinitionSignature,pan,scale,span,axisZoom]):null;
+ let arrows=key&&fieldCache.get(key);
+ if(!arrows){
+  arrows=vectorArrows(e,is3,field,field2D);
+  if(key){
+   if(fieldCache.size>=16)fieldCache.delete(fieldCache.keys().next().value);
+   fieldCache.set(key,arrows);
+  }
+ }
+ if(is3&&field&&arrows.length&&gpuCapture&&offscreenArrowheads&&allowShader&&arrowProgram&&fieldOrbitMode.includes('shader'))return shaderArrows(e,arrows);
+ for(const [a,b,original=[]] of arrows){
   const from=project(...a),to=project(...b);
   const color=entryRGBA(e),width=vgLineWeight(e,field?1.6:3);
   arrow(from,to,color,width,...original.map(p=>project(...p)));if(!field)dot(from,color,3);
@@ -7893,6 +7903,99 @@ function drawVolumeScene(plottable,surfaceFrames){
 // GPU geometry painter. Mathematical sampling stays on the CPU; WebGL 2 handles
 // full-resolution triangle, stroke, arrow, point and grid rasterization.
 // Keeping this scene independent of the volume pass makes f(x,y,z)=0 a true no-op.
+let allowShader=false;let fieldOrbitMode='cached', fieldCache=new Map(), batch=null, arrowProgram=null, arrowSource;
+function prepareArrows(gl,compile,fragment){
+ const program=gl.createProgram();
+ for(const [type,source] of [[gl.VERTEX_SHADER,arrowSource],[gl.FRAGMENT_SHADER,fragment]]){
+  const shader=compile(type,source);
+  gl.attachShader(program,shader);gl.deleteShader(shader);
+ }
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const vao=gl.createVertexArray(),vbo=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+ for(const [name,offset] of [['tail',0],['tip',12]]){
+  const loc=gl.getAttribLocation(program,name);
+  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,offset);
+  gl.vertexAttribDivisor(loc,1);
+ }
+ const names=['uViewport','uRotation','uCamera','ink','weight','uStrokePass','uPeel','uOpaqueDepth','uPreviousDepth','uGrid'];
+ arrowProgram={program,vao,vbo,U:Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(program,n)]))};
+}
+function shaderArrows(e,arrows){
+ // Only a single field with clipped arrowheads uses this instanced pass.
+ const gl=gpuGeometry.gl;
+ if(arrowProgram.loaded!==arrows){
+  const data=new Float32Array(arrows.length*6);
+  let i=0;
+  for(const [a,b] of arrows)for(const v of [a,b]){
+   data[i++]=(v[0]-pan.x)/viewHalf('x');
+   data[i++]=(v[1]-pan.y)/viewHalf('y');
+   data[i++]=(v[2]-pan.z)/viewHalf('z');
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,arrowProgram.vbo);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+  arrowProgram.loaded=arrows;
+ }
+ batch={count:arrows.length,ink:gpuGeometry.rgba(entryRGBA(e)),weight:vgLineWeight(e,1.6)};
+}
+function drawArrows(gl,pass){
+ const {vao,program,U}=arrowProgram;
+ gl.useProgram(program);gl.bindVertexArray(vao);
+ gl.uniform2f(U.uViewport,CW,CH);
+ gl.uniform4f(U.uRotation,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
+ gl.uniform2f(U.uCamera,unit(),cameraDistance);
+ gl.uniform4fv(U.ink,batch.ink);gl.uniform1f(U.weight,batch.weight);
+ gl.uniform1i(U.uStrokePass,pass);gl.uniform1i(U.uPeel,0);
+ gl.uniform1i(U.uOpaqueDepth,1);gl.uniform1i(U.uPreviousDepth,2);
+ gl.drawArraysInstanced(gl.TRIANGLES,0,18,batch.count);
+ gl.useProgram(gpuGeometry.program);gl.bindVertexArray(gpuGeometry.vao);
+}
+
+arrowSource=`#version 300 es
+precision highp float;
+in vec3 tail;
+in vec3 tip;
+uniform vec2 uViewport;
+uniform vec4 uRotation;
+uniform vec2 uCamera;
+uniform vec4 ink;
+uniform float weight;
+out vec4 vColor;
+out float vEdge;
+out float vHalf;
+out vec3 vGrid;
+vec3 project(vec3 v) {
+  float side=-uRotation.x*v.x+uRotation.y*v.y;
+  float depth=uRotation.y*v.x+uRotation.x*v.y;
+  float up=uRotation.z*v.z-uRotation.w*depth;
+  float front=uRotation.z*depth+uRotation.w*v.z;
+  float ray=1.0-front/uCamera.y;
+  return vec3(vec2(side,-up)*uCamera.x/ray,clamp(.5-.5/max(.05,ray),-.98,.98));
+}
+void main(){
+  vec3 a=project(tail), b=project(tip);
+  vec2 delta=b.xy-a.xy;
+  float len=length(delta);
+  int part=gl_VertexID/6;
+  int vertex=gl_VertexID%6;
+  if(part!=0){
+    float s=part==1?-.479425539:.479425539;
+    vec2 head=mat2(.877582562,s,-s,.877582562)*delta/max(len,.00001);
+    a=b;
+    b.xy-=head*min(7.+weight*.8,len*.65);
+    delta=b.xy-a.xy;
+  }
+  float n=length(delta);
+  vHalf=weight*.5;
+  vEdge=(vertex==0||vertex==2||vertex==5?1.:-1.)*(vHalf+1.1);
+  vec3 q=(vertex==2||vertex>=4)?b:a;
+  q.xy+=vec2(-delta.y,delta.x)*vEdge/max(n,.00001);
+  gl_Position=len<.001||n<.001?vec4(2.,2.,0.,1.):vec4(q.xy*vec2(2.,-2.)/uViewport,q.z,1.);
+  vColor=ink;
+  vGrid=vec3(0.);
+}
+`;
 const gpuGeometry={
  canvas:null,gl:null,program:null,vao:null,vbo:null,verts:[],transVerts:[],strokeVerts:[],enabled:false,lastError:'',status:'',failed:false,surfaceBuffers:new Map(),surfaces:[],
  ready(){
@@ -7998,10 +8101,10 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
    this.copyProgram=gl.createProgram();gl.attachShader(this.copyProgram,cv);gl.attachShader(this.copyProgram,cf);gl.linkProgram(this.copyProgram);gl.deleteShader(cv);gl.deleteShader(cf);
    if(!gl.getProgramParameter(this.copyProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(this.copyProgram));
    this.copyImage=gl.getUniformLocation(this.copyProgram,'image');this.copyVao=gl.createVertexArray();this.targets=null;
-   this.status='WebGL 2 geometry';this.failed=false;return true;
+   try{prepareArrows(gl,compile,frag)}catch(err){arrowProgram=null;console.warn(err)}this.status='WebGL 2 geometry';this.failed=false;return true;
   }catch(error){this.lastError=String(error.message||error);this.status='CPU geometry fallback';this.failed=true;console.warn('Geometry GPU fallback:',error);return false}
  },
- resetFrame(){this.verts=[];this.transVerts=[];this.strokeVerts=[];this.surfaces=[];this.enabled=false;},
+ resetFrame(){batch=null;this.verts=[];this.transVerts=[];this.strokeVerts=[];this.surfaces=[];this.enabled=false;},
  queueSurface(mesh,e){
   const alpha=entryAlpha(e)*mesh.opacity;
   if(mesh.polygons.length&&alpha>=.002)this.surfaces.push({mesh,alpha,rgb:hexRgb(e.color).map(v=>v/255)});
@@ -8095,7 +8198,7 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
    const geometry=()=>{gl.useProgram(this.program);gl.bindVertexArray(this.vao);gl.uniform2f(this.uViewport,CW,CH);gl.uniform1i(this.uOpaqueDepth,1);gl.uniform1i(this.uPreviousDepth,2);};
    const clear=(target)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);};
    const normalBlend=()=>{gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);};
-   const render=(pass,start,count)=>{if(count){gl.uniform1i(this.uStrokePass,pass);gl.drawArrays(gl.TRIANGLES,start,count);}};
+   const render=(pass,start,count)=>{if(count){gl.uniform1i(this.uStrokePass,pass);gl.drawArrays(gl.TRIANGLES,start,count);}if(batch&&pass)drawArrows(gl,pass);};
    const copy=(texture)=>{gl.useProgram(this.copyProgram);gl.bindVertexArray(this.copyVao);tex(0,texture);gl.uniform1i(this.copyImage,0);gl.drawArrays(gl.TRIANGLES,0,3);};
    const solidSurfaces=this.surfaces.filter(surface=>surface.alpha>=.99);
    const translucentSurfaces=this.surfaces.filter(surface=>surface.alpha<.99);
@@ -8469,7 +8572,7 @@ function draw(fullDetail=false){
   withGPU('axes',draw3Axes);
   let renderables=[];
   const hasVolume=plottable.some(q=>q.kind==='cloud3'||q.region&&vgClampSize(q.entry.regionOpacity,.65,0,1)>0);
-  const labelsOnGPU=vgCanUseGPULabels(plottable);
+  allowShader=plottable.length===1&&axesOn&&gridLinesOn;const labelsOnGPU=vgCanUseGPULabels(plottable);
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
   for(const {entry:e,kind,region,model} of plottable){try{
@@ -8968,7 +9071,7 @@ $('resetGraphPalette').onclick=()=>{
  showGraphPalette(true);
  saveGraphPalette();
 };
-initial();updateGraphVisibility();setupRenderControls();rebuildDefinitions();installMathKeys();
+$('fieldOrbit').onchange=e=>{fieldOrbitMode=e.target.value;schedule()};initial();updateGraphVisibility();setupRenderControls();rebuildDefinitions();installMathKeys();
 let boundsEditTimer=null;
 for(const a of ['x','y','z'])for(const side of ['min','max']){
  const el=$('bound-'+a+'-'+side);
