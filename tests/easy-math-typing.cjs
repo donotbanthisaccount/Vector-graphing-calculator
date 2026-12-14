@@ -138,6 +138,12 @@ const wholeIntegral='3+\\int_{0}^{1}xdx';
 check('a completed integral stays intact as part of a group',type([')','Tab'],wholeIntegral)==='('+wholeIntegral+')');
 const trueRelation='x\\in 2+3';
 check('a complete membership command still delimits the group',vgBackwardGrouping(trueRelation,trueRelation.length,')').start===5);
+for(const command of ['forall','dot','cross','f']){
+ const vector='\\left\\langle 1,2\\right\\rangle';
+ const typed=type([...command],vector);
+ check('letters after vector keep command boundary '+command,typed.startsWith(vector+' ')&&!rawLatexSyntaxError(typed));
+}
+check('Tab exits after the angle separator',type(['Tab',...'dot'],'\\left\\langle 1,2\\right\\rangle ',16).endsWith('\\rangle \\cdot '));
 const angleRaw='x+2';
 check('a sized grouping preview renders without a mismatched delimiter',
  !rawLatexSyntaxError(mathCursorMarkup(angleRaw,angleRaw.length,true,vgBackwardGrouping(angleRaw,angleRaw.length,'⟩'))));

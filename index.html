@@ -2734,6 +2734,11 @@ function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
+ // A letter adjacent to an angle command would extend the TeX command name.
+ if(/^[A-Za-z]/.test(latex)&&/\\[lr]angle$/.test(input.value.slice(0,start))){
+  latex=' '+latex;cursorOffset++;
+ }
+ if(/\\[lr]angle$/.test(latex)&&/[A-Za-z]/.test(input.value[end]||''))latex+=' ';
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
  const exit=input._easyAuto;
@@ -2986,7 +2991,7 @@ function easyMathStructuralKey(input,key){
   const pairs=easyMathPairs(text);
   const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
   if(sized||closer){
-   const after=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   const after=sized?sized.end+(text[sized.end]===' '?1:0):text[at]===')'?vgUnaryClosePosition(text,at):at+1;
    const end=vgRadicalExit(text,after,pairs);
    input._easyAuto=null;input._easyAccent=null;input._vgGhost=null;
    input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
