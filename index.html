@@ -1263,7 +1263,10 @@ function storeVectorDefinition(def){
 }
 function vgVectorDefinition(name){return name.startsWith('vghat_')?hatVectorDefs.get(name.slice(6)):vectorDefs.get(name)}
 let vgDefinitionSignature=null;
+// A line integral binds its own coordinates, so all samples of a graph share it.
+const vgLineValues=new Map();
 function rebuildDefinitions(){
+ vgLineValues.clear();
  scalarDefs=new Map();vectorDefs=new Map();hatVectorDefs=new Map();pointDefs=new Map();userFunctions=new Map();scalarVals=Object.create(null);
  const fixedOrigin={name:'O',args:[],rhs:'(0,0,0)',kind:'constant',id:null};pointDefs.set('O',fixedOrigin);vectorDefs.set('O',fixedOrigin);
  for(const entry of [...expressions,...constants]){if(!entry.text||!entry.text.trim())continue;let def=sourceDefinition(entry.text);if(!def||def.name==='O')continue;
@@ -1290,6 +1293,7 @@ function rebuildDefinitions(){
   }finally{resolving.delete(n)}
  };
  for(let n of scalarDefs.keys())try{get(n)}catch(e){scalarVals[n]=NaN}
+ vgLineValues.clear(); // Discard results obtained while resolving constants.
  // Parsed expressions depend on identifier names and expanded definitions.
  // Unrelated edits do not invalidate every cached graph.
  const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent,d.domain])));
@@ -1549,7 +1553,25 @@ function vgReadBigOperator(s,start,externalDomain){
  if(low===null)throw Error('Enter the integral bounds');
  const lowerDomain=vgFindForall(low),lowerRef=lowerDomain?low.slice(0,lowerDomain.at).trim():low;
  const vectorBound=vectorOperand(lowerRef)||high&&vectorOperand(high)||/^\s*\([^()]*,/.test(low);
- if(vectorBound)return {text:vgLineIntegralSource(low,high,body,axis,externalDomain),end};
+ if(vectorBound){
+  const first=vgLineIntegralSource(low,high,body,axis,externalDomain);
+  let text=first;
+  // A following signed term belongs to this path only if it carries
+  // its own differential. Leave ordinary sums and new integrals outside.
+  while(/^[xyzs]$/.test(axis)){
+   const sign=/^\s*([+−-])\s*/.exec(s.slice(end));
+   if(!sign)break;
+   const start=end+sign[0].length;
+   if(/^\\(?:int|sum|prod|lim)\b/.test(s.slice(start)))break;
+   const term=vgOperatorBody(s,start,externalDomain);
+   const cleanTerm=term.body.replace(/\\(?:,|;|!|quad|qquad)/g,' ').replace(/\\(?:mathrm|text)\{d\}/g,'d').trim();
+   const part=/^(.+?)d\s*([xyzs])$/.exec(cleanTerm);
+   if(!part||scalarDefs.has(cleanTerm))break;
+   text+=(sign[1]==='+'?'+':'-')+vgLineIntegralSource(low,high,part[1].trim(),part[2],externalDomain);
+   end=term.end;
+  }
+  return {text:text===first?first:'('+text+')',end};
+ }
  if(high===null||!low.trim()||!high.trim())throw Error('Enter both integral bounds');
  return {text:'integral('+vgBigOperators(body)+','+axis+','+vgBigOperators(low)+','+vgBigOperators(high)+')',end};
 }
@@ -1628,7 +1650,7 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
   const endpoints=()=>{const A=evalVector(low,{}),B=evalVector(high,{});return [A,B.map((x,i)=>x-A[i])]};path=t=>{const [A,D]=endpoints();return A.map((x,i)=>x+t*D[i])};velocity=()=>endpoints()[1];
  }
  const key=JSON.stringify(['line',low,high,body,differential,domainKey,parameter]);
- const source=registerScalarOp(key,[],()=>{
+ const integrate=()=>{
   // A bare z can refer to a unique height graph along a planar named curve.
   // Space curves still use their own z coordinate, and ds measures the given path.
   let scalar;
@@ -1650,6 +1672,18 @@ function vgLineIntegralSource(low,high,body,differential,externalDomain=''){
    if(work)return evalVector(integrand,p).reduce((n,x,i)=>n+x*v[i],0);
    return scalar(p)*(coordinate<0?Math.hypot(...v):v[coordinate]);
   },from,to),0);
+ };
+ const source=registerScalarOp(key,[],()=>{
+  const saved=vgLineValues.get(key);
+  if(saved&&saved.time===frameTime&&saved.mode===mode){
+   if(saved.error)throw saved.error;
+   return saved.value;
+  }
+  const result={time:frameTime,mode};
+  try{result.value=integrate()}catch(error){result.error=error}
+  vgLineValues.set(key,result);
+  if(result.error)throw result.error;
+  return result.value;
  });
  const bounds=parameter?ranges.singleInterval:['0','1'];
  if(bounds&&!work&&!(differential==='s'&&parameter&&integrand.trim()==='z')){
@@ -2560,10 +2594,10 @@ function easyCursorStep(source,at,direction){
  const stops=easyCursorPositions(source);
  return direction==='left'?(stops.filter(x=>x<at).at(-1)??0):(stops.find(x=>x>at)??source.length);
 }
-function vgIsScalarNameProduct(source){
- const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...scalarDefs.keys()]);
+function vgIsScalarNameProduct(source,parameters=[]){
+ const allowed=new Set(['x','y','z','t','e','pi','tau','phi',...parameters,...scalarDefs.keys()]);
  try{
-  const tokens=tokenize(source);
+  const tokens=tokenize(source,parameters);
   return tokens.some(q=>q.t==='name')&&tokens.every(q=>q.t==='name'&&allowed.has(q.v)||q.t==='*'||q.t==='end');
  }catch{return false;}
 }
@@ -2600,8 +2634,12 @@ function easyHatSuggestion(source,at){
  if(start>0&&/[A-Za-z_\\]/.test(source[start-1]))return null;
  // The accent is already present when the name is inside \vec{...} or \hat{...}.
  if(/\\(?:vec|hat|widehat|overrightarrow|mathbf|boldsymbol)\s*\{\s*$/.test(source.slice(0,start)))return null;
- if(base.length>1&&/[ijk]$/.test(base)&&!vectorDefs.has(base)&&!hatVectorDefs.has(base)&&
-    !pointDefs.has(base)&&!scalarDefs.has(base)&&!userFunctions.has(base)&&vgIsScalarNameProduct(base.slice(0,-1))){
+ let parameters=[];
+ if(base.length>1&&/[ijk]$/.test(base)){
+  try{parameters=sourceDefinition(source)?.args||[]}catch{}
+ }
+ if(base.length>1&&/[ijk]$/.test(base)&&!parameters.includes(base)&&!vectorDefs.has(base)&&!hatVectorDefs.has(base)&&
+    !pointDefs.has(base)&&!scalarDefs.has(base)&&!userFunctions.has(base)&&vgIsScalarNameProduct(base.slice(0,-1),['u','v',...parameters])){
   start=pos-1;base=base.at(-1);
  }
  const name=base,def=vectorDefs.get(name);
@@ -2696,6 +2734,11 @@ function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
+ // A letter adjacent to an angle command would extend the TeX command name.
+ if(/^[A-Za-z]/.test(latex)&&/\\[lr]angle$/.test(input.value.slice(0,start))){
+  latex=' '+latex;cursorOffset++;
+ }
+ if(/\\[lr]angle$/.test(latex)&&/[A-Za-z]/.test(input.value[end]||''))latex+=' ';
  const ghost=input._vgGhost;if(ghost){if(end<=ghost.start){const delta=latex.length-(end-start);ghost.start+=delta;ghost.end+=delta;}else if(start<ghost.end)input._vgGhost=null;else input._vgGhost=null;}
 
  const exit=input._easyAuto;
@@ -2938,17 +2981,40 @@ function easyAcceptHint(input){
  if(hint.emptyAccent)input._easyAccent={name:hint.accent,start:hint.start,cursor:hint.start+offset};
  return true;
 }
+// Only treat a plain '<' as an opener in operand position. A comparison
+// such as x<2 must stay a comparison, even if a later term contains '>'.
+function vgOpenVector(text,at){
+ const stack=[];
+ for(const m of text.slice(0,at).matchAll(/(?:\\left\s*)?\\langle\b\s*|(?:\\right\s*)?\\rangle\b|[⟨⟩<>(){}\[\]]/g)){
+  const token=m[0];
+  if(token==='<'&& !/(?:^|[=+\-*/(,{\[⟨<]|\\(?:cdot|times))\s*$/.test(text.slice(0,m.index)))continue;
+  if(token==='<'||token==='⟨'||token.includes('\\langle'))stack.push({start:m.index,inner:m.index+token.length});
+  else if('({['.includes(token))stack.push(null);
+  else if(')}]'.includes(token)){
+   while(stack.length&&stack.at(-1))stack.pop();
+   stack.pop();
+  }else if(stack.at(-1))stack.pop();
+ }
+ return stack.at(-1);
+}
+function vgCompleteVector(input,start,inner,at){
+ const left='\\left\\langle ',right='\\right\\rangle ',content=input.value.slice(inner,at);
+ const tex=left+content+right;
+ mathEditorReplace(input,start,at,tex,content?tex.length:left.length);
+ return true;
+}
 function easyMathStructuralKey(input,key){
  if(vgAcceptGrouping(input,key))return true;
  const text=input.value,at=input.selectionStart??text.length,b=input.selectionEnd??at;
  if(at!==b)return false;
  if(key==='Tab'){
+  if(text[at-1]==='<')return vgCompleteVector(input,at-1,at,at);
   if(easyAcceptHint(input))return true;
   const sized=easyMathSizedPairs(text).find(group=>group.closeStart===at);
   const pairs=easyMathPairs(text);
   const closer=(text[at]===')'||text[at]===']')&&pairs.has(at);
   if(sized||closer){
-   const after=sized?sized.end:text[at]===')'?vgUnaryClosePosition(text,at):at+1;
+   const after=sized?sized.end+(text[sized.end]===' '?1:0):text[at]===')'?vgUnaryClosePosition(text,at):at+1;
    const end=vgRadicalExit(text,after,pairs);
    input._easyAuto=null;input._easyAccent=null;input._vgGhost=null;
    input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
@@ -3192,10 +3258,11 @@ function mathEditorShortcut(input,event){
   event.preventDefault();mathEditorReplace(input,a+1,a+1,',',1);return true;
  }
  if(event.key==='>'&&a===b&&a>0&&input.value[a-1]==='-'&&/\\lim_\{[^}]*$/.test(input.value.slice(0,a))){event.preventDefault();mathEditorReplace(input,a-1,a,'\\to ',4);return true;}
- if(event.key==='>'&&a===b&&a>0&&input.value[a-1]==='<'){
-  event.preventDefault();const left='\\left\\langle ',right='\\right\\rangle ';mathEditorReplace(input,a-1,a,left+right,left.length);return true;
- }
  if(event.key==='>'&&a===b&&input.value.slice(a).startsWith('\\right\\rangle')){event.preventDefault();const end=a+'\\right\\rangle'.length+(input.value[a+'\\right\\rangle'.length]===' '?1:0);input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;}
+ if(event.key==='>'&&a===b){
+  const open=vgOpenVector(input.value,a);
+  if(open){event.preventDefault();return vgCompleteVector(input,open.start,open.inner,a);}
+ }
  if(event.key==='|'){
   event.preventDefault();
   const closing=easyMathSizedPairs(input.value).find(q=>q.closeStart===a&&input.value.slice(q.closeStart,q.end)==='\\right|');
@@ -4393,7 +4460,7 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
   const canonical=vgExactCanonical(ast,false,factor)||(factor?vgExactCanonical(ast):null);
   if(!ast||canonical?.undefined||canonical&&(!factor||canonical.factored))return canonical;
   const factorRational=factor&&ast.k!=='exactvector';
-  let budget=ast.k==='exactvector'?1600:320;
+  let budget=ast.k==='exactvector'?1600:320,lineAllowance=4;
   const unsupported=vgExactUnsupported,undefinedValue=vgExactUndefined;
   const fail=()=>{throw unsupported},bad=()=>{throw undefinedValue};
   const tick=()=>{if(--budget<0)fail()};
@@ -4815,24 +4882,56 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
    fail();
   }
   function exactLineIntegral(a,meta){
+   // Allow each term of a differential sum its own bounded symbolic work.
+   if(lineAllowance>0){lineAllowance--;budget+=320;}
    const {name,parameter,low,high,integrand,bounds,coordinate}=meta, axis=parameter||'t';
    const def=parameter&&vgVectorDefinition(name);
    const end=parameter?null:vectorMath.vector(high);
    if(parameter&&!def)fail();
    const path=def?vectorMath.vector(def.rhs,new Map([[axis,v(axis)]])):vectorMath.vector(low).map((x,i)=>
     add(x,mul(v(axis),sub(end[i],x))));
-   const velocity=path.map(component=>{
+   // For circular motion the two squared velocity components sum to
+   // (radius * angular speed)^2. Keep the remaining affine slope for helices.
+   const circular=[];
+   const velocity=path.map((component,index)=>{
+    if(coordinate>=0&&index!==coordinate)return N(0);
+    const factors=[];flattenProduct(component,factors);
+    const trig=factors.find(q=>(isCall(q,'sin')||isCall(q,'cos'))&&variableSet(q).has(axis));
+    if(trig){
+
+     factors.splice(factors.indexOf(trig),1);
+     if(factors.some(q=>variableSet(q).has(axis)))fail();
+     const angle=trig.args[0], [,rate,degreeTwo]=quadratic(angle,axis);
+     if(!isInt(degreeTwo,0))fail();
+     const radius=factors.reduce(mul,N(1));
+     if(coordinate>=0){
+      const speed=mul(radius,rate);
+      return trig.s==='sin'?mul(speed,call('cos',angle)):mul(neg(speed),call('sin',angle));
+     }
+     circular.push({angle,radius,fn:trig.s});
+     return circular.length===1?mul(radius,rate):N(0);
+    }
     const [,slope,curve]=quadratic(component,axis);
-    if(!isInt(curve,0))fail();
+    if(!isInt(curve,0)){
+     if(coordinate<0)fail();
+     return add(slope,mul(mul(N(2),curve),v(axis)));
+    }
     const value=symbolic(slope);
     return renderedRational(value)||slope;
    });
+   if(circular.length){
+    const [a,b]=circular;
+    if(circular.length!==2||a.fn===b.fn||!same(a.angle,b.angle)||!same(a.radius,b.radius))fail();
+   }
    const differential=coordinate<0?vectorMath.norm(velocity):velocity[coordinate];
    const env=new Map([['t',v(axis)],...path.map((component,i)=>['xyz'[i],component])]);
    const expr=bindVectorScalar(compiled(integrand),env);
    const [from,to]=bounds.map(bound=>compiled(bound));
    if(symbolic(from).approx>symbolic(to).approx)fail();
-   const result=symbolic(mul(differential,{k:'integral',variable:axis,expr,low:from,high:to}));
+   // Coordinate integrals include the signed derivative inside the integral.
+   const varying=variableSet(differential).has(axis);
+   const integral={k:'integral',variable:axis,expr:varying?mul(expr,differential):expr,low:from,high:to};
+   const result=symbolic(varying?integral:mul(differential,integral));
    const numeric=evaluate(a,{});
    if(!Number.isFinite(numeric)||Math.abs(numeric-result.approx)>2e-7*Math.max(1,Math.abs(numeric)))fail();
    return result;
@@ -4999,13 +5098,66 @@ document.addEventListener('pointerdown',event=>{if(event.target.closest('.expres
     const ratio=isInt(rate,0)?div(offset,linear):div(slope,rate);
     return mul(ratio,div(pow(base,argument),call('ln',base)));
    }
+   // Product-to-sum for factors sharing an affine angle. Store signed
+   // frequencies until the last step, then combine opposite frequencies.
+   function trigProduct(q){
+    const factors=[];flattenProduct(q,factors);
+    const trig=factors.filter(f=>(isCall(f,'sin')||isCall(f,'cos'))&&depends(f));
+    if(!trig.length)return null;
+    const angle=trig[0].args[0];
+    if(trig.length>6||trig.some(f=>!same(angle,f.args[0])))fail();
+    const rest=factors.filter(f=>!trig.includes(f));
+    const [linear,offset]=affine(rest.reduce(mul,N(1)));
+    const A=renderedRational(symbolic(linear))||linear,B=renderedRational(symbolic(offset))||offset;
+    let sine=false,terms=new Map([[0,1]]);
+    for(const f of trig){
+     const next=new Map(),isSin=f.s==='sin';
+     for(const [n,k] of terms){
+      next.set(n+1,(next.get(n+1)||0)+(isSin&&sine?-k:k));
+      next.set(n-1,(next.get(n-1)||0)+(isSin&&!sine?-k:k));
+     }
+     terms=next;
+     if(isSin)sine=!sine;
+    }
+    const parts=[];
+    for(let n=0;n<=trig.length;n++){
+     const k=n?(terms.get(n)||0)+(sine?-1:1)*(terms.get(-n)||0):sine?0:terms.get(0);
+     if(!k)continue;
+     const body=n?harmonic(n===1?angle:mul(N(n),angle),sine,A,B):
+      add(div(mul(A,pow(X,N(2))),N(2)),mul(B,X));
+     const scale=div(N(k),N(2**trig.length));
+     // Combine signed numeric factors before the formatter extracts common factors.
+     if(body.k==='o'&&body.s==='*'&&!depends(body.a)){
+      const combined=mul(scale,body.a);
+      const value=symbolic(combined);
+      const rational=renderedRational(value);
+      const negative=!!rational&&value.latex.startsWith('-');
+      const magnitude=negative?compiled(value.latex.slice(1)):rational||combined;
+      parts.push({negative,term:mul(magnitude,body.b)});
+     }else parts.push({term:mul(scale,body)});
+    }
+    return parts.reduceRight((sum,{negative,term})=>negative?sub(sum,term):add(sum,term),N(0));
+   }
+   function harmonic(angle,sine,A,B){
+    const {m}=slope(angle);
+    const sin=call('sin',angle),cos=call('cos',angle);
+    const denominator=pow(m,N(2));
+    if(isInt(B,0)){
+     const phase=mul(m,X);
+     const body=sine?sub(sin,mul(phase,cos)):add(mul(phase,sin),cos);
+     return mul(div(A,denominator),body);
+    }
+    const weight=add(mul(A,X),B);
+    const first=mul(m, mul(weight,sine?cos:sin)),second=mul(A,sine?sin:cos);
+    return div(sine?sub(second,first):add(first,second),denominator);
+   }
    function primitive(q){
     tick();
     if(!depends(q)){constant(q);return mul(q,X);}
     if(q.k==='v'&&q.s===axis)return div(pow(X,N(2)),N(2));
     if(q.k==='o'){
      if(q.s==='+'||q.s==='-')return op(q.s,primitive(q.a),primitive(q.b));
-     if(q.s==='*'){if(!depends(q.a)){constant(q.a);return mul(q.a,primitive(q.b));}if(!depends(q.b)){constant(q.b);return mul(primitive(q.a),q.b);}return exponentialSubstitution(q);}
+     if(q.s==='*'){if(!depends(q.a)){constant(q.a);return mul(q.a,primitive(q.b));}if(!depends(q.b)){constant(q.b);return mul(primitive(q.a),q.b);}return trigProduct(q)??exponentialSubstitution(q);}
      if(q.s==='/'){if(!depends(q.b)){if(constant(q.b).approx===0)bad();return div(primitive(q.a),q.b);}if(!depends(q.a)){constant(q.a);return mul(q.a,powerRule(q.b,-1,1));}}
      if(q.s==='^'){
       if(!depends(q.b)){const [n,d]=ratParts(q.b);return powerRule(q.a,n,d);}
@@ -5938,7 +6090,11 @@ function compiledCurveEvaluator(entry){
  function make(text){
   let s=text.trim();
   const terms=splitTopVector(s);
-  if(terms.length>1){const evaluators=terms.map(make);if(evaluators.every(Boolean))return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
+  if(terms.length>1){
+   const evaluators=terms.map(make);
+   // Fall back as a sum instead of treating earlier terms as a scalar coefficient.
+   if(!evaluators.every(Boolean))return null;
+   return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
   let sign=1;while(s[0]==='+'||s[0]==='-'){if(s[0]==='-')sign=-sign;s=s.slice(1).trim()}
   s=stripVectorEnvelope(s);
   const components=splitComponents(s);
@@ -5956,11 +6112,15 @@ function compiledCurveEvaluator(entry){
   }catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
   const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
-  const leadingBasis=/^(VGBASIS_[IJK])\*\s*(.+)$/.exec(s);
-  if(leadingBasis){
+  // A basis vector can have scalar factors on both sides, as in u î cos(v).
+  const product=/^(.*?)(VGBASIS_[IJK])\s*\*\s*(.+)$/.exec(s);
+  if(product){
    try{
-    const scalar=checkVariables(compile(leadingBasis[2]),axes),axis=basis[leadingBasis[1]];
-    return tagged(p=>vecScale(axis,sign*evaluate(scalar,p)),degree(scalar)<=1,leadingBasis[1]!=='VGBASIS_K');
+    const prefix=product[1].trim().replace(/\*$/,'').trim();
+    const factors=(prefix?[prefix,product[3]]:[product[3]]).map(q=>checkVariables(compile(q),axes));
+    const axis=basis[product[2]];
+    return tagged(p=>vecScale(axis,factors.reduce((v,a)=>v*evaluate(a,p),sign)),
+     factors.reduce((n,a)=>n+degree(a),0)<=1,product[2]!=='VGBASIS_K');
    }catch{}
   }
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);

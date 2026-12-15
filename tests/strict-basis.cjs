@@ -34,6 +34,11 @@ check('dot product',evaluate(compiled('\\hat{i}\\cdot\\vec{i}'),coord)===1);
 check('cross product',eq(evalVector('\\hat{i}\\times\\hat{j}',coord),[0,0,1]));
 check('magnitude remains vector',evaluate(compiled('|3\\hat{i}+4\\hat{j}|'),coord)===5);
 check('named vector still works',(()=>{expressions.push({id:4,text:'A=<1,2,3>'});rebuildDefinitions();return eq(evalVector('A',coord),[1,2,3])})());
+const helicoid='\\vec{r}(u,v)=u\\hat{\\imath}\\cos{v}+u\\hat{\\jmath}\\sin{v}+v\\hat{k}';
+for(const [u,v] of [[2,1],[-3,0],[0,2]]){
+ const scope={...coord,u,v},expected=[u*Math.cos(v),u*Math.sin(v),v];
+ check('helicoid with middle basis factors',eq(compiledCurveEvaluator({text:helicoid})(scope),expected));
+}
 return count;
 `;
 const checks=new Function('document',math+'\n'+exact+'\n'+curve+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});

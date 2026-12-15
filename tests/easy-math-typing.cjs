@@ -108,6 +108,9 @@ const basisCircle=type(['i','Tab',...'sint+j','Tab',...'cost'],vectorDefinition)
 check('two right-hand coefficients survive sequential typing',basisCircle===vectorDefinition+'\\hat{\\imath}\\sin{t}+\\hat{\\jmath}\\cos{t}');
 check('two-term basis circle evaluates at quarter turn',JSON.stringify(evalVector(basisCircle,{t:Math.PI/2}))==='[1,0,0]');
 check('coefficient stays outside the suggestion',easyHatSuggestion(vectorDefinition+'ti',vectorDefinition.length+2)?.start===vectorDefinition.length+1);
+check('Tab accents only the final k',type(['u','k','Tab'])==='u\\hat{k}');
+const surfaceHeader='\\vec{r}(a,b)=';
+check('Tab recognizes local coefficients',type(['a','j','Tab'],surfaceHeader)===surfaceHeader+'a\\hat{\\jmath}');
 check('unknown multi-letter identifier gets no hint',easyHatSuggestion('velocityi',9)===null);
 check('no nested hat suggestion inside an existing accent',easyHatSuggestion('\\hat{ti}',7)===null);
 expressions=[{id:1,text:'ti=7'}];rebuildDefinitions();
@@ -135,6 +138,21 @@ const wholeIntegral='3+\\int_{0}^{1}xdx';
 check('a completed integral stays intact as part of a group',type([')','Tab'],wholeIntegral)==='('+wholeIntegral+')');
 const trueRelation='x\\in 2+3';
 check('a complete membership command still delimits the group',vgBackwardGrouping(trueRelation,trueRelation.length,')').start===5);
+for(const command of ['forall','dot','cross','f']){
+ const vector='\\left\\langle 1,2\\right\\rangle';
+ const typed=type([...command],vector);
+ check('letters after vector keep command boundary '+command,typed.startsWith(vector+' ')&&!rawLatexSyntaxError(typed));
+}
+check('Tab exits after the angle separator',type(['Tab',...'dot'],'\\left\\langle 1,2\\right\\rangle ',16).endsWith('\\rangle \\cdot '));
+const pair='\\left\\langle 1,2\\right\\rangle ';
+check('angle Tab places caret between delimiters',type(['<','Tab',...'1,2>'])===pair);
+check('close typed vector after equals',type([...'v=<1,2>'])==='v='+pair);
+check('close a sized opening delimiter',type(['>'],'\\left\\langle 1,2')===pair);
+check('close an unsized opening delimiter',type(['>'],'\\langle 1,2')===pair);
+check('close a Unicode opening delimiter',type(['>'],'⟨1,2')===pair);
+check('a relation stays a relation',type([...'x<2+y>3'])==='x<2+y>3');
+check('inequality shortcuts still work',type([...'x<=2'])==='x\\le 2');
+check('comma inside parentheses is not a vector',type([...'x<f(1,2)>3'])==='x<f(1,2)>3');
 const angleRaw='x+2';
 check('a sized grouping preview renders without a mismatched delimiter',
  !rawLatexSyntaxError(mathCursorMarkup(angleRaw,angleRaw.length,true,vgBackwardGrouping(angleRaw,angleRaw.length,'⟩'))));
