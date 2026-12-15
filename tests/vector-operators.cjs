@@ -120,6 +120,28 @@ for(const {symbol,snippet,offset} of vgVectorOperatorTemplates){
   assert.equal(input.selectionStart,offset+'\\hat{'.length);
  }else assert.equal(input.selectionStart,snippet.length-1);
 }
+// A dot product stays scalar when entered as the right side of an equation.
+const field={id:101,text:'\\vec{F}(x,y)=\\left\\langle -y,x\\right\\rangle'};
+const projection='y=\\vec{F}(x,y)\\cdot \\hat{\\jmath}';
+expressions=[field,{id:102,text:projection},{id:103,text:'G(x,y,z)=<y,z,x+y>'}];
+rebuildDefinitions();
+assert.equal(inferKind(field.text),'field2');
+for(const eq of [projection,'y=\\hat{j}·F(x,y)','y=dot(F(x,y),\\hat{j})','y=<-y,x>⋅\\hat{j}']){
+ assert.equal(inferKind(eq),'func2',eq);
+ assert.equal(E(eq,{x:3}),3);
+ assert.equal(E(eq,{x:-2}),-2);
+}
+assert.equal(inferKind('z=G(x,y,z)·\\hat{k}'),'surface');
+assert.equal(E('z=G(x,y,z)·\\hat{k}',{x:2,y:4}),6);
+assert.equal(inferKind('y=F(x,y)·\\hat{i}'),'implicit2');
+assert.equal(E('F(y,x)·\\hat{i}',{x:2,y:4}),-2);
+assert.equal(inferKind('z=F(x,y)·<1,2>'),'surface');
+assert.equal(E('z=F(x,y)·<1,2>',{x:2,y:5}),-1);
+field.text='F(x,y)=<1/y,x>';rebuildDefinitions();
+assert.equal(inferKind(projection),'implicit2');
+assert.throws(()=>E(projection,{x:1,y:0}),/Invalid vector component/);
+field.text='F(x,y)=<-y,2x>';rebuildDefinitions();
+assert.equal(E(projection,{x:3}),6);
 `;
 new Function('document','window','assert',math+'\n'+editor+'\n'+exact+'\n'+fmt+'\n'+tests)({getElementById:()=>({getContext:()=>({})})},w,assert);
 console.log('Vector component, projection, directional derivative and editor template checks passed.');
