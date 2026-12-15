@@ -1925,6 +1925,33 @@ function vgRewriteMagnitude(raw){
  for(const [a,b,replacement] of edits.reverse())s=s.slice(0,a)+replacement+s.slice(b);
  return s;
 }
+// Expose the selected component to graph classification. For example,
+// <-y,x> dotted with j depends only on x, even when written as F(x,y).
+function vgBasisComponentSource(operands){
+ const basis=['VGBASIS_I','VGBASIS_J','VGBASIS_K'];
+ const side=operands.findIndex(q=>basis.includes(q));
+ if(side<0)return null;
+ const index=basis.indexOf(operands[side]);
+ let target=operands[1-side];
+ const ref=/^([A-Za-z][A-Za-z0-9_]*)(?:\s*\((.*)\))?$/.exec(target);
+ if(ref){
+  const def=vgVectorDefinition(ref[1]);
+  if(!def||def.accent==='hat'||!def.args.every(isAxis))return null;
+  // Substituted arguments and normalized vectors need full evaluation.
+  if(ref[2]!==undefined&&ref[2].replace(/\s/g,'')!==def.args.join(','))return null;
+  target=vectorNotationPlain(def.rhs);
+ }
+ if(!target.startsWith('⟨')||!target.endsWith('⟩'))return null;
+ const parts=splitComponents(target);
+ if(parts.length!==2&&parts.length!==3)return null;
+ // Dropping a singular component could incorrectly fill holes in the field.
+ // Restrict this shortcut to ordinary scalar tuples with no vector operations.
+ if(parts.some(q=>/VGBASIS_|DOT|CROSS|[⟨⟩]/.test(q)))return null;
+ try{
+  if(!parts.every(q=>vgTotalReal(parse(latexPlain(q)))))return null;
+ }catch{return null}
+ return '('+(parts[index]??'0')+')';
+}
 function rewriteScalarNotation(raw){
  let s=vgRewriteScalarVectorCalls(vgRewriteMagnitude(raw));
  // Replace the operator and optional subscript, keeping the user's argument.
@@ -1936,7 +1963,10 @@ function rewriteScalarNotation(raw){
  });
  const eq=topLevelEquality(s);if(eq>=0)return s.slice(0,eq+1)+rewriteScalarNotation(s.slice(eq+1));
  const operands=dotOperands(s);
- if(operands){const axes=[...new Set(operands.flatMap(a=>[...vectorVariableNames(a)]))];const key='dot:'+operands.join('|')+':'+axes.join(',');return registerScalarOp(key,axes,(...values)=>{const p=Object.fromEntries(axes.map((a,i)=>[a,values[i]]));const u=evalVector(operands[0],p),v=evalVector(operands[1],p);return u.reduce((sum,n,i)=>sum+n*v[i],0);},{kind:'dot',operands,axes});}
+ if(operands){
+  const component=vgBasisComponentSource(operands);
+  if(component!==null)return component;
+  const axes=[...new Set(operands.flatMap(a=>[...vectorVariableNames(a)]))];const key='dot:'+operands.join('|')+':'+axes.join(',');return registerScalarOp(key,axes,(...values)=>{const p=Object.fromEntries(axes.map((a,i)=>[a,values[i]]));const u=evalVector(operands[0],p),v=evalVector(operands[1],p);return u.reduce((sum,n,i)=>sum+n*v[i],0);},{kind:'dot',operands,axes});}
  return s;
 }
 
@@ -2016,7 +2046,7 @@ function looksVector(text){
  text=vgRewriteMagnitude(text);
  const rhs=sourceDefinition(text)?.rhs||String(text);if(/^\s*\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(rhs))return false;
  const s=vectorNotationPlain(vgRewriteScalarVectorCalls(text,true));
- if(isScalarVectorNotation(text))return false;
+ if(isScalarVectorNotation(rhs))return false;
  const crossed=topVectorOperator(s,'cross');if((crossed&&crossed.every(vectorOperand))||/\bproj\s*\(|^cross\s*\(/.test(s))return true;
  if(/^([A-Za-z][A-Za-z0-9_]*)\s*\(/.test(s)&&vectorDefs.has(s.match(/^([A-Za-z][A-Za-z0-9_]*)/)[1]))return true;
  if(s.includes('⟨')||s.includes('⟩')||/\b(?:UNIT|VGDERIV|FRAMET|FRAMEN|FRAMEB)\(/.test(s))return true;
