@@ -17,3 +17,28 @@ for(const eye of [[4,4,4],[-4,4,-4],[0,0,4],[0,-4,4]]){
  assert.equal(front.length,[0,4,7,9][eye.filter(Boolean).length]);
  for(const [a,b] of front)assert(a.some((v,i)=>v===b[i]&&v*eye[i]>=1));
 }
+
+// The feather of a blue line covers half of a green surface pixel.
+// Reversing draw order must leave both depth cutoffs intact.
+const sample=new Function('kind','lineDepth','reverse',`
+ const CW=5,CH=5,mode='3d',bounds=()=>[-1,1],entryAlpha=()=>1;
+ const surface={color:"#00ff00"},line={color:'#0000ff'},segment=[[0,1.5,lineDepth],[5,1.5,lineDepth]];
+ const surfaceFrames=new Map([[surface,[{projected:[{p:[[0,0,4],[5,0,4],[5,5,4],[0,5,4]]}],mesh:{opacity:1}}]]]);
+ const entries=[{entry:surface,kind:'surface'},{entry:line,kind}];
+ if(reverse)entries.reverse();
+ const curveSegments=()=>[segment],vectorArrows=()=>[segment],arrowSegments=()=>[segment];
+ const project3=(...p)=>p,vgLineWeight=()=>2,vgPrefersGPU=()=>true,gpuGeometry={failed:false};
+ ${take('function volumeGeometry(','// Scale each sign independently')}
+ ${take('function packVolumeDepth(','function drawVolumeSceneGPU(')}
+ const geo=volumeGeometry(5,5),strokes=volumeStrokes(entries,surfaceFrames,5,5);
+ paintVolumeGeometry(entries,geo,surfaceFrames,false,strokes);
+ const data=new Float32Array(100);
+ packVolumeDepth(data,geo,strokes);
+ return Array.from(data.slice(56,60));
+`);
+for(const kind of ['field2','field3','curve3','vector3']){
+ for(const reverse of [false,true]){
+  assert.deepEqual(sample(kind,2,reverse),[4,2,.5,255]);
+  assert.deepEqual(sample(kind,5,reverse).slice(0,3),[4,0,0]);
+ }
+}

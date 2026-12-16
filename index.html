@@ -7632,7 +7632,9 @@ function rayCube(o,d,box=['x','y','z'].map(bounds)){
 function volumeGeometry(W,H,depth=new Float32Array(W*H)){
  const geo={W,H,depth:depth.fill(Infinity),coverage:new Float32Array(W*H),sx:W/CW,sy:H/CH};
  function pixel(x,y,t,alpha=1){if(x<0||y<0||x>=W||y>=H||!Number.isFinite(t)||!(alpha>0))return;
-  const j=y*W+x;if(t<geo.depth[j]-1e-7){geo.depth[j]=t;geo.coverage[j]=alpha}else if(Math.abs(t-geo.depth[j])<=1e-7)geo.coverage[j]=Math.max(geo.coverage[j],alpha)}
+  const j=y*W+x;if(t<geo.depth[j]-1e-7){geo.depth[j]=t;geo.coverage[j]=alpha;if(geo.colors)geo.colors[j]=geo.color}
+  else if(Math.abs(t-geo.depth[j])<=1e-7&&alpha>geo.coverage[j]){geo.coverage[j]=alpha;if(geo.colors)geo.colors[j]=geo.color}
+ }
  geo.disk=(p,r,alpha=1)=>{
   const cx=p[0]*geo.sx,cy=p[1]*geo.sy;
   for(let y=Math.max(0,Math.floor(cy-r*geo.sy));y<=Math.min(H-1,Math.ceil(cy+r*geo.sy));y++)
@@ -7672,7 +7674,16 @@ function volumeGeometry(W,H,depth=new Float32Array(W*H)){
  };
  return geo;
 }
-function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
+// A partially covered stroke and the surface visible through it stop the fog
+// at different depths. Keep stroke coverage at display resolution even when
+// the CPU renderer samples the cloud on a coarser grid.
+function volumeStrokes(plottable,surfaceFrames,W,H){
+ if(!surfaceFrames.size||!plottable.some(({kind,entry})=>/^(field|vector|curve)[23]$/.test(kind)||((kind==='func2'||kind==='implicit2')&&!extends3D(entry))))return null;
+ const strokes=volumeGeometry(W,H);
+ strokes.colors=new Uint32Array(W*H);
+ return strokes;
+}
+function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true,strokes=geo){
  const X=bounds('x'),Y=bounds('y'),Z=bounds('z');
  for(const {entry:e,kind} of plottable){try{
   const opacity=entryAlpha(e);
@@ -7683,22 +7694,23 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true){
   }
   if(opacity<=0)continue;
   if(kind==='point'){const p=pointFromExpression(e);if(p&&p.coord.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])){const q=project3(...p.coord),r=vgPointSize(e)/2;geo.disk(q,r+1.25,opacity);}}
+  if(strokes.colors)strokes.color=parseInt(e.color.slice(1),16);
   if((kind==='func2'||kind==='implicit2')&&!extends3D(e)){
    const graph=kind==='func2'?vgFunctionGraph(e,true):{segments:vgImplicitSegments(e,kind,true),ends:[]};
    const gpu=vgPrefersGPU('lines','3d')&&!gpuGeometry.failed;
-   for(const [a,b] of graph.segments)geo.segment(a,b,vgLineWeight(e,kind==='func2'?2.5:2.4),opacity,gpu);
-   for(const {q} of graph.ends)geo.disk(q,4.2,opacity);
+   for(const [a,b] of graph.segments)strokes.segment(a,b,vgLineWeight(e,kind==='func2'?2.5:2.4),opacity,gpu);
+   for(const {q} of graph.ends)strokes.disk(q,4.2,opacity);
   }
   if(kind==='curve3'||kind==='curve2'){
-   for(const [a,b] of curveSegments(e,true))geo.segment(a,b,vgLineWeight(e,2.7),opacity,vgPrefersGPU('lines','3d')&&!gpuGeometry.failed);
+   for(const [a,b] of curveSegments(e,true))strokes.segment(a,b,vgLineWeight(e,2.7),opacity,vgPrefersGPU('lines','3d')&&!gpuGeometry.failed);
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
    for(const [a0,b0,original=[]] of vectorArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
     const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
-    for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))geo.segment(p,q,width,opacity,gpu);
-    if(!field)geo.disk(a,3,opacity);
+    for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))strokes.segment(p,q,width,opacity,gpu);
+    if(!field)strokes.disk(a,3,opacity);
    }
 
   }
@@ -7751,23 +7763,41 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
  const ratio=Math.min(1,Math.sqrt(135000/(CW*CH))),W=Math.max(80,Math.round(CW*ratio)),H=Math.max(80,Math.round(CH*ratio));
  const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length)return 0;
- const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames);
+ const strokes=volumeStrokes(plottable,surfaceFrames,canvas.width,canvas.height);
+ const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames,true,strokes??undefined);
  const sampleBounds=vgFieldSampleEnvelope(volumes,xyzBounds);
  const uniformBox=volumes.length===1&&volumes[0].uniformBox?volumes[0]:null;
  const off=document.createElement('canvas');off.width=W;off.height=H;
  const image=off.getContext('2d').createImageData(W,H),rgba=image.data;
  const frontImage=off.getContext('2d').createImageData(W,H),frontRGBA=frontImage.data;
  const writeFog=(arr,i,r,g,b,a)=>{arr[i]=a>0?Math.round(r/a):0;arr[i+1]=a>0?Math.round(g/a):0;arr[i+2]=a>0?Math.round(b/a):0;arr[i+3]=Math.round(a*255)};
+ // Sample a second cutoff on the same rays. Only the fog is low resolution,
+ // so adjacent surface pixels never inherit a stroke's coverage.
+ const strokeDepth=strokes?new Float32Array(W*H).fill(Infinity):null;
+ const between=strokes?new Float32Array(4*W*H):null;
+ const fogCell=id=>Math.floor(Math.floor(id/canvas.width)*H/canvas.height)*W+Math.floor(id%canvas.width*W/canvas.width);
+ if(strokes)for(let id=0;id<strokes.depth.length;id++){
+  if(strokes.coverage[id]>0){
+   const cell=fogCell(id);
+   strokeDepth[cell]=Math.min(strokeDepth[cell],strokes.depth[id]);
+  }
+ }
  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
-  const id=py*W+px,colorIndex=4*id,ray=cameraRay((px+.5)*CW/W,(py+.5)*CH/H),hit=rayCube(ray.o,ray.d,xyzBounds);
+  const id=py*W+px,colorIndex=4*id,depth=geo.depth[id],cutoff=strokeDepth?.[id]??Infinity;
+  const ray=cameraRay((px+.5)*CW/W,(py+.5)*CH/H),hit=rayCube(ray.o,ray.d,xyzBounds);
   const sample=hit&&sampleBounds?rayCube(ray.o,ray.d,sampleBounds):hit;
   let T=1,R=0,G=0,B=0,FR=0,FG=0,FB=0,frontAlpha=0;
   if(sample&&uniformBox){
    const [a,b]=sample,tone=uniformBox.colors[1];
    const density=cloudOpacity*4.8*uniformBox.alpha/Math.max(1e-9,hit[1]-hit[0]);
    T=Math.exp(-density*(b-a));
-   frontAlpha=1-Math.exp(-density*Math.max(0,Math.min(b,geo.depth[id])-a));
+   frontAlpha=1-Math.exp(-density*Math.max(0,Math.min(b,depth)-a));
    R=(1-T)*tone[0];G=(1-T)*tone[1];B=(1-T)*tone[2];
+   if(cutoff<depth){
+    const delta=Math.exp(-density*Math.max(0,Math.min(b,cutoff)-a))-(1-frontAlpha);
+    for(let k=0;k<3;k++)between[colorIndex+k]=delta*tone[k];
+    between[colorIndex+3]=delta;
+   }
    FR=frontAlpha*tone[0];FG=frontAlpha*tone[1];FB=frontAlpha*tone[2];
   }else if(sample){
    const [a,b]=sample,fullLength=hit[1]-hit[0];
@@ -7791,7 +7821,14 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
     // reduce discretization error, not make an arbitrarily darker cloud.
     const opticalDensity=cloudOpacity*4.8*sigma*dt/Math.max(1e-9,fullLength),alpha=1-Math.exp(-opticalDensity),weight=T*alpha;
     const red=weight*rr/sigma,green=weight*gg/sigma,blue=weight*bb/sigma;
-    R+=red;G+=green;B+=blue;if(t<=geo.depth[id]){FR+=red;FG+=green;FB+=blue;frontAlpha+=weight;}T*=(1-alpha);
+    R+=red;G+=green;B+=blue;
+    if(t<=depth){
+     FR+=red;FG+=green;FB+=blue;frontAlpha+=weight;
+     if(t>cutoff){
+      between[colorIndex]+=red;between[colorIndex+1]+=green;between[colorIndex+2]+=blue;between[colorIndex+3]+=weight;
+     }
+    }
+    T*=(1-alpha);
     if(T<.005)break;
    }
   }
@@ -7807,9 +7844,17 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
   const A=pixels[i+3]/255,F=Math.min(all[i+3],front[i+3])/255,V=all[i+3]/255;
   const outA=V+A*(1-V);
   if(outA<=0)continue;
-  // Premultiplied front + transmitted geometry + transmitted back fog.
-  // Where A=0 this is exactly the full fog, regardless of depth-mask errors.
-  for(let k=0;k<3;k++)pixels[i+k]=Math.round((all[i+k]*V*(1-A)+front[i+k]*F*A+pixels[i+k]*A*(1-F))/outA);
+  const id=i/4,c=strokes?Math.min(A,strokes.coverage[id]):0;
+  const cell=c>0?fogCell(id):0;
+  const visible=c>0&&strokes.depth[id]<geo.depth[cell];
+  for(let k=0;k<3;k++){
+   let rgb=all[i+k]*V*(1-A)+front[i+k]*F*A+pixels[i+k]*A*(1-F);
+   if(visible){
+    const ink=(strokes.colors[id]>>(16-8*k))&255;
+    rgb+=c*(between[4*cell+3]*ink-between[4*cell+k]);
+   }
+   pixels[i+k]=Math.round(rgb/outA);
+  }
   pixels[i+3]=Math.round(outA*255);
  }
  ctx.putImageData(scene,0,0);
@@ -7971,7 +8016,7 @@ function installGPUProgram(volumes){
  uniform vec3 uNegative,uPositive;
  ${volumes.map((_,i)=>'uniform vec3 uFieldNegative'+i+',uFieldPositive'+i+';uniform float uFieldAlpha'+i+';uniform vec2 uFieldScale'+i+';').join('\n')}
  uniform int uSteps;
- uniform sampler2D uDepthTex,uSceneTex;
+ uniform highp sampler2D uDepthTex,uSceneTex;
  ${uniforms}
  ${mappedUniforms}
  out vec4 outColor;
@@ -7999,7 +8044,10 @@ function installGPUProgram(volumes){
   bool hit=rayBox(o,d,uBMin,uBMax,nearT,farT);
   float fullLength=farT-nearT;
   if(hit&&uClipSamples)hit=rayBox(o,d,uSampleMin,uSampleMax,nearT,farT);
-  float geoDepth=texelFetch(uDepthTex,ivec2(pixel.x,screenY),0).r;
+  vec4 mask=texelFetch(uDepthTex,ivec2(pixel.x,screenY),0);
+  float geoDepth=mask.r,strokeDepth=mask.b>0.0?mask.g:geoDepth;
+  float betweenAlpha=0.0;
+  vec3 betweenRGB=vec3(0.0);
   // Integrate the full ray and its foreground part; composite with actual scene alpha.
   float T=1.0,frontAlpha=0.0;
   vec3 rgb=vec3(0.0),frontRGB=vec3(0.0);
@@ -8012,6 +8060,10 @@ function installGPUProgram(volumes){
    frontAlpha=1.0-exp(-density*max(0.0,min(farT,geoDepth)-nearT));
    rgb=(1.0-T)*uFieldPositive0;
    frontRGB=frontAlpha*uFieldPositive0;
+   if(mask.b>0.0){
+    betweenAlpha=exp(-density*max(0.0,min(farT,strokeDepth)-nearT))-(1.0-frontAlpha);
+    betweenRGB=betweenAlpha*uFieldPositive0;
+   }
    `:`
    float last=farT;
    float dt=(farT-nearT)/float(max(uSteps,1));
@@ -8025,7 +8077,12 @@ function installGPUProgram(volumes){
     if(sigma<=0.0000001)continue;
     float alpha=1.0-exp(-uOpacity*4.8*sigma*dt/max(1.0e-7,fullLength));
     float weight=T*alpha;vec3 contribution=weight*weighted/sigma;
-    rgb+=contribution;if(travel<=geoDepth){frontRGB+=contribution;frontAlpha+=weight;}T*=(1.0-alpha);
+    rgb+=contribution;
+    if(travel<=geoDepth){
+     frontRGB+=contribution;frontAlpha+=weight;
+     if(travel>strokeDepth){betweenRGB+=contribution;betweenAlpha+=weight;}
+    }
+    T*=(1.0-alpha);
     if(T<0.005)break;
    }
    `}
@@ -8035,6 +8092,12 @@ function installGPUProgram(volumes){
   vec4 scene=texture(uSceneTex,css/uCanvas);
   float a=scene.a,volumeAlpha=1.0-T;
   vec3 combined=(1.0-a)*rgb+a*frontRGB+(1.0-frontAlpha)*scene.rgb*a;
+  // Undo only the fog between the stroke and the surface for the
+  // fraction actually occupied by ink. Leave the surface fog intact.
+  if(mask.b>0.0){
+   vec3 ink=mod(floor(mask.a/vec3(65536.0,256.0,1.0)),256.0)/255.0;
+   combined+=min(a,mask.b)*(betweenAlpha*ink-betweenRGB);
+  }
   float alpha=volumeAlpha+a*(1.0-volumeAlpha);
   outColor=vec4(alpha>0.0?clamp(combined/alpha,0.0,1.0):vec3(0.0),clamp(alpha,0.0,1.0));
  }
@@ -8074,6 +8137,19 @@ function vgBindMappedVolume(gl,g,region,slot){
  gl.uniform3fv(g.locations['uMapMin'+slot],region.box.map(([a])=>a));
  gl.uniform3fv(g.locations['uMapMax'+slot],region.box.map(([,b])=>b));
 }
+function packVolumeDepth(data,geo,strokes){
+ // R32F for simple scenes. Mixed scenes also carry stroke depth, coverage
+ // and a 24-bit RGB integer (exactly representable in a float).
+ for(let i=0;i<geo.depth.length;i++){
+  const surface=geo.depth[i],d=Math.min(1e20,surface);
+  if(!strokes){data[i]=d;continue;}
+  const j=4*i,line=strokes.depth[i];
+  data[j]=Math.min(line,d);data[j+2]=0;
+  if(line<surface&&Number.isFinite(surface)){
+   data[j]=surface;data[j+1]=line;data[j+2]=strokes.coverage[i];data[j+3]=strokes.colors[i];
+  }
+ }
+}
 function drawVolumeSceneGPU(plottable,surfaceFrames){
  const gl=ensureGPU(),g=gpuRenderer;
  // Match the physical display resolution for crisp vector/surface depth edges.
@@ -8084,17 +8160,20 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  if(!volumes.length)return drawEmptyVolumeScene(plottable);
  if(volumes.length>8)throw Error('GPU renderer supports up to eight simultaneous volumes');
  installGPUProgram(volumes);
- if(g.depthUpload?.length!==W*H)g.depthUpload=new Float32Array(W*H);
+ const strokes=volumeStrokes(plottable,surfaceFrames,W,H);
+ const size=W*H*(strokes?4:1);
+ if(g.depthUpload?.length!==size)g.depthUpload=new Float32Array(size);
  const depth=g.depthUpload;
- paintVolumeGeometry(plottable,volumeGeometry(W,H,depth),surfaceFrames);
- for(let i=0;i<depth.length;i++)if(!Number.isFinite(depth[i]))depth[i]=1e20;
+ const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H,strokes?undefined:depth),surfaceFrames,true,strokes??undefined);
+ packVolumeDepth(depth,geo,strokes);
  if(g.canvas.width!==W||g.canvas.height!==H){g.canvas.width=W;g.canvas.height=H;}
  gl.viewport(0,0,W,H);gl.useProgram(g.program);gl.bindVertexArray(g.vao);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,g.depthTex);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
- const resizeDepth=g.depthWidth!==W||g.depthHeight!==H;
- if(resizeDepth)gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,W,H,0,gl.RED,gl.FLOAT,depth);
- else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RED,gl.FLOAT,depth);
+ const format=strokes?gl.RGBA:gl.RED;
+ const resizeDepth=g.depthWidth!==W||g.depthHeight!==H||g.depthFormat!==format;
+ if(resizeDepth)gl.texImage2D(gl.TEXTURE_2D,0,strokes?gl.RGBA32F:gl.R32F,W,H,0,format,gl.FLOAT,depth);
+ else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,format,gl.FLOAT,depth);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,g.colorTex);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -8124,7 +8203,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  for(const [name,u] of g.params)gl.uniform1f(U[u],scalarVals[name]);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.flush();
  const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL 2 error 0x'+error.toString(16));
- if(resizeDepth){g.depthWidth=W;g.depthHeight=H;}
+ if(resizeDepth){g.depthWidth=W;g.depthHeight=H;g.depthFormat=format;}
  ctx.save();ctx.clearRect(0,0,CW,CH);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.canvas,0,0,CW,CH);ctx.restore();
  return vgVolumeLegendRange(volumes);
 }
