@@ -587,6 +587,13 @@ body:is(.theme-light,.custom-ink) .sidebar :is(.brand h1,.brand .chip,.sectionti
 body:is(.theme-light,.custom-ink) .sidebar-reopen,
 body:is(.theme-light,.custom-ink) .sidebar-reopen kbd{color:var(--sidebar-ink,var(--text))}
 body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.info .dimension-toggle button){color:var(--text)}
+/* Keep unfinished expressions editable without expanding the sidebar. */
+.math-error{white-space:pre;overflow:auto;max-width:100%;max-height:3.5em}
+.expr :is(.math-live,.math-view).math-error{font:14px/1.5 ui-monospace,monospace;white-space:pre}
+.math-error mark{background:#498cff55;color:inherit}
+.expr.editing[data-editor-mode="latex"] .math-live.math-error{display:none}
+.expr :is(.exprerror,.graph-row-error,.math-editor-error){overflow-wrap:anywhere;max-height:3.6em;overflow:auto}
+.expr.editing[data-editor-mode="latex"]:has(.math-editor-error:not([hidden])) :is(.exprerror,.graph-row-error){display:none}
 </style></head>
 <body class="dark-ui">
 <div class="app">
@@ -2294,9 +2301,12 @@ function vgDisplayFractions(latex){
  let out='';for(let i=0;i<latex.length;){if(latex.startsWith('\\frac',i)&&!/[a-zA-Z]/.test(latex[i+5]||'')){let p=i+5;while(/\s/.test(latex[p]||''))p++;const a=group(latex,p);if(a){p=a.end;while(/\s/.test(latex[p]||''))p++;const b=group(latex,p);if(b){out+=(isSingle(a.content)&&isSingle(b.content)?'\\frac':'\\dfrac')+'{'+vgDisplayFractions(a.content)+'}{'+vgDisplayFractions(b.content)+'}';i=b.end;continue;}}}out+=latex[i++];}return out;
 }
 function typeset(node,latex){
- node.textContent='';if(!latex)return;
- try{window.katex.render(vgDisplayFractions(latex).replace(/([^\s{])\s*\\forall(?![A-Za-z])/g,'$1\\;\\forall').replace(/\\(sum|prod)(?![A-Za-z]|\\limits)/g,'\\$1\\limits'),node,{throwOnError:true,strict:'ignore',trust:false,output:'html'});}catch(e){node.textContent='⚠ '+e.message.slice(0,90);node.classList.add('math-error');return}
- node.classList.remove('math-error');
+ node.textContent='';node.classList.remove('math-error');if(!latex)return;
+ try{window.katex.render(vgDisplayFractions(latex).replace(/([^\s{])\s*\\forall(?![A-Za-z])/g,'$1\\;\\forall').replace(/\\(sum|prod)(?![A-Za-z]|\\limits)/g,'\\$1\\limits'),node,{throwOnError:true,strict:'ignore',trust:false,output:'html'});}catch{
+  // Never display renderer diagnostics or interpret unrenderable input as HTML.
+  node.textContent=latex;
+  node.classList.add('math-error');
+ }
 }
 
 const kindLabels={value:'Value',parameter:'Variable',vdef:'Vector definition',surface:'Height surface',scalar2:'Scalar field f(x,y)',cloud3:'Volume field f(x,y,z)',implicit3:'Implicit 3D equation',curve3:'Parametric path',parametricSurface:'Parametric surface',parametricSolid:'Parametric solid',vector3:'Vector',field3:'3D vector field',func2:'2D function',implicit2:'Implicit 2D equation',curve2:'Parametric path',vector2:'Vector',field2:'2D vector field'};
@@ -2569,7 +2579,10 @@ easyMathCommands.push(['dot','Dot product','\\cdot ',6],['cross','Cross product'
 function rawLatexSyntaxError(source){
  const text=String(source||'').trim();if(!text)return '';
  try{if(!window.katex)throw Error('Math renderer unavailable');window.katex.renderToString(latexForDisplay(text),{throwOnError:true,strict:'ignore',trust:false});return ''}
- catch(e){return String(e.message||e).slice(0,130)}
+ catch(e){
+  const position=Number.isInteger(e.position)?' at character '+(e.position+1):'';
+  return 'Check LaTeX syntax'+position+'.';
+ }
 }
 // A function command is an atomic word in Easy Math. The insertion point
 // may be before it or in its argument, but never inside \sin / \sinh / etc.
@@ -3670,7 +3683,7 @@ function renderRows(focusId=null,constantMode=false){
    const raw=box.dataset.editorMode==='latex';easyTab.classList.toggle('active',!raw);rawTab.classList.toggle('active',raw);
    easyTab.disabled=!!entry.rawSyntaxError;
    rawError.hidden=!entry.rawSyntaxError;
-   rawError.textContent=entry.rawSyntaxError?'Raw LaTeX cannot be read by the easy editor: '+entry.rawSyntaxError:'';
+   rawError.textContent=entry.rawSyntaxError||'';
    editorStatus.textContent=raw?'':input._vgGrouping?'Tab to group':entry.rawSyntaxError?'Correct LaTeX to return to Auto':'\\ command';
   }
   function setEditorMode(mode){
@@ -3678,6 +3691,8 @@ function renderRows(focusId=null,constantMode=false){
    box.dataset.editorMode=mode;easyCommandOpen=false;commandMenu.hidden=true;updateModes();refresh();
    if(mode==='easy')live.focus();else input.focus();
   }
+  // Older saved rows may contain the renderer's full diagnostic.
+  if(entry.rawSyntaxError)entry.rawSyntaxError=rawLatexSyntaxError(input.value);
   box.dataset.editorMode=!constantMode&&entry.rawSyntaxError?'latex':'easy';
   easyTab.onclick=()=>setEditorMode('easy');rawTab.onclick=()=>setEditorMode('latex');
   function optionsForCommand(){
@@ -3937,6 +3952,17 @@ function renderRows(focusId=null,constantMode=false){
    catch(ex){valueText.setCustomValidity(ex.message);valueText.reportValidity();}
   };
 
+  function showSource(){
+   // Keep selection offsets in the original input, without preview markup.
+   const source=input.value;
+   live.textContent=source;
+   if(document.activeElement!==live)return;
+   const a=input.selectionStart,b=input.selectionEnd;
+   const marker=document.createElement(a===b?'span':'mark');
+   if(a===b)marker.className='math-easy-caret';
+   else marker.textContent=source.slice(a,b);
+   live.replaceChildren(source.slice(0,a),marker,source.slice(b));
+  }
   let refresh=()=>{
    const savedScroll=live.scrollLeft;
    typeset(view,presentation(entry));
@@ -3955,6 +3981,7 @@ function renderRows(focusId=null,constantMode=false){
      typeset(live,current);
      if(live.classList.contains('math-error'))typeset(live,preview);else animateEasyCaret(live);}
    }else typeset(live,preview);
+   if(live.classList.contains('math-error'))showSource();
    if(input._vgGhost&&document.activeElement===live){const g=input._vgGhost,marker=live.querySelector('.math-easy-caret');if(marker){const r=marker.getBoundingClientRect(),math=live.querySelector('.katex')?.getBoundingClientRect();const gpos=input.selectionStart===g.start?null:geometry().find(q=>q.pos===g.start);const target=gpos&&math?{left:math.left+gpos.x,top:math.top+gpos.y,bottom:math.top+gpos.y+gpos.h}:r;let best=null,dist=Infinity;for(const el of live.querySelectorAll('.katex-html .mclose')){const q=el.getBoundingClientRect(),d=Math.abs(q.left-target.left)+Math.abs((q.top+q.bottom-target.top-target.bottom)/2);if(d<dist){dist=d;best=el}}if(best&&dist<40)best.style.opacity='.33';}}
    live.scrollLeft=savedScroll;
    const caret=document.activeElement===live&&live.querySelector('.math-easy-caret');
@@ -3978,6 +4005,17 @@ function renderRows(focusId=null,constantMode=false){
   let geometryCache=null,dragAnchor=null;
   function geometry(){const size=getComputedStyle(live).fontSize;if(!geometryCache||geometryCache.source!==input.value||geometryCache.size!==size){geometryCache={source:input.value,size,points:easyProbePositions(live,input.value)}}return geometryCache.points}
   function positionAt(event){
+   if(live.classList.contains('math-error')){
+    const range=document.createRange();
+    range.selectNodeContents(live);
+    // Locate the nearest visible insertion point in the plain source.
+    const hit=document.caretPositionFromPoint?.(event.clientX,event.clientY);
+    const point=hit?null:document.caretRangeFromPoint?.(event.clientX,event.clientY);
+    const node=hit?.offsetNode??point?.startContainer;
+    if(!node||!live.contains(node))return input.value.length;
+    range.setEnd(node,hit?.offset??point.startOffset);
+    return easyCursorSnap(input.value,range.toString().length);
+   }
    const math=live.querySelector('.katex');if(!math)return input.value.length;
    const rect=math.getBoundingClientRect(),x=event.mathX??event.clientX-rect.left,y=event.mathY??event.clientY-rect.top;
    const points=geometry();if(!points.length)return input.value.length;
