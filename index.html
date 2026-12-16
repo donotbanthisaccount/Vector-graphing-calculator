@@ -5694,19 +5694,30 @@ function vgAxisGeometry(){
  const names=['x','y','z'],ranges=names.map(bounds),zero=ranges.map(([lo,hi])=>Math.max(lo,Math.min(hi,0)));
  return names.map((name,index)=>{const lo=zero.slice(),hi=zero.slice();lo[index]=ranges[index][0];hi[index]=ranges[index][1];return {name,index,lo,hi,clamped:zero.some((v,i)=>i!==index&&v!==0)}});
 }
-function draw3Axes(){
- // One immutable on-screen cube; only its numeric bounds change on zoom/pan.
- const X=bounds('x'),Y=bounds('y'),Z=bounds('z');
- const corner=(ix,iy,iz)=>project3(X[ix],Y[iy],Z[iz]);
+// An edge on either camera-facing face is at the entry to the box.
+// Draw it after volume compositing so coincident geometry cannot cover it.
+function drawCubeEdges(front){
+ const box=['x','y','z'].map(bounds),eye=cameraRay(CW/2,CH/2).o;
+ const facing=(axis,side)=>side?eye[axis]>=box[axis][1]:eye[axis]<=box[axis][0];
+ const color=graphLineColor('cube',darkGraph?1:.62);
  ctx.save();
- for(let i=0;i<2;i++)for(let j=0;j<2;j++){
-  for(const axis of [0,1,2]){
-   const u=[i,j,0],v=[i,j,0];if(axis===0){u[0]=0;v[0]=1;u[1]=i;v[1]=i;u[2]=j;v[2]=j;}
-   if(axis===1){u[0]=i;v[0]=i;u[1]=0;v[1]=1;u[2]=j;v[2]=j;}
-   if(axis===2){u[0]=i;v[0]=i;u[1]=j;v[1]=j;u[2]=0;v[2]=1;}
-   const a=corner(...u),b=corner(...v);lineProjected(a,b,graphLineColor('cube',darkGraph?1:.62),1.15);
+ for(let axis=0;axis<3;axis++){
+  const u=(axis+1)%3,v=(axis+2)%3;
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+   if((facing(u,i)||facing(v,j))!==front)continue;
+   const point=[];
+   point[u]=box[u][i];point[v]=box[v][j];point[axis]=box[axis][0];
+   const a=project3(...point);
+   point[axis]=box[axis][1];
+   lineProjected(a,project3(...point),color,1.15,-.00005);
   }
  }
+ ctx.restore();
+}
+function draw3Axes(){
+ const X=bounds('x'),Y=bounds('y'),Z=bounds('z');
+ drawCubeEdges(false);
+ ctx.save();
  // The xy grid follows z=0 while visible; otherwise use the nearest box face.
  const gridZ=Math.max(Z[0],Math.min(Z[1],0));
  const gridColor=graphLineColor('grid',darkGraph ? .28 : .47);
@@ -8840,6 +8851,7 @@ function draw(fullDetail=false){
    legend=legendRange>0;
   }
   drawExtrema(plottable);
+  drawCubeEdges(true);
  }
  runImplicitJob();
  vgPaintPointLabels();
