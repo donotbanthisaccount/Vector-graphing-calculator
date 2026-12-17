@@ -26,7 +26,7 @@ const sample=new Function('kind','lineDepth','reverse',`
  const surfaceFrames=new Map([[surface,[{projected:[{p:[[0,0,4],[5,0,4],[5,5,4],[0,5,4]]}],mesh:{opacity:1}}]]]);
  const entries=[{entry:surface,kind:'surface'},{entry:line,kind}];
  if(reverse)entries.reverse();
- const curveSegments=()=>[segment],vectorArrows=()=>[segment],arrowSegments=()=>[segment];
+ const curveSegments=()=>[segment],vgSceneArrows=()=>[segment],arrowSegments=()=>[segment];
  const project3=(...p)=>p,vgLineWeight=()=>2,vgPrefersGPU=()=>true,gpuGeometry={failed:false};
  ${take('function volumeGeometry(','// Scale each sign independently')}
  ${take('function packVolumeDepth(','function drawVolumeSceneGPU(')}

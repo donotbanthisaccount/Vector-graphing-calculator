@@ -5852,8 +5852,8 @@ function rememberSurfaceMesh(cache,key,mesh){
  cache.set(key,mesh);
  return mesh;
 }
-function heightSurfacePolygons(ast,box,domain){
- const N=quality,[X,Y,Z]=box,dx=(X[1]-X[0])/N,dy=(Y[1]-Y[0])/N,verts=[],polygons=[];
+function heightSurfacePolygons(ast,box,domain,N=quality){
+ const [X,Y,Z]=box,dx=(X[1]-X[0])/N,dy=(Y[1]-Y[0])/N,verts=[],polygons=[];
  for(let j=0;j<=N;j++){const row=[],y=Y[0]+j*dy;for(let i=0;i<=N;i++){
   const x=X[0]+i*dx,z=bounded(ast,vgCoords(x,y),1e20);row.push(Number.isFinite(z)?[x,y,z]:null);
  }verts.push(row)}
@@ -5907,6 +5907,10 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
  const implicit=kind==='implicit3',extruded=kind==='func2'||kind==='implicit2';
  const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));
  const plane=usePlane&&!domain?clippedSurfacePlane(ast,box,kind):null;
+ if(allowPreview&&!plane&&!domain&&kind!=='implicit2'&&vgNavigating()){
+  const polygons=vgNavigationMesh(e,kind,ast,box);
+  if(polygons)return {polygons,plane:false,gridStyle:implicit||extruded?2:0,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half};
+ }
  let polygons;
  if(plane)polygons=plane.length<3?[]:[{p:plane,shade:implicit?implicitSurfaceShade(plane):1}];
  else if(extruded)polygons=extruded2DPolygons(e,kind,ast).map(p=>({p,shade:1}));
@@ -7043,7 +7047,12 @@ function vgTiledContours(e,kind,contour,domain,view,nx,ny,defer){
  if(defer){
   for(const tile of tiles)cache.wanted.add(tile.key);
   const needed=missing(tiles);
-  if(needed.length>2){
+  // During a pan draw the overlap immediately and queue just the new strips.
+  // A completely cold view still gets the existing coarse preview.
+  if(typeof drag!=='undefined'&&drag&&needed.length&&needed.length<tiles.length){
+   for(const {i,j,key} of needed)cache.pending.set(key,sample(i,j,dx,dy));
+   tiles=tiles.filter(tile=>cache.entries.has(tile.key));
+  }else if(needed.length>2){
    for(const {i,j,key} of needed)cache.pending.set(key,sample(i,j,dx,dy));
    // Keep using the last complete sampling level through small zoom steps.
    const prior=cache.levels.get(source);
@@ -7067,8 +7076,8 @@ function vgTiledContours(e,kind,contour,domain,view,nx,ny,defer){
  return segments;
 }
 function vgRefineContourTiles(){
- // Fill cold tiles in short batches once navigation stops.
- const stop=performance.now()+6;
+ // Yield between batches so new pointer events can replace obsolete work.
+ const stop=performance.now()+(typeof drag!=='undefined'&&drag?2:6);
  for(const [key,create] of vgContourTiles.pending){
   vgContourTile(key,create);
   vgContourTiles.pending.delete(key);
@@ -7190,11 +7199,16 @@ function vectorArrows(entry,is3,field,field2D=false){
  const reach=fieldLengthMode==='actual'?size:size*fraction*vectorLengthScale;
  const positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry),offscreenVectors?reach:0):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}];
  const raw=[];
+ // Parse each field once, using the vector evaluator's general fallback
+ // for notation that cannot be compiled to component expressions.
+ const sample=field?compiledCurveEvaluator(entry):p=>evalVector(entry.text,p);
+ const domain=entry._vgDomain||vgSplitDomain(entry.text).domain;
  const relative=field&&fieldLengthMode==='relative';
  const visibleBounds=relative?axes.map(axis=>plotBounds(axis,is3)):null;
  let maxVisible=0,maxSampled=1e-12;
  for(const pos of positions){try{
-  if(!vgAllows(entry,pos))continue;const vec=evalVector(entry.text,pos),mag=Math.hypot(...vec);
+  if(domain&&!vgAllows(entry,pos))continue;
+  const vec=sample(pos),mag=Math.hypot(...vec);
   if(!Number.isFinite(mag)||mag<=1e-10)continue;
   raw.push({pos,vec,mag});
   if(relative){
@@ -7226,8 +7240,7 @@ function vectorArrows(entry,is3,field,field2D=false){
  }
  return arrows;
 }
-function drawVec(e,is3,field,field2D=false){
- const project=is3?project3:project2;
+function vgSceneArrows(e,is3,field,field2D=false){
  const key=is3&&field&&fieldOrbitMode.includes('cached')?JSON.stringify([e.text,e._vgDomain?.source,field2D,e.extend3d,fieldEntryDensity(e),fieldGridMode,fieldLengthMode,fieldFixedFraction,fieldRelativeFraction,vectorLengthScale,offscreenVectors,offscreenArrowheads,frameTime,vgDefinitionSignature,pan,scale,span,axisZoom]):null;
  let arrows=key&&fieldCache.get(key);
  if(!arrows){
@@ -7237,6 +7250,10 @@ function drawVec(e,is3,field,field2D=false){
    fieldCache.set(key,arrows);
   }
  }
+ return arrows;
+}
+function drawVec(e,is3,field,field2D=false){
+ const project=is3?project3:project2,arrows=vgSceneArrows(e,is3,field,field2D);
  if(is3&&field&&arrows.length&&gpuCapture&&offscreenArrowheads&&allowShader&&arrowProgram&&fieldOrbitMode.includes('shader'))return shaderArrows(e,arrows);
  for(const [a,b,original=[]] of arrows){
   const from=project(...a),to=project(...b);
@@ -7312,6 +7329,94 @@ function extractImplicitSurface(N,B,ast,region=null){
 
 // Use the same evaluator and mesher in the standalone document and its worker.
 // Calculus nodes depend on other graph definitions and use the synchronous path.
+// A drag uses a stable world lattice. Tile coordinates stay fixed while the
+// view moves. Only clipping changes, and the settled mesh is never overwritten.
+const vgNavigationTiles=new WeakMap();
+function vgPreviewScale(){return Math.min(1,Math.sqrt(160000/(CW*CH)));}
+function vgNavigating(){
+ return !!(zoomMotion||drag&&!drag.point&&!drag.extremum);
+}
+function vgBuildTile(type,ast,box,n){
+ if(type==='implicit3')return extractImplicitSurface(n+1,box,ast).map(p=>({p,shade:implicitSurfaceShade(p)}));
+ if(type==='func2'){
+  const [lo,hi]=box[0],points=[];
+  for(let i=0;i<=n;i++){
+   const x=lo+(hi-lo)*i/n;
+   points.push([x,bounded(ast,vgCoords(x,0,0,x),1e30)]);
+  }
+  return points;
+ }
+ return heightSurfacePolygons(ast,[...box,[-Infinity,Infinity]],null,n);
+}
+function vgTilePlan(state,box){
+ const tiles=[{index:[],box:[]}];
+ for(let axis=0;axis<state.step.length;axis++){
+  const start=state.anchor[axis],step=state.step[axis];
+  const a=Math.floor((box[axis][0]-start)/step+1e-10),b=Math.ceil((box[axis][1]-start)/step-1e-10);
+  if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||b<=a||b-a>5)return null;
+  const parents=tiles.splice(0);
+  for(let i=a;i<b;i++)for(const parent of parents){
+   tiles.push({index:[...parent.index,i],box:[...parent.box,[start+i*step,start+(i+1)*step]]});
+  }
+ }
+ return tiles;
+}
+function vgClipNavigationTile(polygons,faces,box,type){
+ if(type==='func2'){
+  const [z,Z]=box[2];
+  for(let i=1;i<faces.length;i++){
+   const segment=clipParametricSegment([...faces[i-1],z],[...faces[i],z],true);
+   if(segment){
+    const [a,b]=segment;
+    polygons.push({p:[a,b,[b[0],b[1],Z],[a[0],a[1],Z]],shade:1});
+   }
+  }
+  return;
+ }
+ for(const face of faces){
+  let p=face.p;
+  for(let axis=0;axis<3&&p.length>=3;axis++){
+   const [lo,hi]=box[axis];
+   let below=false,above=false;
+   for(const v of p){if(v[axis]<lo)below=true;if(v[axis]>hi)above=true;}
+   if(below)p=vgClipTileEdge(p,axis,lo,true);
+   if(above)p=vgClipTileEdge(p,axis,hi,false);
+  }
+  if(p.length>=3)polygons.push(p===face.p?face:{p,shade:face.shade});
+ }
+}
+function vgNavigationMesh(e,type,ast,box){
+ if(implicitJobs.failed||typeof Worker!=='function'||!canMeshInWorker(ast))return null;
+ if(type==='func2'&&!vgContinuousExtrusion(ast))return null;
+ if(!implicitJobs.worker)startImplicitWorker();
+ if(!implicitJobs.worker)return null;
+ const dims=type==='implicit3'?3:type==='func2'?1:2;
+ const n=dims===3?6:dims===2?Math.min(16,Math.ceil(quality/2)):Math.max(40,Math.ceil(quality*1.5));
+ const widths=box.slice(0,dims).map(([a,b])=>b-a);
+ const source=JSON.stringify([e.text,type,quality,frameTime,vgDefinitionSignature]);
+ let state=vgNavigationTiles.get(e);
+ if(!state||state.source!==source||widths.some((w,i)=>w<state.step[i]||w>3*state.step[i])){
+  const anchor=box.slice(0,dims).map(b=>b[0]),step=widths.map(w=>w/2);
+  state={source,anchor,step,tiles:new Map(),prefix:JSON.stringify([source,anchor,step])};
+  vgNavigationTiles.set(e,state);
+ }
+ const plan=vgTilePlan(state,box);
+ if(!plan)return null;
+ const polygons=[],cold=!state.tiles.size;
+ for(const tile of plan){
+  const key=state.prefix+':'+tile.index.join(',');
+  let faces=state.tiles.get(key);
+  // Seed a small complete preview on first use, even on a cold page.
+  if(!faces&&cold)faces=vgBuildTile(type,ast,tile.box,n);
+  if(faces){
+   state.tiles.delete(key);state.tiles.set(key,faces);
+   vgClipNavigationTile(polygons,faces,box,type);
+  }else{
+   implicitJobs.wanted.set(key,{key,signature:vgDefinitionSignature,tile:type,box:tile.box,N:n,ast,time:frameTime,parameters:scalarVals,cache:state.tiles});
+  }
+ }
+ return polygons;
+}
 const implicitJobs={worker:null,failed:false,current:null,wanted:new Map()};
 function canMeshInWorker(ast){
  if(ast.k==='o')return canMeshInWorker(ast.a)&&canMeshInWorker(ast.b);
@@ -7327,7 +7432,7 @@ function failImplicitWorker(){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
@@ -7335,7 +7440,7 @@ let frameTime=0,scalarVals;
 self.onmessage=({data})=>{
  frameTime=data.time;scalarVals=data.parameters;
  const region=data.region?{test:p=>({m:evaluate(data.ast,p)})}:null;
- self.postMessage(extractImplicitSurface(data.N,data.box,data.ast,region));
+ self.postMessage(data.tile?vgBuildTile(data.tile,data.ast,data.box,data.N):extractImplicitSurface(data.N,data.box,data.ast,region));
 };`;
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{implicitJobs.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
@@ -7344,9 +7449,15 @@ self.onmessage=({data})=>{
    implicitJobs.current=null;
    if(!current)return;
    if(current.signature===vgDefinitionSignature&&implicitJobs.wanted.get(current.key)?.signature===current.signature){
-    rememberSurfaceMesh(implicitMeshCache,current.key,mesh);
+    if(current.tile){
+     const cache=implicitJobs.wanted.get(current.key).cache;
+     if(cache.size>=144)cache.delete(cache.keys().next().value);
+     cache.set(current.key,mesh);
+    }else rememberSurfaceMesh(implicitMeshCache,current.key,mesh);
     implicitJobs.wanted.delete(current.key);
-    schedule();
+    // A pointer frame already displays any completed tiles. Avoid a full
+    // redraw per strip while the worker is filling a stationary view.
+    if(!current.tile||!implicitJobs.wanted.size)schedule();
    }
    runImplicitJob();
   };
@@ -7367,7 +7478,8 @@ function runImplicitJob(){
  const next=implicitJobs.wanted.values().next().value;
  if(!next)return;
  implicitJobs.current=next;
- try{implicitJobs.worker.postMessage(next);}catch{failImplicitWorker();}
+ const {cache,...job}=next;
+ try{implicitJobs.worker.postMessage(job);}catch{failImplicitWorker();}
 }
 
 function vgSpatialLimitAxis(axis,limit,axes=['x','y','z']){
@@ -7706,7 +7818,7 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true,stro
   }
   if(['vector3','vector2','field3','field2'].includes(kind)){
    const field=kind.startsWith('field');
-   for(const [a0,b0,original=[]] of vectorArrows(e,true,field,kind==='field2')){
+   for(const [a0,b0,original=[]] of vgSceneArrows(e,true,field,kind==='field2')){
     const a=project3(...a0),b=project3(...b0);
     const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
     for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))strokes.segment(p,q,width,opacity,gpu);
@@ -7760,7 +7872,7 @@ function vgVolumeLegendRange(volumes){
 }
 function drawVolumeSceneCPU(plottable,surfaceFrames){
  // Adaptive framebuffer keeps navigation responsive while still compositing real pixels.
- const ratio=Math.min(1,Math.sqrt(135000/(CW*CH))),W=Math.max(80,Math.round(CW*ratio)),H=Math.max(80,Math.round(CH*ratio));
+ const preview=vgNavigating(),ratio=Math.min(1,Math.sqrt((preview?40000:135000)/(CW*CH))),W=Math.max(80,Math.round(CW*ratio)),H=Math.max(80,Math.round(CH*ratio));
  const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length)return 0;
  const strokes=volumeStrokes(plottable,surfaceFrames,canvas.width,canvas.height);
@@ -7801,7 +7913,7 @@ function drawVolumeSceneCPU(plottable,surfaceFrames){
    FR=frontAlpha*tone[0];FG=frontAlpha*tone[1];FB=frontAlpha*tone[2];
   }else if(sample){
    const [a,b]=sample,fullLength=hit[1]-hit[0];
-   const Ns=Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns;
+   const Ns=preview?12:Math.min(48,Math.max(12,cloudDensity)),dt=(b-a)/Ns;
    for(let j=0;j<Ns;j++){
     const t=a+(j+.5)*dt;if(t>b)break;
     const x=ray.o[0]+t*ray.d[0],y=ray.o[1]+t*ray.d[1],z=ray.o[2]+t*ray.d[2];
@@ -8154,7 +8266,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  const gl=ensureGPU(),g=gpuRenderer;
  // Match the physical display resolution for crisp vector/surface depth edges.
  // Cap the framebuffer so very large / HiDPI monitors remain responsive.
- const gpuScale=Math.min(Math.max(1,dpr),Math.max(1,Math.sqrt(2800000/(CW*CH))));
+ const gpuScale=vgNavigating()?vgPreviewScale():Math.min(Math.max(1,dpr),Math.max(1,Math.sqrt(2800000/(CW*CH))));
  const W=Math.max(80,Math.round(CW*gpuScale)),H=Math.max(80,Math.round(CH*gpuScale));
  const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length)return drawEmptyVolumeScene(plottable);
@@ -8199,7 +8311,7 @@ function drawVolumeSceneGPU(plottable,surfaceFrames){
  gl.uniform2fv(U['uFieldScale'+i],volumes[i].scale);
  if(volumes[i].region?.parametric)vgBindMappedVolume(gl,g,volumes[i].region,i);
  }
- gl.uniform1i(U.uSteps,Math.min(128,Math.max(12,cloudDensity*2)));
+ gl.uniform1i(U.uSteps,vgNavigating()?Math.max(12,Math.min(24,cloudDensity)):Math.min(128,Math.max(12,cloudDensity*2)));
  for(const [name,u] of g.params)gl.uniform1f(U[u],scalarVals[name]);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.flush();
  const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL 2 error 0x'+error.toString(16));
@@ -8506,7 +8618,8 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
   if(!this.ready()){this.resetFrame();return;}
   const gl=this.gl;
   try{
-   const W=Math.max(1,Math.round(CW*dpr)),H=Math.max(1,Math.round(CH*dpr));
+   const resolution=mode==='3d'&&vgNavigating()&&this.surfaces.length?vgPreviewScale():dpr;
+   const W=Math.max(1,Math.round(CW*resolution)),H=Math.max(1,Math.round(CH*resolution));
    if(this.canvas.width!==W||this.canvas.height!==H){this.canvas.width=W;this.canvas.height=H}
    gl.viewport(0,0,W,H);gl.disable(gl.CULL_FACE);
    const opaque=this.verts.length/9,strokes=this.strokeVerts.length/9,transparent=this.transVerts.length/9;
@@ -8551,7 +8664,7 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
     gl.bindFramebuffer(gl.FRAMEBUFFER,acc.fbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     // Front-to-back depth peeling resolves intersecting translucent triangles per pixel.
     // Bound the number of layers to control rendering cost in very dense scenes.
-    const layers=6;
+    const layers=vgNavigating()?3:6;
     for(let i=0;i<layers;i++){
      const current=i%2?b:a,previous=i%2?a:b;
      tex(0,null);tex(1,base.depth);tex(2,i?previous.depth:base.depth);
@@ -8955,10 +9068,14 @@ function schedule(){
   advanceZoom(now);
   draw();
   if(zoomMotion)schedule();
-  else if(!drag&&vgContourTiles.pending.size){
-   if(!vgContourTiles.evictedVisible)vgRefineContourTiles();
-   // A viewport that exceeds the cache still gets a full draw, without a refinement loop.
-   if(vgContourTiles.evictedVisible)draw(true);else schedule();
+  else if(vgContourTiles.pending.size&&(!drag||!vgContourTiles.evictedVisible)){
+   if(vgContourTiles.evictedVisible)draw(true);
+   else if(!vgContourTiles.timer)vgContourTiles.timer=setTimeout(()=>{
+    vgContourTiles.timer=null;
+    if(!vgContourTiles.pending.size||vgContourTiles.evictedVisible)return;
+    vgRefineContourTiles();
+    schedule();
+   },0);
   }
  });
 }
@@ -9210,8 +9327,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
  if(extremum){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,extremum,moved:false};return;}
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button};});
-canvas.addEventListener('pointerup',()=>{if(drag&&mode==='2d')schedule();if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
-canvas.addEventListener('pointercancel',()=>{if(drag&&mode==='2d')schedule();drag=null});
+canvas.addEventListener('pointerup',()=>{if(drag)schedule();if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
+canvas.addEventListener('pointercancel',()=>{if(drag)schedule();drag=null});
 canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointermove',e=>{
