@@ -5,3 +5,5 @@ For bug fixes and new features, identify the underlying cause or shared behavior
 Check for regressions in calculation correctness, expression editing, graph rendering, and performance. Run the full automated regression suite before handing off any code change. For performance-sensitive changes, benchmark the affected workflow against the previous revision under the same conditions and report the results. For bug fixes, reproduce the reported behavior and add or update a regression check when the existing suite would miss it. For editor or rendering fixes, verify the relevant behavior in a browser as well.
 
 Follow [the regression testing guide](docs/regression-testing.md) for the commands. Report what passed and identify any checks you could not run.
+
+After every renderer change, run the browser arrow regression described in docs/regression-testing.md. Check vector shafts and arrowheads over several geometries with a scalar volume present, during navigation and at rest. Verify that arrows remain visible and do not expose halos or cut holes in the fog. Report the renderer paths checked and any unavailable paths.

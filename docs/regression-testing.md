@@ -13,3 +13,13 @@ For a focused check during development, run a script directly, such as `node tes
 For editor and rendering fixes, reproduce the original steps in the app. Use the reported browser when available and match relevant settings such as graph mode, zoom, and renderer. Record which browsers and settings you verified.
 
 For calculation fixes, check known answers and relevant edge cases. For performance-sensitive changes, compare the same expression, viewport, browser, and renderer before and after the change. Measure the affected operation, such as sampling time or frame time, and report the workload and results.
+
+## Vector arrows and volume compositing
+
+For every renderer edit run the following in an environment with Playwright and Chromium. Set `CHROMIUM_PATH` if using a system installation of Chromium.
+
+```sh
+node tests/browser/arrow-halos.cjs
+```
+
+The browser test compares the same camera with and without a blue vector field over a green sine curtain, saddle and sphere in a red scalar volume. It checks that arrows overlap each surface and that adding them does not brighten the green channel by more than ten levels on green-dominant pixels. It covers a held pan and a settled view with WebGL, CPU volume compositing and Canvas geometry. Record whether WebGL ran on hardware or a software implementation. Inspect the reported scene as well when a change could affect arrow shape, colour or occlusion.
