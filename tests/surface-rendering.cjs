@@ -250,18 +250,25 @@ assert.notEqual(surfaceMesh(param,'surface',true),moved);
  var Worker=function(){},zoomMotion=null;
  implicitJobs.worker={};
  drag={button:2};
- for(const [text,kind,initial,added] of [['z=sin(x)+cos(y)','surface',4,2],['y=2sin(x)','func2',2,1],['x^2+y^2+z^2=16','implicit3',8,4]]){
-  pan.x=0;frameTime=0;
+ for(const [text,kind] of [['z=sin(x)+cos(y)','surface'],['y=2sin(x)','func2'],['x^2+y^2+z^2=16','implicit3']]){
+  pan.x=0;frameTime=0;drag=null;quality=42;
   const e=entry(text),preview=()=>surfaceMesh(e,kind,true,true);
+  // Start with the same full mesh the user saw before the first drag.
+  if(kind==='implicit3')implicitSurfaceTriangles(e);
   const first=preview(),state=vgNavigationTiles.get(e),original=new Map(state.tiles);
-  assert.equal(original.size,initial);
+  assert.equal(original.size,1);
+  drag={button:2};
   assert(first.polygons.length>0);
   pan.x=.5;
   const overlap=preview();
   assert(points(overlap).every(inside));
-  assert.equal(implicitJobs.wanted.size,added);
+  assert.equal(implicitJobs.wanted.size,1);
+  assert(points(overlap).length>0);
+  assert(points(overlap).every(p=>p[0]<=bounds('x')[1]-.5+1e-8),'exposed strip stays empty before worker response');
+  if(kind!=='func2')assert(overlap.polygons.some(face=>first.polygons.includes(face)),'reuse original faces');
   for(const [key,job] of implicitJobs.wanted){
    assert(near(job.box[0][0],bounds('x')[1]-.5));
+   assert(job.N[0]<state.cells&&job.N.slice(1).every(n=>n===state.cells));
    job.cache.set(key,vgBuildTile(job.tile,job.ast,job.box,job.N));
   }
   implicitJobs.wanted.clear();

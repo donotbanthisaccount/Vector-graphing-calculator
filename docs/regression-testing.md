@@ -23,3 +23,5 @@ node tests/browser/arrow-halos.cjs
 ```
 
 The browser test compares the same camera with and without a blue vector field over a green sine curtain, saddle and sphere in a red scalar volume. It checks that arrows overlap each surface and that adding them does not brighten the green channel by more than ten levels on green-dominant pixels. It covers a held pan and a settled view with WebGL, CPU volume compositing and Canvas geometry. Record whether WebGL ran on hardware or a software implementation. Inspect the reported scene as well when a change could affect arrow shape, colour or occlusion.
+
+Run `node tests/browser/drag-reuse.cjs` with the same browser setup to hold worker replies across two pans. It checks that the old geometry stays visible, newly exposed space remains empty until the worker responds, and full resolution is retained. It also compares box-aligned arrows after a pan with a fresh evaluation and checks reuse during orbit.
