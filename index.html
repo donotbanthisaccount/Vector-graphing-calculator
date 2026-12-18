@@ -6290,22 +6290,21 @@ function vgCurvePoint(evaluator,domain,value){
 function curveSegments(entry,is3){
  const evalAt=compiledCurveEvaluator(entry),domain=vgParameterDomain(entry,evalAt.vgParameters),pieces=[];
  const box=is3?['x','y','z'].map(axis=>plotBounds(axis,true)):null;
- const key=is3&&JSON.stringify([entry.text,domain?.source,vgDefinitionSignature,frameTime,box,CW,CH,cameraDistance,cubeSize]);
+ // Rotation can reproject the settled world segments while moving. The
+ // final draw always uses the original adaptive test at the final angle.
+ const orbitKey=is3&&JSON.stringify([entry.text,domain?.source,vgDefinitionSignature,frameTime,box,CW,CH,cameraDistance,cubeSize]);
+ const key=vgOffscreen?orbitKey:JSON.stringify([orbitKey,yaw,pitch]);
  const project=p=>is3?project3(...p):project2(p[0],p[1]);
- const projected=segments=>segments.map(([a,b])=>[project(a),project(b)]);
+ const projected=segments=>segments.map(([a,b])=>[project(a),project(b)]).filter(pair=>pair.every(p=>p.every(Number.isFinite)));
  if(is3&&vgCurveMeshes.has(key)){
   const mesh=vgCurveMeshes.get(key);
-  vgVisibleMeshes.curves.set(key,mesh);
+  vgVisibleMeshes.curves.set(orbitKey,mesh);
   return projected(mesh);
  }
- // Measure deviation from each chord in all three normalized dimensions.
- // A bend hidden behind its chord from one angle must survive an orbit.
- const stretch=is3?Math.max(10,Math.min(CW,CH)*cubeSize)*(cameraDistance/(cameraDistance-Math.sqrt(3)))**2:1;
- const metric=is3?p=>box.map(([lo,hi],i)=>2*stretch*(p[i]-lo)/(hi-lo)):project;
  const finish=()=>{
   if(!is3)return pieces;
   if(vgCurveMeshes.size>=Math.max(16,expressions.length+constants.length))vgCurveMeshes.delete(vgCurveMeshes.keys().next().value);
-  vgCurveMeshes.set(key,pieces);vgVisibleMeshes.curves.set(key,pieces);
+  vgCurveMeshes.set(key,pieces);vgVisibleMeshes.curves.set(orbitKey,pieces);
   return projected(pieces);
  };
  const append=(a,b)=>{const clipped=clipParametricSegment(a,b,is3);if(!clipped)return;
@@ -6334,9 +6333,9 @@ function curveSegments(entry,is3){
     const ts=[a,q1,mid,q3,b],ps=ts.map(at),valid=ps.filter(Boolean).length;
     if(!valid)return;
     if(valid===5){
-     const qs=ps.map(metric);
+     const qs=ps.map(project);
      if(qs.every(q=>q.every(Number.isFinite))){
-      const err=Math.max(...qs.slice(1,4).map((q,k)=>Math.hypot(...q.slice(0,is3?3:2).map((v,i)=>v-(qs[0][i]+(qs[4][i]-qs[0][i])*(k+1)/4)))));
+      const err=Math.max(...qs.slice(1,4).map((q,k)=>Math.hypot(q[0]-(qs[0][0]+(qs[4][0]-qs[0][0])*(k+1)/4),q[1]-(qs[0][1]+(qs[4][1]-qs[0][1])*(k+1)/4))));
       if(err<=.85){append(ps[0],ps[4]);return;}
       if(depth>=maxDepth){if(err<=2)append(ps[0],ps[4]);return;}
      }
@@ -7106,13 +7105,34 @@ function vgContourPlan(source,view,dx,dy){
  for(let j=bottom;j<=top;j++)for(let i=left;i<=right;i++)tiles.push({i,j,key:key+'/'+i+'/'+j});
  return tiles;
 }
-function vgTiledContours(e,kind,contour,domain,view,nx,ny,defer){
- if(domain&&!domain.source)return null;
+function vgContourLevel(e,kind,domain,view,nx,ny){
  // Quantize spacing by half octaves so ordinary pans and small zooms share samples.
  const step=length=>2**(Math.round(2*Math.log2(length))/2);
  const [[xmin,xmax],[ymin,ymax]]=view;
- let dx=step((xmax-xmin)/nx),dy=step((ymax-ymin)/ny);
- const source=JSON.stringify([e.text,kind,domain?.source,frameTime]);
+ return {dx:step((xmax-xmin)/nx),dy:step((ymax-ymin)/ny),source:JSON.stringify([e.text,kind,domain?.source,frameTime])};
+}
+function vgContourView([xmin,xmax],[ymin,ymax],pad){
+ const dx=xmax-xmin,dy=ymax-ymin;
+ return [[xmin-pad*dx,xmax+pad*dx],[ymin-pad*dy,ymax+pad*dy]];
+}
+// Reprojecting a warm contour is cheaper than copying a whole bitmap
+// through the worker. A missing tile still takes the background path.
+function vgWarmContours(){
+ if(mode!=='2d')return false;
+ const view=vgContourView(plotBounds('x',false),plotBounds('y',false),.03);
+ const grid=vgImplicitGrid(CW,CH,quality);
+ try{
+  return [...expressions,...constants].every(e=>{
+   if(!e.show||!e.text.trim())return true;
+   if(resolvedKind(e)!=='implicit2'||vgSplitDomain(e.text).domain)return false;
+   const {source,dx,dy}=vgContourLevel(e,'implicit2',null,view,...grid);
+   return vgContourPlan(source,view,dx,dy)?.every(t=>vgContourTiles.entries.has(t.key));
+  });
+ }catch{return false;}
+}
+function vgTiledContours(e,kind,contour,domain,view,nx,ny,defer){
+ if(domain&&!domain.source)return null;
+ let {dx,dy,source}=vgContourLevel(e,kind,domain,view,nx,ny);
  const side=vgContourTileSide,cache=vgContourTiles;
  const sample=(i,j,sx,sy)=>()=>vgExtractContourGrid(contour,side,side,
   k=>(i*side+k+.5)*sx,k=>(j*side+k+.5)*sy,domain);
@@ -7180,7 +7200,7 @@ function vgImplicitSegments(e,kind,is3,defer=false){
  const [nx,ny]=vgImplicitGrid(CW,CH,quality);
  const pad=is3?0:.03,dx=xmax-xmin,dy=ymax-ymin;
  if(!(dx>0&&dy>0))return segments;
- const view=[[xmin-pad*dx,xmax+pad*dx],[ymin-pad*dy,ymax+pad*dy]];
+ const view=vgContourView([xmin,xmax],[ymin,ymax],pad);
  const contour=vgContourSampler(ast,p=>vgCoords(p[0],p[1],0,frameTime));
  const source=vgSplitDomain(e.text).domain;
  const domain=e._vgDomain||(source?vgPredicate(source):null);
@@ -9168,7 +9188,7 @@ function schedule(){
  drawPending=true;
  requestAnimationFrame(now=>{
   advanceZoom(now);
-  if(vgNavigating()&&vgQueueView()){
+  if(vgNavigating()&&!vgWarmContours()&&vgQueueView()){
    drawPending=false;
    if(zoomMotion)schedule();
    return;

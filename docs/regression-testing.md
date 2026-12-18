@@ -27,3 +27,7 @@ The browser test compares the same camera with and without a blue vector field o
 Run `node tests/browser/drag-reuse.cjs` with the same browser setup to hold worker replies across two pans. It checks that the old geometry stays visible, newly exposed space remains empty until the worker responds, and full resolution is retained. It also compares box-aligned arrows after a pan with a fresh evaluation and checks reuse during orbit.
 
 Run `node tests/browser/navigation-worker.cjs` with Playwright and Chromium to compare navigation frames against the full-detail renderer. It checks that the first orbit reuses curve segments, surface grids and vector arrows. It also checks repeat views, rapid camera changes and delayed results after release. The arrow halo test includes the background renderer, the foreground drag path and the settled view.
+
+For zoom performance, run `node tests/browser/zoom-cost.cjs` with the browser setup above. It reports median geometry preparation time over 11 warm trials at three zoom factors. The face counts show why the reused mesh can look coarser until the final full-detail draw. The benchmark excludes worker messaging and rasterization.
+
+Run `node tests/browser/settled-quality.cjs` to check final image quality. Supply an earlier standalone HTML file as the first argument to compare against that build. The test hashes every RGBA byte after navigating to the target camera and compares the result with a direct full-detail render at the same camera.
