@@ -6,7 +6,9 @@ const fs=require('node:fs'),path=require('node:path');
 const current=path.join(__dirname,'../../index.html');
 const field='F(x,y)=<-y,x>',helix='r(t)=<3cos(t),3sin(t),t/2>';
 const fog='f(x,y,z)=sin(x)cos(y)exp(-z^2/9)';
+const integral=String.raw`y=2\int_{0}^{x}\sin^{2}(t)dt`;
 const scenes=[
+ ['integral',[integral]],['integral2d',[integral]],
  ['helix',[helix]],['saddle',['z=(x^2-y^2)/9']],['sphere',['x^2+y^2+z^2=16']],
  ['parametric',['R(u,v)=<v cos u,v sin u,.2u>']],
  ['world',[field]],['box',[field]],['heatmap',['f(x,y)=sin(x)cos(y)']],
@@ -29,7 +31,7 @@ const scenes=[
    const hashes=[];
    for(const [i,page] of pages.entries()){
     await page.evaluate(({name,texts,moving})=>{
-     drag=null;zoomMotion=null;constants=[];mode=['heatmap','contour'].includes(name)?'2d':'3d';
+     drag=null;zoomMotion=null;constants=[];mode=['heatmap','contour','integral2d'].includes(name)?'2d':'3d';
      fieldGridMode=name==='world'?'world':'box';renderModes.volume=name==='cpu'?'cpu':'gpu';
      expressions=texts.map((text,id)=>({text,id:id+1,show:true,color:['#66cbff','#72d8bb','#fa83a9','#ff8888'][id]}));
      rebuildDefinitions();
