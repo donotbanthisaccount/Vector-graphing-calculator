@@ -20,7 +20,8 @@ const fs=require('node:fs'),path=require('node:path');
     rebuildDefinitions();draw();
    },surface);
    await page.waitForFunction(()=>!implicitJobs.current&&!drawPending);
-   for(const renderer of ['gpu','cpu','canvas'])for(const moving of [true,false]){
+   for(const renderer of ['gpu','cpu','canvas'])for(const pass of ['worker','drag','settled']){
+    const moving=pass!=='settled';
     await page.evaluate(({renderer,moving})=>{
      renderModes.volume=renderer==='gpu'?'gpu':'cpu';
      renderModes.vectors=renderModes.surfaces=renderer==='canvas'?'cpu':'gpu';
@@ -30,14 +31,20 @@ const fs=require('node:fs'),path=require('node:path');
      if(moving){pan.x=-.6;draw();}
     },{renderer,moving});
     await page.waitForFunction(()=>!implicitJobs.current&&!drawPending);
-    const result=await page.evaluate(()=>{
-     const capture=visible=>{
-      expressions[0].show=visible;draw();
-      if(previousGraphErrors.size||gpuGeometry.failed)throw Error('Failed to render test scene');
-      return ctx.getImageData(0,0,canvas.width,canvas.height).data;
-     };
+    for(const visible of [false,true]){
+     await page.evaluate(({visible,pass})=>{
+      expressions[0].show=visible;
+      if(pass==='worker')schedule();else draw();
+     },{visible,pass});
+     if(pass==='worker')await page.waitForFunction(()=>vgNavigation.failed||(!drawPending&&!vgNavigation.busy&&vgNavigation.frames.has(vgNavigation.key)));
+     await page.evaluate(visible=>{
+      if(previousGraphErrors.size||gpuGeometry.failed||vgNavigation.failed)throw Error('Failed to render test scene');
+      window[visible?'withArrows':'withoutArrows']=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+     },visible);
+    }
+    const result=await page.evaluate(pass=>{
      // A blue arrow can only reduce the green surface's contribution.
-     const base=capture(false),arrows=capture(true);
+     const base=window.withoutArrows,arrows=window.withArrows;
      let halo=0,blue=0,overlap=0,green=0;
      for(let i=0;i<base.length;i+=4){
       if(arrows[i+2]>base[i+2]+30)blue++;
@@ -46,9 +53,9 @@ const fs=require('node:fs'),path=require('node:path');
       if(arrows[i+1]>base[i+1]+10)halo++;
       if(arrows[i+2]>base[i+2]+30)overlap++;
      }
-     return {halo,blue,overlap,green,status:gpuStatus};
-    });
-    console.log(surface,renderer,moving?'drag':'settled',JSON.stringify(result));
+     return {halo,blue,overlap,green,status:pass==='worker'?vgNavigation.status:gpuStatus};
+    },pass);
+    console.log(surface,renderer,pass,JSON.stringify(result));
     assert.match(result.status,renderer==='gpu'?/WebGL 2 volume/:/CPU volume/);
     assert.equal(result.halo,0,'Adding arrows exposed green surface pixels through the fog');
     assert(result.blue>200&&result.overlap>10&&result.green>500);
