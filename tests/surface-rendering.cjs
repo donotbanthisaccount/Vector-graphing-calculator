@@ -243,6 +243,49 @@ const moved=surfaceMesh(param,'surface',true);
 assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
+
+// The worker queue must contain only the newly exposed strips, even if the
+// pointer stays down while results arrive. Reversing the pan is a cache hit.
+{
+ var Worker=function(){},zoomMotion=null;
+ implicitJobs.worker={};
+ drag={button:2};
+ for(const [text,kind] of [['z=sin(x)+cos(y)','surface'],['y=2sin(x)','func2'],['x^2+y^2+z^2=16','implicit3']]){
+  pan.x=0;frameTime=0;drag=null;quality=42;
+  const e=entry(text),preview=()=>surfaceMesh(e,kind,true,true);
+  // Start with the same full mesh the user saw before the first drag.
+  if(kind==='implicit3')implicitSurfaceTriangles(e);
+  const first=preview(),state=vgNavigationTiles.get(e),original=new Map(state.tiles);
+  assert.equal(original.size,1);
+  drag={button:2};
+  assert(first.polygons.length>0);
+  pan.x=.5;
+  const overlap=preview();
+  assert(points(overlap).every(inside));
+  assert.equal(implicitJobs.wanted.size,1);
+  assert(points(overlap).length>0);
+  assert(points(overlap).every(p=>p[0]<=bounds('x')[1]-.5+1e-8),'exposed strip stays empty before worker response');
+  if(kind!=='func2')assert(overlap.polygons.some(face=>first.polygons.includes(face)),'reuse original faces');
+  for(const [key,job] of implicitJobs.wanted){
+   assert(near(job.box[0][0],bounds('x')[1]-.5));
+   assert(job.N[0]<state.cells&&job.N.slice(1).every(n=>n===state.cells));
+   job.cache.set(key,vgBuildTile(job.tile,job.ast,job.box,job.N));
+  }
+  implicitJobs.wanted.clear();
+  const filled=preview();
+  assert(points(filled).every(inside));
+  if(kind!=='implicit3')assert(near(Math.max(...points(filled).map(p=>p[0])),bounds('x')[1]));
+  pan.x=0;preview();
+  assert.equal(implicitJobs.wanted.size,0);
+  assert([...original].every(([key,value])=>state.tiles.get(key)===value));
+  frameTime=1;preview();
+  assert.notEqual(vgNavigationTiles.get(e),state);
+  drag=null;
+  const settled=preview();
+  assert.equal(preview(),settled);
+  drag={button:2};
+ }
+}
 `;
 new Function('document','assert',[math,projection,surfaces,parametric,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
 console.log('Surface clipping, implicit roots, cloud bounds, inequalities, extrusions, and parametric maps passed.');
