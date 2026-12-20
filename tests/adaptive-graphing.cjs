@@ -204,6 +204,34 @@ check('legend refines an off-grid minimum',Math.abs(interiorRange[0]-3)<1e-10);
 const restrictedRange=vgSampleLegendRange(([x,y])=>x>.32?x+y:NaN,2);
 check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.32)<1e-7&&restrictedRange[1]===2);
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
+// Sampling a composed vector must not re-enter the notation interpreter.
+{
+ const sources=['A(u)=<sin(u)+cos(2u)+sin(3u)/4,cos(u)+sin(2u),u/3>',
+  'B(t)=<cos(t),sin(t),2+cos(t/2)>','P(t)=proj(B(t),A(t))',
+  'F(x,y)=<-y,x>','G(x,y)=<x+y,x-y>'];
+ expressions=sources.map((text,id)=>({text,id}));rebuildDefinitions();
+ const interpreter=evalVector;
+ for(const text of [sources[2],'Q(t)=\\operatorname{proj}_{B(t)}A(2t)',
+   'Q(t)=-proj(A(t),P(t))','Q(t)=A(2t)+B(t)','H(x,y)=proj(F(y,x),G(x,y))']){
+  const fn=compiledCurveEvaluator({text});
+  for(const t of [-1,.5,2]){
+   const p={x:t,y:3,z:0,t},expected=interpreter(text,p);
+   evalVector=()=>{throw Error('Interpreted during sampling '+text)};
+   try{check(text+' matches interpreter',fn(p).every((v,i)=>v===expected[i]))}
+   finally{evalVector=interpreter}
+  }
+ }
+ const before=compiledCurveEvaluator(expressions[2]);
+ expressions[1].text='B(t)=<t,0,0>';rebuildDefinitions();
+ const after=compiledCurveEvaluator(expressions[2]);
+ check('projection invalidated after editing reference',before!==after&&after({t:1})[1]===0);
+ let message='';
+ try{after({t:0})}catch(e){message=e.message}
+ check('zero reference stays undefined',/nonzero/.test(message));
+ expressions=[{id:1,text:'A(t)=proj(<1,2>,A(t))'}];rebuildDefinitions();
+ try{compiledCurveEvaluator(expressions[0])({t:1})}catch(e){message=e.message}
+ check('recursive projection retains diagnostic',/Circular/.test(message));
+}
 return count;
 `;
 const n=new Function('document',prefix+'\n'+curve+'\n'+parameterBounds+'\n'+branches+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});

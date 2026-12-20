@@ -6229,13 +6229,15 @@ function compiledCurveEvaluator(entry){
  const axes=vgParametricAxes(def)??['t'];
  const fixed={x:0,y:0,z:0,t:0,...Object.fromEntries(axes.map(name=>[name,0]))};
  const degree=a=>vgPolynomialDegree(a,axes,fixed);
- const compile=q=>vgCompiledWithParameters(q,axes);
+ const named=new Map();
  const tagged=(fn,affine,zeroZ=false)=>Object.assign(fn,{vgAffine:affine,vgZeroZ:zeroZ});
- function make(text){
+ function make(text,parameters=axes){
+  const compile=q=>vgCompiledWithParameters(q,parameters);
+  const child=q=>make(q,parameters);
   let s=text.trim();
   const terms=splitTopVector(s);
   if(terms.length>1){
-   const evaluators=terms.map(make);
+   const evaluators=terms.map(child);
    // Fall back as a sum instead of treating earlier terms as a scalar coefficient.
    if(!evaluators.every(Boolean))return null;
    return tagged(p=>evaluators.reduce((acc,fn)=>{const v=fn(p);return [acc[0]+v[0],acc[1]+v[1],acc[2]+v[2]]},[0,0,0]),evaluators.every(fn=>fn.vgAffine),evaluators.every(fn=>fn.vgZeroZ));}
@@ -6255,20 +6257,54 @@ function compiledCurveEvaluator(entry){
    return evaluateTuple;
   }catch{return null}}
   const basis={VGBASIS_I:[1,0,0],VGBASIS_J:[0,1,0],VGBASIS_K:[0,0,1]};if(basis[s])return tagged(()=>basis[s].map(x=>sign*x),true,s!=='VGBASIS_K');
-  const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=make(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
+  const unit=/^UNIT\((.+)\)$/.exec(s);if(unit){const ev=child(unit[1]);if(ev)return tagged(p=>vecScale(vecNorm(ev(p)),sign),false,ev.vgZeroZ)}
+  // Compile the two operands independently. Normalizing once per sample
+  // preserves zero-vector errors and avoids expanding a quotient per axis.
+  const projection=/^proj\s*\((.*)\)$/.exec(s);
+  if(projection){
+   const args=splitComponents(projection[1]);
+   if(args.length!==2)return null;
+   const reference=child(args[0]),value=child(args[1]);
+   if(!reference||!value)return null;
+   return tagged(p=>{
+    const direction=vgProjectionDirection(reference(p));
+    return vecScale(direction,sign*vgDot(direction,value(p)));
+   },false);
+  }
+  const call=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(s);
+  const known=call&&vgVectorDefinition(call[1]);
+  if(known&&!frameReference(s)){
+   const args=call[2]===undefined?null:splitComponents(call[2]);
+   if(args&&args.length!==known.args.length)return null;
+   const inputs=args?.map(compile);
+   // Mark in-progress definitions so cycles fall back to evalVector's
+   // normal diagnostic. Only compiled code is shared, never sample values.
+   if(!named.has(known)){
+    named.set(known,null);
+    named.set(known,make(vectorNotationPlain(known.rhs),known.args));
+   }
+   const body=named.get(known);
+   if(!body)return null;
+   return tagged(p=>{
+    const scope=inputs?{...p}:p;
+    if(inputs)inputs.forEach((arg,i)=>scope[known.args[i]]=evaluate(arg,p));
+    const v=body(scope);
+    return vecScale(known.accent==='hat'?vecNorm(v):v,sign);
+   },false);
+  }
   // A basis vector can have scalar factors on both sides, as in u î cos(v).
   const product=/^(.*?)(VGBASIS_[IJK])\s*\*\s*(.+)$/.exec(s);
   if(product){
    try{
     const prefix=product[1].trim().replace(/\*$/,'').trim();
-    const factors=(prefix?[prefix,product[3]]:[product[3]]).map(q=>checkVariables(compile(q),axes));
+    const factors=(prefix?[prefix,product[3]]:[product[3]]).map(q=>checkVariables(compile(q),parameters));
     const axis=basis[product[2]];
     return tagged(p=>vecScale(axis,factors.reduce((v,a)=>v*evaluate(a,p),sign)),
      factors.reduce((n,a)=>n+degree(a),0)<=1,product[2]!=='VGBASIS_K');
    }catch{}
   }
   const implied=/^(.+?)\s*\*?\s*(UNIT\(.+\)|VGBASIS_[IJK])$/.exec(s);
-  if(implied){try{const scalar=compile(implied[1].replace(/\*\s*$/,'')),basisFn=make(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
+  if(implied){try{const scalar=compile(implied[1].replace(/\*\s*$/,'')),basisFn=child(implied[2]);if(basisFn)return tagged(p=>vecScale(basisFn(p),sign*evaluate(scalar,p)),/^VGBASIS_[IJK]$/.test(implied[2])&&degree(scalar)<=1,basisFn.vgZeroZ)}catch{}}
   return null;
  }
  let fn;try{fn=make(source)}catch{}

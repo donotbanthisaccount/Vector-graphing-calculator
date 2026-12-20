@@ -8,6 +8,9 @@ const field='F(x,y)=<-y,x>',helix='r(t)=<3cos(t),3sin(t),t/2>';
 const fog='f(x,y,z)=sin(x)cos(y)exp(-z^2/9)';
 const integral=String.raw`y=2\int_{0}^{x}\sin^{2}(t)dt`;
 const scenes=[
+ ['projection',['A(t)=<sin(t)+cos(2t)+sin(3t)/4,cos(t)+sin(2t)+cos(3t)/3,sin(t/2)+cos(t/3)>',
+  'B(t)=<cos(t)+sin(2t)/2,sin(t)+cos(2t)/3,2+cos(t/2)+sin(3t)/4>','P(t)=proj(B(t),A(t))']],
+ ['projected field',[field,'G(x,y)=<x+y,x-y>','H(x,y)=proj(F(x,y),G(x,y))']],
  ['integral',[integral]],['integral2d',[integral]],
  ['helix',[helix]],['saddle',['z=(x^2-y^2)/9']],['sphere',['x^2+y^2+z^2=16']],
  ['parametric',['R(u,v)=<v cos u,v sin u,.2u>']],
