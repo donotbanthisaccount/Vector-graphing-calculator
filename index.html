@@ -2319,8 +2319,31 @@ function presentation(entry){
 
 function vgDisplayFractions(latex){
  const group=(s,p)=>{if(s[p]!=='{')return null;let d=1,i=p+1;for(;i<s.length&&d;i++){if(s[i]==='{')d++;else if(s[i]==='}')d--;}return d?null:{content:s.slice(p+1,i-1),end:i};};
- const isSingle=s=>/^(?:[a-zA-Z0-9]|\\(?:alpha|beta|gamma|delta|epsilon|theta|lambda|mu|nu|xi|pi|rho|sigma|tau|phi|psi|omega|kappa))$/.test(s.replace(/\\textcolor\{#3299ff\}\{\\rule\{0em\}\{\.85em\}\}/g,'').trim());
- let out='';for(let i=0;i<latex.length;){if(latex.startsWith('\\frac',i)&&!/[a-zA-Z]/.test(latex[i+5]||'')){let p=i+5;while(/\s/.test(latex[p]||''))p++;const a=group(latex,p);if(a){p=a.end;while(/\s/.test(latex[p]||''))p++;const b=group(latex,p);if(b){out+=(isSingle(a.content)&&isSingle(b.content)?'\\frac':'\\dfrac')+'{'+vgDisplayFractions(a.content)+'}{'+vgDisplayFractions(b.content)+'}';i=b.end;continue;}}}out+=latex[i++];}return out;
+ const isSingle=s=>/^(?:[a-zA-Z0-9]|\\(?:alpha|beta|gamma|delta|epsilon|theta|lambda|mu|nu|xi|pi|rho|sigma|tau|phi|psi|omega|kappa))$/.test(s.replace(/\\textcolor\{#3299ff\}\{\\rule\{0em\}\{0em\}\}/g,'').trim());
+ let out='';
+ for(let i=0;i<latex.length;){
+  // Keep the natural script style throughout an exponent or subscript,
+  // including fractions nested inside other groups in that script.
+  if(latex[i]==='^'||latex[i]==='_'){
+   let p=i+1;while(/\s/.test(latex[p]||''))p++;
+   const script=group(latex,p);
+   if(script){out+=latex.slice(i,script.end);i=script.end;continue;}
+  }
+  if(latex.startsWith('\\frac',i)&&!/[a-zA-Z]/.test(latex[i+5]||'')){
+   let p=i+5;while(/\s/.test(latex[p]||''))p++;
+   const a=group(latex,p);
+   if(a){
+    p=a.end;while(/\s/.test(latex[p]||''))p++;
+    const b=group(latex,p);
+    if(b){
+     out+=(isSingle(a.content)&&isSingle(b.content)?'\\frac':'\\dfrac')+'{'+vgDisplayFractions(a.content)+'}{'+vgDisplayFractions(b.content)+'}';
+     i=b.end;continue;
+    }
+   }
+  }
+  out+=latex[i++];
+ }
+ return out;
 }
 function typeset(node,latex){
  node.textContent='';node.classList.remove('math-error');if(!latex)return;
@@ -2715,9 +2738,9 @@ function easyHatSuggestion(source,at){
  const symbol=accent==='hat'&&base==='i'?'\\imath':accent==='hat'&&base==='j'?'\\jmath':base;
  return {start,end:pos,base,accent,symbol,latex:'\\'+accent+'{'+symbol+'}'};
 }
-function mathCursorMarkup(source,at,showHint=true,grouping=null){
+function mathCursorMarkup(source,at,showHint=true,grouping=null,measure=true){
  const safe=easyCursorSnap(source,at);
- const caret='\\textcolor{#3299ff}{\\rule{0em}{.85em}}';
+ const caret=measure?'\\textcolor{#3299ff}{\\rule{0em}{0em}}':'';
  const hint=showHint?easyHatSuggestion(source,safe):null;
  let latex;
  if(grouping?.end===safe){
@@ -2739,7 +2762,10 @@ function mathCursorMarkup(source,at,showHint=true,grouping=null){
   // A zero-width rule still counts as an operand in KaTeX. Preserve the
   // opening delimiter's class so a leading sign stays unary.
   const afterOpen=/(?:\\langle|⟨|\(|\[|\\\{)\s*$/.test(left);
-  latex=left+(afterOpen?'\\mathopen{'+caret+'}':caret)+source.slice(safe);
+  // A bare script argument must remain attached to its base in the probe.
+  const token=/[\^_]$/.test(left)&&/^(\\[A-Za-z]+|[A-Za-z0-9])/.exec(source.slice(safe));
+  if(token)latex=left+'{'+caret+token[0]+'}'+source.slice(safe+token[0].length);
+  else latex=left+(afterOpen?'\\mathopen{'+caret+'}':caret)+source.slice(safe);
  }
  latex=latex.replace(/\{\}/g,'{\\square}').replace(/\^\{\}/g,'^{\\square}');
  return latex;
@@ -2762,9 +2788,9 @@ function animateEasyCaret(live,knownColor){
 }
 // Map each valid LaTeX insertion position to a rendered caret location. The
 // off-screen probe uses the same KaTeX layout, including nested fractions.
-function easyProbePositions(live,source){
+function easyProbePositions(live,source,positions=easyCursorPositions(source),grouping=null){
  const style=getComputedStyle(live),fontSize=style.fontSize,fontFamily=style.fontFamily,lineHeight=style.lineHeight,color=style.color;
- const out=[],positions=easyCursorPositions(source),batchSize=8;
+ const out=[],batchSize=8;
  // Render small batches off-DOM, attach them together, then perform only layout
  // reads. This avoids alternating DOM writes and forced layout for every caret.
  for(let i=0;i<positions.length;i+=batchSize){
@@ -2773,15 +2799,56 @@ function easyProbePositions(live,source){
    for(const pos of positions.slice(i,i+batchSize)){
     const probe=document.createElement('div');probe.className='math-live';probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;width:max-content;white-space:nowrap;pointer-events:none;';
     probe.style.fontSize=fontSize;probe.style.fontFamily=fontFamily;probe.style.lineHeight=lineHeight;
-    typeset(probe,mathCursorMarkup(source,pos,false));if(probe.classList.contains('math-error'))continue;
+    const at=source.slice(pos-1,pos+1)==='}{'&&easyFractionRanges(source).some(f=>f.denStart===pos+1)?pos+1:pos;
+    typeset(probe,mathCursorMarkup(source,at,false,grouping));if(probe.classList.contains('math-error'))continue;
     animateEasyCaret(probe,color);const math=probe.querySelector('.katex'),marker=probe.querySelector('.math-easy-caret');
     if(math&&marker)batch.push({pos,probe,math,marker});
    }
    document.body.append(...batch.map(q=>q.probe));
-   for(const {pos,math,marker} of batch){const m=math.getBoundingClientRect(),r=marker.getBoundingClientRect();out.push({pos,x:r.left-m.left,y:r.top-m.top,h:r.height});}
+   for(const {pos,math,marker} of batch){
+    const m=math.getBoundingClientRect(),r=marker.getBoundingClientRect();
+    const h=parseFloat(getComputedStyle(marker).fontSize)*.85;
+    out.push({pos,x:r.left-m.left,y:r.bottom-m.top-h,h});
+   }
   }finally{for(const {probe} of batch)probe.remove();}
  }
  return out;
+}
+// Only the hidden probe can contain a TeX cursor. A rule in the displayed
+// expression changes delimiter heights, spacing and script attachment.
+function paintEasyCursor(live,source,pos,grouping){
+ const math=live.querySelector('.katex');
+ if(!math&&source)return;
+ const [point]=easyProbePositions(live,source,[pos],grouping);
+ const marker=document.createElement('span');
+ marker.className='math-easy-caret';
+ marker.setAttribute('aria-hidden','true');
+ if(math){
+  const bounds=math.getBoundingClientRect(),base=live.getBoundingClientRect();
+  const h=point?.h||parseFloat(getComputedStyle(math).fontSize)*.85;
+  const x=pos===0?0:pos===source.length?bounds.width:point?.x??bounds.width;
+  const y=point?.y??(bounds.height-h)/2;
+  const left=bounds.left-base.left-live.clientLeft+live.scrollLeft+x;
+  const top=bounds.top-base.top-live.clientTop+live.scrollTop+y;
+  marker.style.cssText=`position:absolute;pointer-events:none;left:${left}px;top:${top}px;height:${h}px;font-size:${h/.85}px`;
+  // Tab suggestions are overlays too. In particular, a proposed hat must
+  // not enlarge a surrounding pair of sized delimiters.
+  const hint=!grouping&&easyHatSuggestion(source,pos);
+  if(hint){
+   const ghost=document.createElement('span');
+   ghost.className='math-easy-hat-hint';
+   ghost.setAttribute('aria-hidden','true');
+   const accent=hint.accent;
+   const suggestion=accent?'\\'+accent+'{\\phantom{'+hint.symbol+'}}':
+    hint.kind==='membership'?'\\in':'\\frac{'+hint.differential+' \\square}{'+hint.differential+' \\square}';
+   typeset(ghost,suggestion);
+   ghost.style.cssText=`position:absolute;pointer-events:none;color:#a855f7;line-height:1;left:${left}px;top:${top}px;font-size:${h/.85/1.21}px`;
+   live.append(ghost);
+   if(accent)ghost.style.transform='translate(-100%,-15%)';
+   else ghost.style.transform='translate(3px,-10%)';
+  }
+ }
+ live.append(marker);
 }
 function easySelectionRange(source,a,b){
  // If a selection crosses a structural boundary, keep the copied or deleted
@@ -4005,9 +4072,13 @@ function renderRows(focusId=null,constantMode=false){
     const a=input.selectionStart??input.value.length,b=input.selectionEnd??a;
     if(a!==b){typeset(live,preview);paintSelection();}
     else{const safe=easyCursorSnap(input.value,a);if(safe!==a)input.setSelectionRange(safe,safe);
-     const current=mathCursorMarkup(input.value,safe,true,input._vgGrouping);
-     typeset(live,current);
-     if(live.classList.contains('math-error'))typeset(live,preview);else animateEasyCaret(live);}
+     const grouping=input._vgGrouping;
+     if(grouping){
+      typeset(live,mathCursorMarkup(input.value,safe,false,grouping,false));
+      if(!live.classList.contains('math-error'))animateEasyCaret(live);
+     }
+     if(!grouping||live.classList.contains('math-error'))typeset(live,preview);
+     if(!live.classList.contains('math-error'))paintEasyCursor(live,input.value,safe,grouping);}
    }else typeset(live,preview);
    if(live.classList.contains('math-error'))showSource();
    if(input._vgGhost&&document.activeElement===live){const g=input._vgGhost,marker=live.querySelector('.math-easy-caret');if(marker){const r=marker.getBoundingClientRect(),math=live.querySelector('.katex')?.getBoundingClientRect();const gpos=input.selectionStart===g.start?null:geometry().find(q=>q.pos===g.start);const target=gpos&&math?{left:math.left+gpos.x,top:math.top+gpos.y,bottom:math.top+gpos.y+gpos.h}:r;let best=null,dist=Infinity;for(const el of live.querySelectorAll('.katex-html .mclose')){const q=el.getBoundingClientRect(),d=Math.abs(q.left-target.left)+Math.abs((q.top+q.bottom-target.top-target.bottom)/2);if(d<dist){dist=d;best=el}}if(best&&dist<40)best.style.opacity='.33';}}

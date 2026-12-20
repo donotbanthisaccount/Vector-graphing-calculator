@@ -17,7 +17,7 @@ const path=require('node:path');
     const live=document.activeElement,math=live.querySelector('.katex-html'),rect=math.getBoundingClientRect();
     const glyphs=[...math.querySelectorAll('span')].filter(el=>!el.children.length&&el.textContent.trim());
     return {at:live.closest('.expr').querySelector('.latex-input').selectionStart,width:rect.width,positions:glyphs.slice(-5).map(el=>el.getBoundingClientRect().left-rect.left),
-     caret:!!math.querySelector('.math-easy-caret'),raw:expressions[0].text};
+     caret:!!live.querySelector('.math-easy-caret'),raw:expressions[0].text};
    });
    await page.keyboard.press('ArrowLeft');
    await page.evaluate(()=>document.fonts.ready);
@@ -31,5 +31,53 @@ const path=require('node:path');
    assert(Math.abs(before.width-after.width)<.1);
    assert.deepEqual(after.positions,before.positions);
   }
+  // Compare every rendered box, including delimiters, rules and script
+  // baselines, with the same editor when no caret is drawn.
+  const cases=['x^2','x^{2}','x_1^2','i+k','x+y-z','d','sin(x)',
+   String.raw`\left\langle -y,x\right\rangle`,
+   String.raw`x^{\frac{1}{2\pi }}`,String.raw`x_{\frac{a+b}{c+d}}`,
+   String.raw`\left(\frac{x^2}{\sqrt{1+y}}\right)`,
+   String.raw`\int_{0}^{x}\sin^{2}(t)dt`,String.raw`\vec{r}(t)=\left\langle t,t^2\right\rangle`];
+  for(const source of cases){
+   const count=await page.evaluate(async source=>{
+    expressions=[{id:1,text:source,show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
+    const live=document.activeElement,input=live.closest('.expr').querySelector('.latex-input');
+    await document.fonts.ready;
+    const layout=()=>{
+     const base=live.getBoundingClientRect(),math=live.querySelector('.katex-html');
+     return JSON.stringify([math,...math.querySelectorAll('*')].map(el=>{
+      const r=el.getBoundingClientRect();
+      return [el.className.toString(),r.left-base.left+live.scrollLeft,r.top-base.top+live.scrollTop,r.width,r.height];
+     }));
+    };
+    typeset(live,presentation(expressions[0]));
+    const original=layout(),stops=easyCursorPositions(source);
+    for(const pos of stops){
+     input.setSelectionRange(pos,pos);input.dispatchEvent(new Event('mathcursor'));
+     if(layout()!==original)throw Error('Layout moved at '+pos+' in '+source);
+     const caret=live.querySelector('.math-easy-caret');
+     if(!caret||!caret.getBoundingClientRect().height)throw Error('Missing caret at '+pos+' in '+source);
+    }
+    if(source.includes('\\frac')&&/^x[\^_]/.test(source)){
+     const natural=document.createElement('div');
+     window.katex.render(source,natural,{output:'html'});
+     if(live.querySelector('.katex-html').innerHTML!==natural.querySelector('.katex-html').innerHTML)
+      throw Error('Forced display size in '+source);
+    }
+    return stops.length;
+   },source);
+   console.log(source,count,'stable caret positions');
+  }
+  await page.evaluate(()=>{
+   expressions=[{id:1,text:'x^{2}+uk',show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
+  });
+  await page.keyboard.press('End');
+  assert(await page.locator('.math-live .math-easy-hat-hint').count());
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(()=>expressions[0].text),'x^{2}+u\\hat{k}');
+  await page.keyboard.press('Shift+ArrowLeft');
+  assert(await page.locator('.math-live .vg-selection').count());
+  await page.keyboard.press('ArrowRight');
+  assert(await page.locator('.math-live .math-easy-caret').count());
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
