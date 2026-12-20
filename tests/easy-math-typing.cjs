@@ -65,6 +65,16 @@ for(const [raw,want] of [
  let invalid=false;
  try{compiled('\\int_2^3\\frac{1}{dx}');}catch{invalid=true;}
  check('differential in denominator is rejected',invalid);
+for(const op of ['\\frac','\\dfrac','\\tfrac']){
+ for(const gap of ['',' ','  ']){
+  const raw=op+'{x^{2}+y}'+gap+'{x}';
+  const keys=['z','Backspace','Backspace'];
+  check('fraction after temporary edit '+raw,type(keys,raw)===op+'{x^{2}+y}'+gap+'{}');
+  check('nested power after temporary edit '+raw,type(keys,raw,raw.indexOf('2'))===raw);
+ }
+}
+check('nested empty power removes only script',type(['Backspace'],'\\frac{x^{}+y}{x}',9)==='\\frac{x+y}{x}');
+check('nested subscript preserves radical',type(['z','Backspace','Backspace'],'\\sqrt{x_{1}}',9)==='\\sqrt{x_{1}}');
 `;
 const exponentChecks=String.raw`
 for(const key of ['Tab','ArrowDown']){

@@ -63,11 +63,11 @@ const path=require('node:path');
    console.log(base,'exponent backspace, undo and baseline navigation passed');
   }
   const fraction='\\frac{x^{2}+y}{x}';
-  const loadFraction=async at=>page.evaluate(({text,at})=>{
+  const loadFraction=async (at,text=fraction)=>page.evaluate(({text,at})=>{
    expressions=[{id:1,text,show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
    const input=document.activeElement.closest('.expr').querySelector('.latex-input');
    input.setSelectionRange(at,at);input.dispatchEvent(new Event('mathcursor'));
-  },{text:fraction,at});
+  },{text,at});
   await loadFraction(fraction.length);
   await press('Backspace');
   assert.deepEqual(await state(),['\\frac{x^{2}+y}{}',fraction.length-2]);
@@ -83,6 +83,28 @@ const path=require('node:path');
   await loadFraction(6);
   await press('Backspace');
   assert.deepEqual(await state(),[fraction,0]);
+  // Exercise the edit history as well as the source. Returning to the
+  // same expression and caret must restore the same Backspace behavior.
+  for(const text of [fraction,fraction.replace('}{x}', '} {x}')]){
+   const stops=await page.evaluate(text=>easyCursorPositions(text),text);
+   for(const at of stops){
+    await loadFraction(at,text);
+    await press('Backspace');
+    const direct=await state();
+    assert(direct[0].startsWith('\\frac{'),'lost fraction at '+at);
+    await loadFraction(at,text);
+    await press('z');await press('Backspace');
+    assert.deepEqual(await state(),[text,at]);
+    await press('Backspace');
+    assert.deepEqual(await state(),direct);
+   }
+  }
+  await loadFraction(fraction.indexOf('2'));
+  await press('z');await press('Backspace');await press('Backspace');
+  assert.deepEqual(await state(),[fraction,fraction.indexOf('^')]);
+  await loadFraction(fraction.indexOf('2')+1);
+  await press('Backspace');await press('Backspace');
+  assert.deepEqual(await state(),['\\frac{x+y}{x}',7]);
   console.log('fraction Backspace, navigation and undo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

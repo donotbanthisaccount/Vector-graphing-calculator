@@ -2963,6 +2963,16 @@ function easyMathDeletion(input,key){
     text.slice(auto.start,auto.start+auto.latex.length)===auto.latex){
   return edit(auto.start,auto.start+auto.latex.length,auto.undo,auto.undoCursor??(auto.start+auto.undo.length));
  }
+ const directDelimiters=node=>{
+  const out=[];let i=node.commandEnd;
+  while(i<node.end){
+   if(('{'===text[i]||'['===text[i])&&pairs.has(i)){
+    const j=pairs.get(i);if(j<node.end){out.push(i,j);i=j+1;continue}
+   }
+   i++;
+  }
+  return out;
+ };
  if(start!==end){
   // A range can cross multiple structures. Expand a deletion set to cover
   // command syntax and both halves of every affected delimiter pair, while
@@ -2970,16 +2980,6 @@ function easyMathDeletion(input,key){
   const removed=new Set();for(let i=start;i<end;i++)removed.add(i);
   const mark=(a,b)=>{let changed=false;for(let i=a;i<b;i++)if(!removed.has(i)){removed.add(i);changed=true}return changed};
   const touches=(a,b)=>{for(let i=a;i<b;i++)if(removed.has(i))return true;return false};
-  const directDelimiters=node=>{
-   const out=[];let i=node.commandEnd;
-   while(i<node.end){
-    if(('{'===text[i]||'['===text[i])&&pairs.has(i)){
-     const j=pairs.get(i);if(j<node.end){out.push(i,j);i=j+1;continue}
-    }
-    i++;
-   }
-   return out;
-  };
   let changed=true,rounds=0;
   while(changed&&rounds++<text.length+2){
    changed=false;
@@ -3053,12 +3053,16 @@ function easyMathDeletion(input,key){
  if(pairs.has(index)){
   const other=pairs.get(index),lo=Math.min(index,other),hi=Math.max(index,other);
   if('{}'.includes(ch)){
-   // Curly braces belong to structured LaTeX operators. Remove the full
-   // operator instead of leaving an orphaned command or argument.
-   const containing=nodes.filter(n=>n.start<=lo&&n.end>hi&&n.name!=='script');
-   if(containing.length){const node=containing.sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];return edit(node.start,node.end)}
-   const script=nodes.find(n=>n.name==='script'&&n.start<=lo&&n.end>hi);
-   if(script)return edit(script.start,script.end);
+   // Only a direct slot can remove its owner. An inner power, subscript
+   // or grouping brace must never select the enclosing fraction.
+   const owner=nodes.filter(n=>n.start<=lo&&n.end>hi&&directDelimiters(n).includes(lo))
+    .sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];
+   if(owner){
+    if(owner.name==='script'&&key==='Backspace'&&index===lo&&text.slice(lo+1,hi).trim()){
+     return edit(start,start,'',easyCursorStep(text,start,'left'));
+    }
+    return edit(owner.start,owner.end);
+   }
   }
   // Return two removal ranges, applied back-to-front by the caller.
   return {pair:[lo,hi],cursor:lo};
@@ -3101,7 +3105,9 @@ function easyFractionRanges(text,pairs=easyMathPairs(text)){
  for(const m of text.matchAll(/\\(?:frac|dfrac|tfrac)\s*\{/g)){
   const numOpen=m.index+m[0].length-1;
   if(!pairs.has(numOpen))continue;
-  const numClose=pairs.get(numOpen),denOpen=numClose+1;
+  const numClose=pairs.get(numOpen);
+  let denOpen=numClose+1;
+  while(/\s/.test(text[denOpen]||''))denOpen++;
   if(text[denOpen]!=='{'||!pairs.has(denOpen))continue;
   const denClose=pairs.get(denOpen);
   out.push({start:m.index,end:denClose+1,numStart:numOpen+1,numEnd:numClose,denStart:denOpen+1,denEnd:denClose});
