@@ -6,8 +6,11 @@ const fs=require('node:fs'),path=require('node:path');
 const current=path.join(__dirname,'../../index.html');
 const field='F(x,y)=<-y,x>',helix='r(t)=<3cos(t),3sin(t),t/2>';
 const fog='f(x,y,z)=sin(x)cos(y)exp(-z^2/9)';
+const {vectors,original,corrected}=require('./fixtures/component.cjs');
 const integral=String.raw`y=2\int_{0}^{x}\sin^{2}(t)dt`;
 const scenes=[
+ ['component2d',[...vectors,original]],['component3d',[...vectors,original]],
+ ['component2d-x',[...vectors,corrected]],['component3d-x',[...vectors,corrected]],
  ['projection',['A(t)=<sin(t)+cos(2t)+sin(3t)/4,cos(t)+sin(2t)+cos(3t)/3,sin(t/2)+cos(t/3)>',
   'B(t)=<cos(t)+sin(2t)/2,sin(t)+cos(2t)/3,2+cos(t/2)+sin(3t)/4>','P(t)=proj(B(t),A(t))']],
  ['projected field',[field,'G(x,y)=<x+y,x-y>','H(x,y)=proj(F(x,y),G(x,y))']],
@@ -34,7 +37,7 @@ const scenes=[
    const hashes=[];
    for(const [i,page] of pages.entries()){
     await page.evaluate(({name,texts,moving})=>{
-     drag=null;zoomMotion=null;constants=[];mode=['heatmap','contour','integral2d'].includes(name)?'2d':'3d';
+     drag=null;zoomMotion=null;constants=[];mode=['heatmap','contour','integral2d','component2d','component2d-x'].includes(name)?'2d':'3d';
      fieldGridMode=name==='world'?'world':'box';renderModes.volume=name==='cpu'?'cpu':'gpu';
      expressions=texts.map((text,id)=>({text,id:id+1,show:true,color:['#66cbff','#72d8bb','#fa83a9','#ff8888'][id]}));
      rebuildDefinitions();

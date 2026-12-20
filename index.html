@@ -1123,7 +1123,11 @@ function evaluateScalarCalculus(a,p){
   return sum*dx*dy/9;
  }
  if(a.k==='integral'||a.k==='sum'||a.k==='product'||a.k==='limit'){
-  const f=x=>evaluate(a.expr,{...p,[a.variable]:x});const lo=evaluate(a.low,p);
+  // Quadrature can visit thousands of nodes. The bound variable is local
+  // to this invocation, including when an integrand contains another integral.
+  const scope={...p,[a.variable]:0};
+  const f=x=>{scope[a.variable]=x;return evaluate(a.expr,scope)};
+  const lo=evaluate(a.low,p);
   if(a.k==='limit')return vgLimit(f,lo,a.side||0);
   const hi=evaluate(a.high,p);if(Number.isNaN(lo)||Number.isNaN(hi))throw Error('Invalid calculus bounds');
   return a.k==='integral'?vgQuadrature(f,lo,hi):vgSeries(f,lo,hi,a.k==='product');
@@ -1276,7 +1280,7 @@ const vgSampleCaches=new WeakMap();
 const vgCurveMeshes=new Map();
 // Only the geometry actually drawn in the most recent settled frame is
 // handed to a newly initialized navigation worker.
-const vgVisibleMeshes={curves:new Map(),fields:new Map(),surfaces:new Map()};
+const vgVisibleMeshes={samples:new Map(),curves:new Map(),fields:new Map(),surfaces:new Map()};
 function vgSamples(evaluatePoint,kind,domain){
  let cache=vgSampleCaches.get(evaluatePoint);
  if(!cache||cache.time!==frameTime||cache.signature!==vgDefinitionSignature||cache.domain!==domain||cache.kind!==kind){
@@ -1292,6 +1296,7 @@ function vgRememberSample(points,key,value){
 // A line integral binds its own coordinates, so all samples of a graph share it.
 const vgLineValues=new Map();
 function rebuildDefinitions(){
+ vgVectorPlans.clear();
  vgLineValues.clear();
  scalarDefs=new Map();vectorDefs=new Map();hatVectorDefs=new Map();pointDefs=new Map();userFunctions=new Map();scalarVals=Object.create(null);
  const fixedOrigin={name:'O',args:[],rhs:'(0,0,0)',kind:'constant',id:null};pointDefs.set('O',fixedOrigin);vectorDefs.set('O',fixedOrigin);
@@ -1324,7 +1329,7 @@ function rebuildDefinitions(){
  // Unrelated edits do not invalidate every cached graph.
  const signature=JSON.stringify([scalarDefs,vectorDefs,hatVectorDefs,pointDefs,userFunctions].map(m=>[...m].map(([k,d])=>[k,d.args,d.rhs,d.accent,d.domain])));
  if(signature!==vgDefinitionSignature){
-  vgDefinitionSignature=signature;plotCache.clear();vgDomainCache.clear();vgKindCache.clear();
+  vgDefinitionSignature=signature;vgVectorPlans.clear();plotCache.clear();vgDomainCache.clear();vgKindCache.clear();
   try{curveEvaluatorCache.clear()}catch{}
   try{implicitMeshCache.clear();surfaceMeshCache.clear()}catch{}
   try{vgContourTiles.entries.clear();vgContourTiles.levels.clear();vgContourTiles.pending.clear();vgContourTiles.wanted.clear();vgContourTiles.bytes=0}catch{}
@@ -1838,8 +1843,85 @@ function unwrapEquation(s,kind){
 // Scalar vector operators compile to ordinary call nodes with explicit arguments.
 // This also lets f(x)=κ(x) be expanded inside other scalar functions.
 const vgScalarOps=new Map(),vgExactVectorOps=new Map(),vgExactLineOps=new Map();
+// Scalar operations on vector tuples can be evaluated from plain data.
+// Keep the original argument scope and the order of floating point operations.
+const vgVectorPlans=new Map();
+function vgHasIntegral(a){
+ return a.k==='integral'||(a.k==='o'&&(vgHasIntegral(a.a)||vgHasIntegral(a.b)))||(a.k==='f'&&a.args.some(vgHasIntegral));
+}
+function vgVectorPlan(name){
+ if(vgVectorPlans.has(name))return vgVectorPlans.get(name);
+ const meta=vgExactVectorOps.get(name);
+ if(!meta)return null;
+ vgVectorPlans.set(name,null);
+ try{
+  const vectors=meta.operands.map(operand=>{
+   const source=vectorNotationPlain(operand);
+   const ref=/^([A-Za-z][A-Za-z0-9_]*)(?:\((.*)\))?$/.exec(source);
+   const def=ref&&vgVectorDefinition(ref[1]);
+   if(def?.accent==='hat'||frameReference(source))return null;
+   const params=def?.args||[];
+   const inputs=def&&ref[2]!==undefined?splitComponents(ref[2]).map(s=>compiled(s)):null;
+   if(inputs&&inputs.length!==params.length)return null;
+   const value=def?vectorNotationPlain(def.rhs):source;
+   const basis=['VGBASIS_I','VGBASIS_J','VGBASIS_K'].indexOf(value);
+   const tuple=splitComponents(value);
+   if(basis<0&&tuple.length!==2&&tuple.length!==3)return null;
+   const parts=basis>=0?[0,1,2].map(i=>c(+(i===basis))):tuple.map(s=>vgCompiledWithParameters(s,params));
+   if(![...parts,...(inputs||[])].every(a=>vgPortableScalar(a)))return null;
+   return {parts,params,inputs};
+  });
+  if(vectors.some(v=>!v))return null;
+  const cacheable=meta.axes.length===1&&vectors.some(v=>v.parts.some(vgHasIntegral)||v.inputs?.some(vgHasIntegral));
+  const plan={kind:meta.kind,axes:meta.axes,vectors,cacheable};
+  vgVectorPlans.set(name,plan);
+  return plan;
+ }catch{return null;}
+}
+function vgVectorScalar(plan,values){
+ const p={};
+ plan.axes.forEach((axis,i)=>p[axis]=values[i]);
+ const [base,target]=plan.vectors.map(({parts,params,inputs})=>{
+  const scope=inputs?{...p}:p;
+  if(inputs)inputs.forEach((arg,i)=>scope[params[i]]=evaluate(arg,p));
+  const v=parts.map(a=>evaluate(a,scope));
+  if(!v.every(Number.isFinite))throw Error('Invalid vector component');
+  if(v.length===2)v.push(0);
+  return v;
+ });
+ if(plan.kind==='magnitude')return Math.hypot(...base);
+ if(plan.kind==='dot')return vgDot(base,target);
+ return Math.hypot(...base)>0?vgDot(vgProjectionDirection(base),target):NaN;
+}
+// Generated operator names only exist in this particular JS context. Require
+// an explicit serializable plan before allowing them in a sampler worker.
+function vgPortableScalar(ast,plans=null){
+ if(ast.k==='integral')return [ast.low,ast.high,ast.expr].every(a=>vgPortableScalar(a,plans));
+ if(ast.k==='o')return vgPortableScalar(ast.a,plans)&&vgPortableScalar(ast.b,plans);
+ if(ast.k==='f'){
+  if(!vgBuiltinArity.has(ast.s)){
+   const plan=plans&&vgVectorPlan(ast.s);
+   if(!plan)return false;
+   plans.set(ast.s,plan);
+  }
+  return ast.args.every(a=>vgPortableScalar(a,plans));
+ }
+ return ast.k==='n'||ast.k==='v';
+}
 function registerScalarOp(key,axes,fn,exactVectorOp=null){
- let name=vgScalarOps.get(key);if(!name){name='__vgop'+vgScalarOps.size;vgScalarOps.set(key,name);FUN[name]=fn;}
+ let name=vgScalarOps.get(key);if(!name){name='__vgop'+vgScalarOps.size;vgScalarOps.set(key,name);
+  FUN[name]=exactVectorOp?(...values)=>{
+   const plan=vgVectorPlan(name);
+   if(!plan)return fn(...values);
+   // On a settled redraw or rotation, repeated abscissas need exactly the
+   // same result. Preserve signed zero and the original errors at holes.
+   const x=values[0];
+   if(!plan.cacheable||!Number.isFinite(x)||x===0)return vgVectorScalar(plan,values);
+   const points=vgSamples(plan,'scalar',null);
+   if(points.has(x))return points.get(x);
+   return vgRememberSample(points,x,vgVectorScalar(plan,values));
+  }:fn;
+ }
  if(exactVectorOp)vgExactVectorOps.set(name,exactVectorOp);
  return name+'('+axes.join(',')+')';
 }
@@ -6082,9 +6164,11 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
  const implicit=kind==='implicit3',extruded=kind==='func2'||kind==='implicit2';
  const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));
  const plane=usePlane&&!domain?clippedSurfacePlane(ast,box,kind):null;
- const tiled=allowPreview&&!plane&&!domain&&kind!=='implicit2'&&typeof Worker==='function'&&!implicitJobs.failed&&canMeshInWorker(ast)&&(!extruded||vgContinuousProfile(ast));
+ const eligible=allowPreview&&!plane&&!domain&&kind!=='implicit2'&&typeof Worker==='function'&&!implicitJobs.failed;
+ const sampling=eligible&&extruded?vgGraphSampling(ast,true):null;
+ const tiled=eligible&&(extruded?!!sampling:canMeshInWorker(ast));
  if(tiled&&vgNavigating()){
-  const polygons=vgNavigationMesh(e,kind,ast,box);
+  const polygons=vgNavigationMesh(e,kind,ast,box,sampling);
   if(polygons)return {polygons,plane:false,gridStyle:implicit||extruded?2:0,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half};
  }
  let polygons,seed;
@@ -6291,7 +6375,7 @@ function extruded2DPolygons(entry,kind,ast,raw=null){
     const breakpoint=point?.breakpoint??false,valid=!breakpoint&&Number.isFinite(sy)&&(!domain||domain.test(vgCoords(x,y,0,x)).included);
     return {x,y,sy,valid,breakpoint};
    };
-   for(const [a,b] of vgAdaptiveGraphSegments(sample,width,height,[...points.keys()],{continuous:profile.continuous&&!domain,coarseIntervals})){
+   for(const [a,b] of vgAdaptiveGraphSegments(sample,width,height,[...points.keys()],{continuous:profile.continuous&&!domain,coarseIntervals,retainOutside:!!raw})){
     if(a.valid&&b.valid)push([a.x,a.y],[b.x,b.y]);
    }
   }
@@ -6328,7 +6412,8 @@ function drawPolygon(q){
 // Estimate persistent linear drift at +/-2π (periodic components cancel); use it
 // to adapt parameter extent and clip every segment to the actual plotting box.
 function curveDomain(entry,is3){
- const evaluator=compiledCurveEvaluator(entry),p=t=>evaluator(vgCurveScope(evaluator,t));
+ const evaluator=compiledCurveEvaluator(entry);
+ const p=entry._vgDomain||vgSplitDomain(entry.text).domain?t=>evaluator(vgCurveScope(evaluator,t)):vgCurveSampler(entry,evaluator,null);
  let center,left,right;
  try{center=p(0);left=p(-2*Math.PI);right=p(2*Math.PI);if(![center,left,right].every(v=>Array.isArray(v)&&v.every(Number.isFinite)))return [-3*Math.PI,3*Math.PI]}catch{return [-3*Math.PI,3*Math.PI]}
  let extent=Infinity,hasDrift=false;
@@ -6377,9 +6462,14 @@ function compiledCurveEvaluator(entry){
  const fixed={x:0,y:0,z:0,t:0,...Object.fromEntries(axes.map(name=>[name,0]))};
  const degree=a=>vgPolynomialDegree(a,axes,fixed);
  const named=new Map();
+ let hasIntegral=false;
  const tagged=(fn,affine,zeroZ=false)=>Object.assign(fn,{vgAffine:affine,vgZeroZ:zeroZ});
  function make(text,parameters=axes){
-  const compile=q=>vgCompiledWithParameters(q,parameters);
+  const compile=q=>{
+   const ast=vgCompiledWithParameters(q,parameters);
+   hasIntegral ||= vgHasIntegral(ast);
+   return ast;
+  };
   const child=q=>make(q,parameters);
   let s=text.trim();
   const terms=splitTopVector(s);
@@ -6458,6 +6548,7 @@ function compiledCurveEvaluator(entry){
  if(!fn)fn=p=>evalVector(key,p);
  if(curveEvaluatorCache.size>128)curveEvaluatorCache.clear();
  fn.vgParameters=axes;
+ fn.vgIntegral=hasIntegral;
  curveEvaluatorCache.set(key,fn);return fn;
 }
 function vgParameterDomain(entry,axes){
@@ -6487,8 +6578,21 @@ function vgCurvePoint(evaluator,domain,value){
   ...vgCoords(...point,value),[evaluator.vgParameters[0]]:value
  }).included)?point:null;
 }
+// Domain probes, slices and adaptive curves share the same parameter samples.
+// Preserve invalid points too, since probing a singular integral can be costly.
+function vgCurveSampler(entry,evaluator,domain){
+ const samples=vgSamples(evaluator,'curve',domain);
+ if(evaluator.vgIntegral&&!domain&&!vgOffscreen)vgVisibleMeshes.samples.set(entry.text,samples);
+ return t=>{
+  if(samples.has(t))return samples.get(t);
+  let point=null;
+  try{point=vgCurvePoint(evaluator,domain,t)}catch{}
+  return vgRememberSample(samples,t,point);
+ };
+}
 function curveSegments(entry,is3){
  const evalAt=compiledCurveEvaluator(entry),domain=vgParameterDomain(entry,evalAt.vgParameters),pieces=[];
+ const sample=vgCurveSampler(entry,evalAt,domain);
  const box=is3?['x','y','z'].map(axis=>plotBounds(axis,true)):null;
  // Rotation can reproject the settled world segments while moving. The
  // final draw always uses the original adaptive test at the final angle.
@@ -6511,11 +6615,6 @@ function curveSegments(entry,is3){
   if(is3){pieces.push(clipped);return;}
   const A=project(clipped[0]),B=project(clipped[1]);
   if(A.every(Number.isFinite)&&B.every(Number.isFinite))pieces.push([A,B]);};
- const samples=vgSamples(evalAt,'curve',domain);
- const sample=t=>{
-  if(samples.has(t))return samples.get(t);
-  try{return vgRememberSample(samples,t,vgCurvePoint(evalAt,domain,t))}catch{return null}
- };
  const base=48,maxSegments=1400,maxDepth=8,intervalBudget=96;
  for(const [tmin,tmax] of vgCurveIntervals(entry,is3,evalAt,domain)){
   // Only AST-certified affine curves may use the single clipped segment.
@@ -6560,6 +6659,7 @@ function drawParametricSlice2(entry){
   else{ctx.save();ctx.beginPath();for(const [a,b] of segments){ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.strokeStyle=entryRGBA(entry);ctx.lineWidth=vgLineWeight(entry,2.7);ctx.stroke();ctx.restore()}
   return;
  }
+ const sample=vgCurveSampler(entry,evalAt,domain);
  const steps=Math.min(500,Math.max(100,Math.round(Math.max(CW,CH)/4)));
  const zTolerance=Math.max(1e-9,viewHalf('z')*1e-8), intersections=[];
  const [xmin,xmax]=bounds('x'),[ymin,ymax]=bounds('y');
@@ -6568,8 +6668,7 @@ function drawParametricSlice2(entry){
  for(const [lo,hi] of vgCurveIntervals(entry,true,evalAt,domain)){
   let prev=null,prevT=0;
   for(let j=0;j<=steps;j++){
-   const t=lo+(hi-lo)*j/steps;let p=null;
-   try{p=vgCurvePoint(evalAt,domain,t)}catch{}
+   const t=lo+(hi-lo)*j/steps,p=sample(t);
    if(p&&prev){
     const a=prev[2],b=p[2],ap=Math.abs(a)<=zTolerance,bp=Math.abs(b)<=zTolerance;
     if(ap&&bp){
@@ -6586,7 +6685,7 @@ function drawParametricSlice2(entry){
       if(Math.sign(mid)===Math.sign(va)){ta=tm;va=mid}else{tb=tm;vb=mid}
      }
      const root=(ta+tb)/2;
-     let at=null;try{at=vgCurvePoint(evalAt,domain,root)}catch{}
+     const at=sample(root);
      if(at&&Math.abs(at[2])<=Math.max(zTolerance,Math.abs(b-a)*0.001)){
       const samePoint=intersections.some(([x,y])=>Math.hypot(x-at[0],y-at[1])<=1e-9*Math.max(1,Math.hypot(x,y),Math.hypot(at[0],at[1])));
       if(!samePoint)intersections.push([at[0],at[1]]);
@@ -7025,7 +7124,7 @@ function vgParametricFrames(entry,model){
 // Adaptive screen-space sampling shared by CPU, GPU and SVG path generation.
 // Each coarse interval has its own budget, so an expensive feature cannot
 // consume all samples and blank the rest of the viewport.
-function vgAdaptiveGraphSegments(sample,width,height,breaks=[],{continuous=false,coarseIntervals=Math.ceil(width/4)}={}){
+function vgAdaptiveGraphSegments(sample,width,height,breaks=[],{continuous=false,retainOutside=false,coarseIntervals=Math.ceil(width/4)}={}){
  if(!(width>0&&height>0))return [];
  const n=Math.min(4096,Math.max(1,coarseIntervals)),limit=Math.max(5,Math.min(64,Math.floor(65536/n))),out=[];
  const edges=breaks.length?[...new Set([...breaks,...Array.from({length:n+1},(_,i)=>width*i/n)])].sort((a,b)=>a-b):null;
@@ -7036,7 +7135,14 @@ function vgAdaptiveGraphSegments(sample,width,height,breaks=[],{continuous=false
   for(const p of ps)if(p.valid)count++;
   if(!count)return true;
   // Do not spend refinement probes approaching a break past the visible bounds.
-  if(ps.every(p=>p.breakpoint||p.valid&&p.sy< -24)||ps.every(p=>p.breakpoint||p.valid&&p.sy>height+24))return true;
+  if(ps.every(p=>p.breakpoint||p.valid&&p.sy< -24)||ps.every(p=>p.breakpoint||p.valid&&p.sy>height+24)){
+   // A vertical pan reveals different heights in the same X tile. Keep
+   // its existing probes for clipping, without refining invisible spans.
+   if(retainOutside)for(let k=1;k<5;k++){
+    if(ps[k-1].valid&&ps[k].valid)out.push([ps[k-1],ps[k]]);
+   }
+   return true;
+  }
   if(count===5){
    const y0=ps[0].sy,change=(ps[4].sy-y0)/4;
    const verticalError=Math.max(Math.abs(ps[1].sy-(y0+change)),Math.abs(ps[2].sy-(y0+2*change)),Math.abs(ps[3].sy-(y0+3*change)));
@@ -7138,12 +7244,13 @@ function vgFunctionGraph(e,is3){
    return {segments,ends};
   }
  }
- const tiled=!is3&&!domain&&typeof Worker==='function'&&!implicitJobs.failed&&canMeshInWorker(ast)&&vgContinuousProfile(ast);
- if(tiled&&vgNavigating()){
-  const cached=vgNavigationMesh(e,'line2',ast,[[xmin,xmax]]);
+ const type=is3?'line3':'line2';
+ const sampling=!domain&&typeof Worker==='function'&&!implicitJobs.failed&&vgGraphSampling(ast,is3);
+ if(sampling&&vgNavigating()){
+  const cached=vgNavigationMesh(e,type,ast,[[xmin,xmax]],sampling);
   if(cached)return {segments:cached,ends};
  }
- const raw=tiled?[]:null;
+ const raw=sampling?[]:null;
  const scaleX=is3?0:screenX(),scaleY=is3?0:screenY();
  const profile=vgExplicitBranches(ast),points=vgExplicitSamplePoints(profile,x=>is3?CW*(x-xmin)/(xmax-xmin):CW/2+(x-pan.x)*scaleX,CW);
  const sample=sx=>{
@@ -7166,7 +7273,7 @@ function vgFunctionGraph(e,is3){
   const clipped=is3?clipParametricSegment([a.x,a.y,0],[b.x,b.y,0],true):vgClipGraphSegment([a.sx,a.sy],[b.sx,b.sy],CH);
   if(clipped)segments.push(is3?clipped.map(p=>project3(...p)):clipped);
  };
- for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...points.keys()],{continuous:profile.continuous&&!domain})){
+ for(const [a,b] of vgAdaptiveGraphSegments(sample,CW,CH,[...points.keys()],{continuous:profile.continuous&&!domain,retainOutside:!!raw})){
   if(a.valid&&b.valid){emit(a,b);continue;}
   if(!domain||a.valid===b.valid||!Number.isFinite(a.y)||!Number.isFinite(b.y))continue;
   let lo=a.sx,hi=b.sx;
@@ -7177,7 +7284,7 @@ function vgFunctionGraph(e,is3){
   if(a.valid)emit(a,mid);else emit(mid,b);
   addEnd(mid.sx,mid.x,mid.y,mid.sy,strict);
  }
- if(raw)vgSeedTiles(e,'line2',[[xmin,xmax]],raw,Math.ceil(CW));
+ if(raw)vgSeedTiles(e,type,[[xmin,xmax]],raw,Math.ceil(CW));
  return {segments,ends};
 }
 function vgContainsZeroPlane(){
@@ -7646,11 +7753,33 @@ const vgNavigationTiles=new WeakMap();
 function vgNavigating(){
  return !!(vgOffscreen||zoomMotion||drag&&!drag.point&&!drag.extremum);
 }
-function vgBuildTile(type,ast,box,counts){
+// A vector-derived scalar can have holes even if both input tuples look
+// smooth. Use the same adaptive sampler for new strips as for a settled view.
+function vgGraphSampling(ast,is3){
+ const plans=new Map();
+ if(!vgPortableScalar(ast,plans))return null;
+ if(!plans.size)return vgContinuousProfile(ast)?{}:null;
+ return {plans,profile:vgExplicitBranches(ast),range:plotBounds('y',is3),height:CH};
+}
+function vgBuildTile(type,ast,box,counts,sampling){
  const [n,m]=counts;
  if(type==='implicit3')return extractImplicitSurface(counts.map(v=>v+1),box,ast).map(p=>({p,shade:implicitSurfaceShade(p)}));
- if(type==='func2'||type==='line2'){
+ if(type==='func2'||type==='line2'||type==='line3'){
   const [lo,hi]=box[0],points=[];
+  if(sampling?.plans){
+   const {profile,range:[bottom,top],height}=sampling;
+   const breaks=vgExplicitSamplePoints(profile,x=>(x-lo)*n/(hi-lo),n);
+   const sample=sx=>{
+    const point=breaks.get(sx),x=point?.x??lo+(hi-lo)*sx/n;
+    const y=bounded(ast,vgCoords(x,0,0,x),type==='func2'?1e30:1e20);
+    const sy=(top-y)*height/(top-bottom),breakpoint=!!point?.breakpoint;
+    return {x,y,sy,breakpoint,valid:!breakpoint&&Number.isFinite(sy)};
+   };
+   for(const [a,b] of vgAdaptiveGraphSegments(sample,n,height,[...breaks.keys()],{retainOutside:true})){
+    if(a.valid&&b.valid)points.push([a.x,a.y],[b.x,b.y],null);
+   }
+   return points;
+  }
   for(let i=0;i<=n;i++){
    const x=lo+(hi-lo)*i/n;
    points.push([x,bounded(ast,vgCoords(x,0,0,x),1e30)]);
@@ -7678,13 +7807,14 @@ function vgTilePlan(state,box){
  return tiles;
 }
 function vgClipNavigationTile(polygons,faces,box,type){
- if(type==='func2'||type==='line2'){
+ if(type==='func2'||type==='line2'||type==='line3'){
   const [z,Z]=box[2]||[0,0];
   for(let i=1;i<faces.length;i++){
    if(!faces[i-1]||!faces[i])continue;
-   if(type==='line2'){
-    const line=clipParametricSegment([...faces[i-1],0],[...faces[i],0],false);
-    if(line)polygons.push(line.map(([x,y])=>project2(x,y)));
+   if(type!=='func2'){
+    const is3=type==='line3';
+    const line=clipParametricSegment([...faces[i-1],0],[...faces[i],0],is3);
+    if(line)polygons.push(line.map(([x,y])=>is3?project3(x,y,0):project2(x,y)));
     continue;
    }
    const segment=clipParametricSegment([...faces[i-1],z],[...faces[i],z],true);
@@ -7719,7 +7849,7 @@ function vgSeedTiles(e,type,box,faces,cells){
  vgNavigationTiles.set(e,{...seed,tiles:new Map([seed.center])});
  return seed;
 }
-function vgNavigationMesh(e,type,ast,box){
+function vgNavigationMesh(e,type,ast,box,sampling=null){
  const state=vgNavigationTiles.get(e);
  if(!state||state.source!==vgTileSource(e,type)||implicitJobs.failed||typeof Worker!=='function')return null;
  const plan=vgTilePlan(state,box);
@@ -7734,17 +7864,14 @@ function vgNavigationMesh(e,type,ast,box){
   }else{
    if(!implicitJobs.worker)startImplicitWorker();
    if(!implicitJobs.worker)return null;
-   implicitJobs.wanted.set(key,{key,signature:vgDefinitionSignature,tile:type,box:tile.box,N:tile.counts,ast,time:frameTime,parameters:scalarVals,cache:state.tiles});
+   implicitJobs.wanted.set(key,{key,signature:vgDefinitionSignature,tile:type,box:tile.box,N:tile.counts,ast,sampling,time:frameTime,parameters:scalarVals,cache:state.tiles});
   }
  }
  return polygons;
 }
 const implicitJobs={worker:null,failed:false,current:null,wanted:new Map()};
 function canMeshInWorker(ast){
- if(ast.k==='integral')return [ast.low,ast.high,ast.expr].every(canMeshInWorker);
- if(ast.k==='o')return canMeshInWorker(ast.a)&&canMeshInWorker(ast.b);
- if(ast.k==='f')return ast.args.every(canMeshInWorker);
- return ast.k==='n'||ast.k==='v';
+ return vgPortableScalar(ast);
 }
 function failImplicitWorker(){
  implicitJobs.worker?.terminate();
@@ -7755,7 +7882,7 @@ function failImplicitWorker(){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgQuadrature,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgQuadrature,vgDot,vgProjectionDirection,vgVectorScalar,vgAdaptiveGraphSegments,vgExplicitSamplePoints,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
@@ -7763,7 +7890,13 @@ let frameTime=0,scalarVals;
 self.onmessage=({data})=>{
  frameTime=data.time;scalarVals=data.parameters;
  const region=data.region?{test:p=>({m:evaluate(data.ast,p)})}:null;
- self.postMessage(data.tile?vgBuildTile(data.tile,data.ast,data.box,data.N):extractImplicitSurface(data.N,data.box,data.ast,region));
+ const plans=data.sampling?.plans;
+ if(plans)for(const [name,plan] of plans)FUN[name]=(...values)=>vgVectorScalar(plan,values);
+ try{
+  self.postMessage(data.tile?vgBuildTile(data.tile,data.ast,data.box,data.N,data.sampling):extractImplicitSurface(data.N,data.box,data.ast,region));
+ }finally{
+  if(plans)for(const name of plans.keys())delete FUN[name];
+ }
 };`;
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{implicitJobs.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
@@ -9703,6 +9836,10 @@ if(vgOffscreen){
     vgContourTiles.levels=contours.levels;
    }
    if(meshes){
+    for(const [text,points] of meshes.samples){
+     const samples=vgSamples(compiledCurveEvaluator({text}),'curve',null);
+     for(const [t,point] of points)vgRememberSample(samples,t,point);
+    }
     for(const [id,segments] of meshes.curves){
      if(vgCurveMeshes.size>=Math.max(16,expressions.length+constants.length))vgCurveMeshes.delete(vgCurveMeshes.keys().next().value);
      vgCurveMeshes.set(id,segments);
