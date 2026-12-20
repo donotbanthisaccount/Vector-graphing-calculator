@@ -3214,34 +3214,45 @@ function easyMathStructuralKey(input,key){
    input.setSelectionRange(end,end);input.dispatchEvent(new Event('mathcursor'));return true;
   }
  }
+ const pairs=easyMathPairs(text),fractions=easyFractionRanges(text,pairs),slots=vgFunctionScriptSlots(text,pairs);
+ const limits=[];
+ for(const m of text.matchAll(/\\(?:sum|prod|int|lim)_\{/g)){const lo=m.index+m[0].length-1,L=pairs.get(lo);if(L===undefined)continue;const hi=L+2,H=text[L+1]==='^'&&text[hi]==='{'?pairs.get(hi):undefined;limits.push({start:m.index,lo:lo+1,L,hi:hi+1,H,end:H===undefined?L+1:H+1})}
+
+ const move=p=>{input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(p,p);input.dispatchEvent(new Event('mathcursor'));return true};
+ // Match the two baseline edges to the first and last exponent stops.
+ // Resolve inner powers before an enclosing function or fraction.
+ if(key==='ArrowUp'||key==='ArrowDown'||key==='Tab'){
+  for(const m of [...text.matchAll(/\^\s*\{/g)].reverse()){
+   const open=m.index+m[0].length-1,close=pairs.get(open);
+   if(close===undefined||limits.some(f=>f.H===close))continue;
+   const slot=slots.find(q=>q.open===open);
+   const after=slot?slot.argOpen+1:close+1;
+   if(key==='ArrowUp'){
+    if(at===m.index)return move(open+1);
+    if(at===after)return move(close);
+   }else if(open<at&&at<=close){
+    if(fractions.some(f=>f.start>open&&f.start<at&&at<f.end)||
+       limits.some(f=>f.start>open&&f.start<at&&at<f.end)||
+       slots.some(q=>q.open>open&&q.open<at&&at<=q.argClose))break;
+    return move(key==='ArrowDown'&&at===open+1?m.index:after);
+   }
+  }
+  // Unbraced single-token powers have only one interior stop.
+  if(text[at]==='^'&&/^[a-zA-Z0-9]$/.test(text[at+1]||'')&&key==='ArrowUp')return move(at+1);
+  if(at>=2&&text[at-2]==='^'&&/[a-zA-Z0-9]/.test(text[at-1])&&key==='ArrowUp')return move(at-1);
+  if(text[at-1]==='^'&&key==='ArrowDown')return move(at-1);
+ }
  // Trig powers and logarithm bases have separate script and argument slots.
  // Vertical navigation follows the displayed geometry: Down exits a
  // superscript, Up exits a subscript. Tab/Right also enter the argument.
- for(const q of vgFunctionScriptSlots(text).reverse()){
+ for(const q of [...slots].reverse()){
   let target;
   const towardArgument=q.script==='_'?'ArrowUp':'ArrowDown',towardScript=q.script==='_'?'ArrowDown':'ArrowUp';
   if(at>q.open&&at<=q.close&&(key==='Tab'||key===towardArgument||key==='ArrowRight'&&at===q.close))target=q.argOpen+1;
   else if(at>q.argOpen&&at<=q.argClose&&key===towardScript)target=q.close;
   if(target!==undefined){input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(target,target);input.dispatchEvent(new Event('mathcursor'));return true;}
  }
- const fractions=easyFractionRanges(text);
- const pairs=easyMathPairs(text);const limits=[];
- for(const m of text.matchAll(/\\(?:sum|prod|int|lim)_\{/g)){const lo=m.index+m[0].length-1,L=pairs.get(lo);if(L===undefined)continue;const hi=L+2,H=text[L+1]==='^'&&text[hi]==='{'?pairs.get(hi):undefined;limits.push({start:m.index,lo:lo+1,L,hi:hi+1,H,end:H===undefined?L+1:H+1})}
-
- const move=p=>{input._easyAuto=null;input._easyAccent=null;input.setSelectionRange(p,p);input.dispatchEvent(new Event('mathcursor'));return true};
  if(key==='ArrowUp'||key==='ArrowDown'||key==='Tab'){
-  if(key!=='ArrowUp'){
-   const power=[...text.matchAll(/\^\s*\{/g)].findLast(m=>{
-    const open=m.index+m[0].length-1,close=pairs.get(open);
-    return open<at&&at<=close&&!vgTrigCommandBefore(text,m.index)&&!limits.some(f=>f.H===close);
-   });
-   if(power){
-    const open=power.index+power[0].length-1;
-    const innerFraction=fractions.some(f=>f.start>open&&f.start<at&&at<f.end);
-    const innerLimit=limits.some(f=>f.start>open&&f.start<at&&at<f.end);
-    if(!innerFraction&&!innerLimit)return move(pairs.get(open)+1);
-   }
-  }
   for(const f of limits){if(f.H!==undefined){if((key==='ArrowUp'||key==='Tab')&&at>=f.lo&&at<=f.L)return move(f.hi+Math.min(at-f.lo,f.H-f.hi));if(key==='ArrowDown'&&at>=f.hi&&at<=f.H)return move(f.lo+Math.min(at-f.hi,f.L-f.lo));if(key==='Tab'&&at>=f.hi&&at<=f.H)return move(f.end)}else if(key==='Tab'&&at>=f.lo&&at<=f.L)return move(f.end)}
   for(const f of fractions){
    if(key==='ArrowUp'&&at>=f.denStart&&at<=f.denEnd)

@@ -53,6 +53,12 @@ const path=require('node:path');
    assert.equal((await state())[0],raw);
    await press('Home');await press('ArrowRight');
    assert.equal((await state())[1],base.length);
+   const before=base.length,after=raw.length-(tail?2:0);
+   for(const [key,pos] of [['ArrowUp',before+2],['ArrowDown',before],
+    ['ArrowUp',before+2],['ArrowRight',before+3],['ArrowDown',after],
+    ['ArrowUp',before+5],['ArrowDown',after],['Home',0],['ArrowRight',before]]){
+    await press(key);assert.deepEqual(await state(),[raw,pos]);
+   }
    const baseline=await page.locator('.expr.editing .math-easy-caret').boundingBox();
    await press('ArrowRight');
    assert.equal((await state())[1],base.length+2);
