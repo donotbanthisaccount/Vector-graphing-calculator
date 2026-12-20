@@ -2734,7 +2734,13 @@ function mathCursorMarkup(source,at,showHint=true,grouping=null){
   const pulse=hint.kind==='membership'?'\\textcolor{#a855f7}{\\in}':'\\textcolor{#a855f7}{\\'+hint.accent+'{\\textcolor{#010203}{'+hint.symbol+'}}}';
   latex=source.slice(0,hint.start)+pulse+caret+source.slice(hint.end);
   }
- }else latex=source.slice(0,safe)+caret+source.slice(safe);
+ }else{
+  const left=source.slice(0,safe);
+  // A zero-width rule still counts as an operand in KaTeX. Preserve the
+  // opening delimiter's class so a leading sign stays unary.
+  const afterOpen=/(?:\\langle|⟨|\(|\[|\\\{)\s*$/.test(left);
+  latex=left+(afterOpen?'\\mathopen{'+caret+'}':caret)+source.slice(safe);
+ }
  latex=latex.replace(/\{\}/g,'{\\square}').replace(/\^\{\}/g,'^{\\square}');
  return latex;
 }
