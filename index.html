@@ -2656,6 +2656,7 @@ function easyCursorPositions(source){
   hide(p.start,p.openEnd);hide(p.closeStart,p.end);
  }
  for(const node of nodes){
+  if(node.name==='operatorname')hide(node.start,node.commandEnd);
   if(['vec','hat','widehat','overrightarrow','overline'].includes(node.name)){
    const inside=source.slice(node.commandEnd+1,node.end-1);
    if(/^(?:[A-Za-z0-9]|\\[A-Za-z]+\s*)$/.test(inside))hide(node.start,node.end);
@@ -2664,6 +2665,12 @@ function easyCursorPositions(source){
   else if(source[node.commandEnd]==='{'&&node.end>node.commandEnd+1)hide(node.start,node.commandEnd+1);
  }
  for(const m of source.matchAll(/\\(?:sum|prod|int|lim)_\{/g)){const lo=m.index+m[0].length-1,L=pairs.get(lo);if(L===undefined)continue;hide(m.index,lo+1);if(source[L+1]==='^'&&source[L+2]==='{')hide(L,L+3);}
+ // The script and main argument are adjacent editable slots. Neither the
+ // script marker nor the seam between their braces is an insertion point.
+ for(const q of vgFunctionScriptSlots(source,pairs)){
+  stops.delete(q.open-1);
+  hide(q.close,q.argOpen+1);
+ }
  // Whitespace consumed by TeX commands is not a visible caret stop.
  for(const p of easyMathSizedPairs(source)){
   if(source[p.openEnd]===' '){stops.delete(p.openEnd);stops.add(p.openEnd+1)}
@@ -2909,8 +2916,10 @@ function easyMathStructures(text,pairs=easyMathPairs(text)){
  for(const match of text.matchAll(command)){
   const name=match[0].slice(1),start=match.index;let end=start+match[0].length;
   if(name==='sqrt'&&text[end]==='['&&pairs.has(end))end=pairs.get(end)+1;
+  // The first group of an operatorname is its label, not an argument.
+  if(name==='operatorname'&&text[end]==='{'&&pairs.has(end))end=pairs.get(end)+1;
+  const commandEnd=name==='operatorname'?end:start+match[0].length;
   // Include both slots in the structure for selection/deletion.
-  if(name==='operatorname'&&text[end]==='{'&&pairs.has(end)&&vgTrigCommandBefore(text,pairs.get(end)+1))end=pairs.get(end)+1;
   if(vgFunctionScriptBefore(text,end,text[end])&&text[end+1]==='{'&&pairs.has(end+1))end=pairs.get(end+1)+1;
   const expected=['frac','dfrac','tfrac','binom'].includes(name)?2:namedWithGroup.has(name)?1:0;
   for(let n=0;n<expected;n++){
@@ -2918,7 +2927,7 @@ function easyMathStructures(text,pairs=easyMathPairs(text)){
    if(text[j]!=='{'||!pairs.has(j))break;
    end=pairs.get(j)+1;
   }
-  nodes.push({start,end,commandEnd:start+match[0].length,name});
+  nodes.push({start,end,commandEnd,name});
  }
  for(let i=0;i<text.length;i++){
   if(!'^_'.includes(text[i]))continue;

@@ -101,6 +101,16 @@ check('Tab accepts a hat before leaving a trig exponent',type(['Tab'],'\\sin^{i}
 check('Tab accepts a hat in the component reference before entering the target',type([...'compi','Tab','Tab','u'])==='\\operatorname{comp}_{\\hat{\\imath}}{u}');
 check('comp inserts both slots with no underscore',type([... 'compv','Tab','u'])==='\\operatorname{comp}_{v}{u}');
 check('proj inserts both slots with no underscore',type([... 'projv','Tab','u'])==='\\operatorname{proj}_{v}{u}');
+for(const prefix of ['\\operatorname{proj}_','\\operatorname{comp}_','D_','\\log_','\\sin^','\\operatorname{asinh}^']){
+ const raw=prefix+'{}{}',first=prefix.length+1;
+ check(prefix+' exposes only argument slots and outside boundaries',
+  easyCursorPositions(raw).join(',')===[0,first,first+2,raw.length].join(','));
+ check(prefix+' re-enter both slots after leaving',
+  type(['ArrowLeft','ArrowRight','v','ArrowRight','u'],raw,first)===prefix+'{v}{u}');
+}
+const nestedProjection='\\operatorname{proj}_{\\vec{v}}{\\vec{u}}';
+check('projection preserves nested accents',easyCursorPositions(nestedProjection).join(',')===
+ [0,nestedProjection.indexOf('\\vec'),nestedProjection.indexOf('}{\\vec{u}'),nestedProjection.indexOf('\\vec{u}'),nestedProjection.length-1,nestedProjection.length].join(','));
 check('inf expands at once',type('inf')==='\\infty ');
 check('full infinity spelling still works',type('infinity')==='\\infty ');
 check('inf evaluates as infinity in a limit bound',type('inf','\\lim_{x\\to }','\\lim_{x\\to }'.length-1)==='\\lim_{x\\to \\infty }');
