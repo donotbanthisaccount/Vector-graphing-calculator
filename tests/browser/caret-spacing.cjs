@@ -79,5 +79,33 @@ const path=require('node:path');
   assert(await page.locator('.math-live .vg-selection').count());
   await page.keyboard.press('ArrowRight');
   assert(await page.locator('.math-live .math-easy-caret').count());
+  // The empty slot reserves the same space whether or not the caret is in it.
+  for(const source of ['\\sin{}+x','\\cos^{2}{}+x','\\log_{2}{}+x','\\frac{1}{}+x','\\sqrt{}+x','x^{}+x']){
+   const inside=source.indexOf('{}')+1;
+   await page.evaluate(({source,inside})=>{
+    expressions=[{id:1,text:source,show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
+    const input=document.activeElement.closest('.expr').querySelector('.latex-input');
+    input.setSelectionRange(inside,inside);input.dispatchEvent(new Event('mathcursor'));
+   },{source,inside});
+   const slot=()=>page.evaluate(()=>{
+    const math=document.activeElement.querySelector('.katex-html');
+    return {width:math.getBoundingClientRect().width,box:[...math.querySelectorAll('span')].some(el=>!el.children.length&&el.textContent==='□'&&getComputedStyle(el).color!=='rgba(0, 0, 0, 0)'),raw:expressions[0].text};
+   });
+   const empty=await slot();
+   assert(!empty.box,source);
+   await page.keyboard.press('End');
+   const away=await slot();
+   assert(away.box,source+' missing placeholder');
+   assert.equal(away.raw,source);
+   assert.equal(away.width,empty.width);
+   await page.evaluate(inside=>{
+    const input=document.activeElement.closest('.expr').querySelector('.latex-input');
+    input.setSelectionRange(inside,inside);input.dispatchEvent(new Event('mathcursor'));
+   },inside);
+   assert(!(await slot()).box);
+   await page.keyboard.press('y');
+   const filled=await slot();
+   assert(!filled.box&&filled.raw===source.replace('{}','{y}'),source);
+  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

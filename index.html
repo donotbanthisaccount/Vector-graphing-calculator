@@ -4060,12 +4060,9 @@ function renderRows(focusId=null,constantMode=false){
   }
   let refresh=()=>{
    const savedScroll=live.scrollLeft;
-   typeset(view,presentation(entry));
-   const preview=presentation(entry)
-     .replace(/\\frac\{\}\{\}/g,'\\frac{\\Box}{\\Box}')
-     .replace(/\\sqrt\[3\]\{\}/g,'\\sqrt[3]{\\Box}')
-     .replace(/\\sqrt\{\}/g,'\\sqrt{\\Box}')
-     .replace(/\^\{\}/g,'^{\\Box}').replace(/_\{\}/g,'_{\\Box}');
+   const display=presentation(entry);
+   const preview=box.dataset.editorMode==='latex'?display:display.replace(/\{\}/g,'{\\square}');
+   typeset(view,preview);
    // Easy math is a structured template-entry mode. During an unfinished
    // fraction or command, show a placeholder without surfacing parser failures.
    if(box.dataset.editorMode!=='latex'&&box.classList.contains('editing')&&document.activeElement===live){
@@ -4077,7 +4074,13 @@ function renderRows(focusId=null,constantMode=false){
       typeset(live,mathCursorMarkup(input.value,safe,false,grouping,false));
       if(!live.classList.contains('math-error'))animateEasyCaret(live);
      }
-     if(!grouping||live.classList.contains('math-error'))typeset(live,preview);
+     if(!grouping||live.classList.contains('math-error')){
+      // Hide only the active placeholder, preserving its size and source offsets.
+      const inSlot=input.value.slice(safe-1,safe+1)==='{}';
+      const active=inSlot?input.value.slice(0,safe).split('{}').length-1:-1;
+      let slot=0;
+      typeset(live,inSlot?display.replace(/\{\}/g,()=>slot++===active?'{\\phantom{\\square}}':'{\\square}'):preview);
+     }
      if(!live.classList.contains('math-error'))paintEasyCursor(live,input.value,safe,grouping);}
    }else typeset(live,preview);
    if(live.classList.contains('math-error'))showSource();
