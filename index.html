@@ -1869,7 +1869,20 @@ function vgVectorPlan(name){
    if(basis<0&&tuple.length!==2&&tuple.length!==3)return null;
    const parts=basis>=0?[0,1,2].map(i=>c(+(i===basis))):tuple.map(s=>vgCompiledWithParameters(s,params));
    if(![...parts,...(inputs||[])].every(a=>vgPortableScalar(a)))return null;
-   return {parts,params,inputs};
+   // A single operand may be constant down an entire grid column even
+   // when the scalar operation depends on both coordinates.
+   let cacheAxis=null;
+   if(meta.axes.length>1&&(parts.some(vgHasIntegral)||inputs?.some(vgHasIntegral))){
+    const names=new Set();
+    for(const part of parts)variableSet(part,names);
+    if(inputs){
+     for(const param of params)names.delete(param);
+     for(const input of inputs)variableSet(input,names);
+    }
+    const used=meta.axes.filter(axis=>names.has(axis));
+    if(used.length===1)cacheAxis=used[0];
+   }
+   return {parts,params,inputs,cacheAxis};
   });
   if(vectors.some(v=>!v))return null;
   const cacheable=meta.axes.length===1&&vectors.some(v=>v.parts.some(vgHasIntegral)||v.inputs?.some(vgHasIntegral));
@@ -1878,17 +1891,27 @@ function vgVectorPlan(name){
   return plan;
  }catch{return null;}
 }
-function vgVectorScalar(plan,values){
+function vgVectorOperand(vector,p){
+ const {parts,params,inputs,cacheAxis}=vector;
+ const key=cacheAxis&&p[cacheAxis];
+ const cache=Number.isFinite(key)&&key!==0?vgSamples(vector,'operand',null):null;
+ if(cache?.has(key))return cache.get(key);
+ const scope=inputs?{...p}:p;
+ if(inputs)inputs.forEach((arg,i)=>scope[params[i]]=evaluate(arg,p));
+ const v=parts.map(a=>evaluate(a,scope));
+ if(v.length===2)v.push(0);
+ const result=v.every(Number.isFinite)?v:null;
+ return cache?vgRememberSample(cache,key,result):result;
+}
+function vgVectorScalar(plan,values,sampling=false){
  const p={};
  plan.axes.forEach((axis,i)=>p[axis]=values[i]);
- const [base,target]=plan.vectors.map(({parts,params,inputs})=>{
-  const scope=inputs?{...p}:p;
-  if(inputs)inputs.forEach((arg,i)=>scope[params[i]]=evaluate(arg,p));
-  const v=parts.map(a=>evaluate(a,scope));
-  if(!v.every(Number.isFinite))throw Error('Invalid vector component');
-  if(v.length===2)v.push(0);
-  return v;
- });
+ const base=vgVectorOperand(plan.vectors[0],p);
+ const target=base&&plan.vectors[1]&&vgVectorOperand(plan.vectors[1],p);
+ if(!base||plan.vectors[1]&&!target){
+  if(sampling)return NaN;
+  throw Error('Invalid vector component');
+ }
  if(plan.kind==='magnitude')return Math.hypot(...base);
  if(plan.kind==='dot')return vgDot(base,target);
  return Math.hypot(...base)>0?vgDot(vgProjectionDirection(base),target):NaN;
@@ -6103,17 +6126,94 @@ function rememberSurfaceMesh(cache,key,mesh){
  cache.set(key,mesh);
  return mesh;
 }
-function heightSurfacePolygons(ast,box,domain,N=quality,M=N){
+// Invalid points in a sampled grid are holes. Avoid throwing and catching
+// a JS exception at every pixel outside the domain of a vector operand.
+function vgGridEvaluator(ast,plans){
+ const plan=ast.k==='f'&&plans?.get(ast.s);
+ if(!plan)return (x,y)=>bounded(ast,vgCoords(x,y),1e20);
+ return (x,y)=>{
+  const scope=vgCoords(x,y);
+  try{
+   const z=vgVectorScalar(plan,ast.args.map(a=>evaluate(a,scope)),true);
+   return Math.abs(z)<1e20?z:NaN;
+  }catch{return NaN;}
+ };
+}
+// Refine only edges whose midpoint leaves the chord. Neighbouring faces
+// make the same decision on a shared edge, including at tile boundaries.
+function vgRefineHeight(verts,sample,tolerance,emit){
+ const rows=verts.length-1,cols=verts[0].length-1;
+ const width=cols*4+1,points=new Array(width*(rows*4+1));
+ const X=verts[0].map(v=>v[0]),Y=verts.map(row=>row[0][1]);
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++)points[4*(j*width+i)]=verts[j][i];
+ const coord=(axis,i)=>axis[i>>2]+(i%4?(axis[(i>>2)+1]-axis[i>>2])*(i%4)/4:0);
+ function midpoint(a,b){
+  const u=a%width+b%width,v=Math.floor(a/width)+Math.floor(b/width);
+  if(u%2||v%2)return -1;
+  const m=(a+b)/2;
+  if(!points[m]){
+   const x=coord(X,u/2),y=coord(Y,v/2);
+   points[m]=[x,y,sample(x,y)];
+  }
+  return m;
+ }
+ function split(a,b){
+  const m=midpoint(a,b);
+  if(m<0)return -1;
+  const z=points[m][2],linear=(points[a][2]+points[b][2])/2;
+  return Number.isFinite(z)!==Number.isFinite(linear)||Math.abs(z-linear)>tolerance?m:-1;
+ }
+ function triangle(a,b,c,shade){
+  const ab=split(a,b),bc=split(b,c),ca=split(c,a);
+  if(ab>=0&&bc>=0&&ca>=0){
+   triangle(a,ab,ca,shade);triangle(b,bc,ab,shade);triangle(c,ca,bc,shade);triangle(ab,bc,ca,shade);
+  }else if(ab>=0){
+   triangle(a,ab,c,shade);triangle(ab,b,c,shade);
+  }else if(bc>=0){
+   triangle(b,bc,a,shade);triangle(bc,c,a,shade);
+  }else if(ca>=0){
+   triangle(c,ca,b,shade);triangle(ca,a,b,shade);
+  }else emit([points[a],points[b],points[c]],shade);
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const a=4*(j*width+i),b=a+4,c=b+4*width,d=a+4*width;
+  const mid=points[midpoint(a,c)][2],shade=.78+.1*Math.sin((i+j)*.13);
+  const error=(u,v)=>Math.abs(mid-(points[u][2]+points[v][2])/2);
+  if(error(a,c)<=error(b,d)){
+   triangle(a,b,c,shade);triangle(a,c,d,shade);
+  }else{
+   triangle(a,b,d,shade);triangle(b,c,d,shade);
+  }
+ }
+}
+function heightSurfacePolygons(ast,box,domain,N=quality,M=N,sampling=null){
  const [X,Y,Z]=box,dx=(X[1]-X[0])/N,dy=(Y[1]-Y[0])/M,verts=[],polygons=[];
- for(let j=0;j<=M;j++){const row=[],y=Y[0]+j*dy;for(let i=0;i<=N;i++){
-  const x=X[0]+i*dx,z=bounded(ast,vgCoords(x,y),1e20);row.push(Number.isFinite(z)?[x,y,z]:null);
- }verts.push(row)}
- for(let j=0;j<M;j++)for(let i=0;i<N;i++){
-  let p=[verts[j][i],verts[j][i+1],verts[j+1][i+1],verts[j+1][i]];
-  if(p.some(v=>!v))continue;
+ const sample=vgGridEvaluator(ast,sampling?.plans);
+ for(let j=0;j<=M;j++){
+  const row=[],y=Y[0]+j*dy;
+  for(let i=0;i<=N;i++){
+   const x=X[0]+i*dx;
+   row.push([x,y,sample(x,y)]);
+  }
+  verts.push(row);
+ }
+ const emit=(p,shade)=>{
+  if(p.some(v=>!Number.isFinite(v[2])))return;
   if(p.some(v=>v[2]<Z[0]||v[2]>Z[1]))p=clipSurfacePolygon(p,Z[0],Z[1]);
   if(domain)p=vgClipPolygon(p,domain);
-  if(p.length>=3)polygons.push({p,shade:.78+.1*Math.sin((i+j)*.13)});
+  if(p.length>=3)polygons.push({p,shade});
+ };
+ if(sampling?.zSpan){
+  // A second difference of 4% of the vertical span suggests about 0.5%
+  // error midway along a grid edge. Preserve the original grid throughout.
+  const tolerance=sampling.zSpan*.005;
+  const curved=(a,b,c)=>Math.abs(a[2]-2*b[2]+c[2])>8*tolerance;
+  sampling.tolerance=verts.some((row,j)=>row.some((v,i)=>
+   i>0&&i<N&&curved(row[i-1],v,row[i+1])||j>0&&j<M&&curved(verts[j-1][i],v,verts[j+1][i])))?tolerance:0;
+ }
+ if(sampling?.tolerance)vgRefineHeight(verts,sample,sampling.tolerance,emit);
+ else for(let j=0;j<M;j++)for(let i=0;i<N;i++){
+  emit([verts[j][i],verts[j][i+1],verts[j+1][i+1],verts[j+1][i]],.78+.1*Math.sin((i+j)*.13));
  }
  return polygons;
 }
@@ -6165,8 +6265,8 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
  const ast=checkVariables(compiled(e.text,kind.startsWith('implicit')?kind:''));
  const plane=usePlane&&!domain?clippedSurfacePlane(ast,box,kind):null;
  const eligible=allowPreview&&!plane&&!domain&&kind!=='implicit2'&&typeof Worker==='function'&&!implicitJobs.failed;
- const sampling=eligible&&extruded?vgGraphSampling(ast,true):null;
- const tiled=eligible&&(extruded?!!sampling:canMeshInWorker(ast));
+ const sampling=eligible&&!implicit?(extruded?vgGraphSampling(ast,true):vgHeightSampling(ast)):null;
+ const tiled=eligible&&(implicit?canMeshInWorker(ast):!!sampling);
  if(tiled&&vgNavigating()){
   const polygons=vgNavigationMesh(e,kind,ast,box,sampling);
   if(polygons)return {polygons,plane:false,gridStyle:implicit||extruded?2:0,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half};
@@ -6176,8 +6276,9 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
   // Keep the original, unclipped samples so changing the vertical bounds
   // can reveal previously clipped heights without evaluating the function.
   const axes=box.slice(0,extruded?1:2),cells=extruded?Math.max(80,quality*3):quality;
-  const faces=vgBuildTile(kind,ast,axes,axes.map(()=>cells));
-  seed=vgSeedTiles(e,kind,axes,faces,cells);
+  const detail=extruded?null:{...sampling,zSpan:2*half[2]};
+  const faces=vgBuildTile(kind,ast,axes,axes.map(()=>cells),detail);
+  seed=vgSeedTiles(e,kind,axes,faces,cells,detail?.tolerance);
   polygons=[];
   vgClipNavigationTile(polygons,faces,box,kind);
  }else if(plane)polygons=plane.length<3?[]:[{p:plane,shade:implicit?implicitSurfaceShade(plane):1}];
@@ -6202,7 +6303,7 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false){
   polygons=(domain?triangles.filter(p=>p.every(v=>domain.test(vgCoords(...v)).included)):triangles)
    .map(p=>({p,shade:implicitSurfaceShade(p)}));
   if(tiled)seed=vgSeedTiles(e,kind,box,polygons,preview?12:implicitGridSize()-1);
- }else polygons=heightSurfacePolygons(ast,box,domain);
+ }else polygons=heightSurfacePolygons(ast,box,domain,quality,quality,domain?null:{zSpan:2*half[2]});
  const gridStyle=implicit||extruded?2:plane?1:0;
  return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,seed,plane:!!plane,gridStyle,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half});
 }
@@ -6597,18 +6698,20 @@ function curveSegments(entry,is3){
  // Rotation can reproject the settled world segments while moving. The
  // final draw always uses the original adaptive test at the final angle.
  const orbitKey=is3&&JSON.stringify([entry.text,domain?.source,vgDefinitionSignature,frameTime,box,CW,CH,cameraDistance,cubeSize]);
- const key=vgOffscreen?orbitKey:JSON.stringify([orbitKey,yaw,pitch]);
+ const key=vgOffscreen&&!vgWorkerSettling?orbitKey:JSON.stringify([orbitKey,yaw,pitch]);
  const project=p=>is3?project3(...p):project2(p[0],p[1]);
  const projected=segments=>segments.map(([a,b])=>[project(a),project(b)]).filter(pair=>pair.every(p=>p.every(Number.isFinite)));
  if(is3&&vgCurveMeshes.has(key)){
   const mesh=vgCurveMeshes.get(key);
   vgVisibleMeshes.curves.set(orbitKey,mesh);
+  if(vgOffscreen&&vgWorkerSettling)vgCurveMeshes.set(orbitKey,mesh);
   return projected(mesh);
  }
  const finish=()=>{
   if(!is3)return pieces;
   if(vgCurveMeshes.size>=Math.max(16,expressions.length+constants.length))vgCurveMeshes.delete(vgCurveMeshes.keys().next().value);
   vgCurveMeshes.set(key,pieces);vgVisibleMeshes.curves.set(orbitKey,pieces);
+  if(vgOffscreen&&vgWorkerSettling)vgCurveMeshes.set(orbitKey,pieces);
   return projected(pieces);
  };
  const append=(a,b)=>{const clipped=clipParametricSegment(a,b,is3);if(!clipped)return;
@@ -7751,7 +7854,7 @@ function extractImplicitSurface(N,B,ast,region=null){
 // view moves. Only clipping changes, and the settled mesh is never overwritten.
 const vgNavigationTiles=new WeakMap();
 function vgNavigating(){
- return !!(vgOffscreen||zoomMotion||drag&&!drag.point&&!drag.extremum);
+ return vgOffscreen?!vgWorkerSettling:!!(zoomMotion||drag&&!drag.point&&!drag.extremum);
 }
 // A vector-derived scalar can have holes even if both input tuples look
 // smooth. Use the same adaptive sampler for new strips as for a settled view.
@@ -7760,6 +7863,11 @@ function vgGraphSampling(ast,is3){
  if(!vgPortableScalar(ast,plans))return null;
  if(!plans.size)return vgContinuousProfile(ast)?{}:null;
  return {plans,profile:vgExplicitBranches(ast),range:plotBounds('y',is3),height:CH};
+}
+function vgHeightSampling(ast){
+ const plans=new Map();
+ if(!vgPortableScalar(ast,plans))return null;
+ return plans.size||vgHasIntegral(ast)?{plans}:{};
 }
 function vgBuildTile(type,ast,box,counts,sampling){
  const [n,m]=counts;
@@ -7786,7 +7894,7 @@ function vgBuildTile(type,ast,box,counts,sampling){
   }
   return points;
  }
- return heightSurfacePolygons(ast,[...box,[-Infinity,Infinity]],null,n,m);
+ return heightSurfacePolygons(ast,[...box,[-Infinity,Infinity]],null,n,m,sampling);
 }
 // The settled view is tile zero. Extend its exact sample spacing in narrow
 // strips, including when the number of grid cells is odd.
@@ -7840,18 +7948,19 @@ function vgClipNavigationTile(polygons,faces,box,type){
 function vgTileSource(e,type){
  return JSON.stringify([e.text,type,quality,frameTime,vgDefinitionSignature]);
 }
-function vgSeedTiles(e,type,box,faces,cells){
- const source=vgTileSource(e,type),prefix=JSON.stringify([source,box,cells]);
+function vgSeedTiles(e,type,box,faces,cells,tolerance=0){
+ const source=vgTileSource(e,type),prefix=JSON.stringify([source,box,cells,tolerance]);
  const key=prefix+':'+box.map(()=>0).join(',');
  // Cached settled meshes retain only their own faces. Extra strips live
  // with the active expression and can be collected after the next pan.
- const seed={source,prefix,box,cells,strip:Math.ceil(cells/3),center:[key,faces]};
+ const seed={source,prefix,box,cells,tolerance,strip:Math.ceil(cells/3),center:[key,faces]};
  vgNavigationTiles.set(e,{...seed,tiles:new Map([seed.center])});
  return seed;
 }
 function vgNavigationMesh(e,type,ast,box,sampling=null){
  const state=vgNavigationTiles.get(e);
  if(!state||state.source!==vgTileSource(e,type)||implicitJobs.failed||typeof Worker!=='function')return null;
+ if(state.tolerance)sampling={...sampling,tolerance:state.tolerance};
  const plan=vgTilePlan(state,box);
  if(!plan||plan.length>144)return null;
  const polygons=[];
@@ -7880,12 +7989,21 @@ function failImplicitWorker(){
  implicitJobs.failed=true;
  schedule();
 }
+function vgRequestSamples(task){
+ if(implicitJobs.failed||typeof Worker!=='function')return false;
+ if(!implicitJobs.worker)startImplicitWorker();
+ if(!implicitJobs.worker)return false;
+ implicitJobs.wanted.set(task.key,{...task,signature:vgDefinitionSignature,time:frameTime,parameters:scalarVals});
+ return true;
+}
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgQuadrature,vgDot,vgProjectionDirection,vgVectorScalar,vgAdaptiveGraphSegments,vgExplicitSamplePoints,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgQuadrature,vgDot,vgProjectionDirection,vgSamples,vgRememberSample,vgVectorOperand,vgVectorScalar,vgComputeExtrema,vgSpatialExtrema,vgCurveExtrema,vgExtremaStep,vgAdaptiveGraphSegments,vgExplicitSamplePoints,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,vgGridEvaluator,vgRefineHeight,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
+// Each job receives fresh operand objects, so sample caches cannot span definitions.
+const vgSampleCaches=new WeakMap(),vgDefinitionSignature='';
 let frameTime=0,scalarVals;
 self.onmessage=({data})=>{
  frameTime=data.time;scalarVals=data.parameters;
@@ -7893,7 +8011,8 @@ self.onmessage=({data})=>{
  const plans=data.sampling?.plans;
  if(plans)for(const [name,plan] of plans)FUN[name]=(...values)=>vgVectorScalar(plan,values);
  try{
-  self.postMessage(data.tile?vgBuildTile(data.tile,data.ast,data.box,data.N,data.sampling):extractImplicitSurface(data.N,data.box,data.ast,region));
+  if(data.extrema)self.postMessage(vgComputeExtrema(data.ast,data.box,data.N,null,plans));
+  else self.postMessage(data.tile?vgBuildTile(data.tile,data.ast,data.box,data.N,data.sampling):extractImplicitSurface(data.N,data.box,data.ast,region));
  }finally{
   if(plans)for(const name of plans.keys())delete FUN[name];
  }
@@ -7905,7 +8024,8 @@ self.onmessage=({data})=>{
    implicitJobs.current=null;
    if(!current)return;
    if(current.signature===vgDefinitionSignature&&implicitJobs.wanted.get(current.key)?.signature===current.signature){
-    if(current.tile){
+    if(current.extrema)vgStoreExtrema(current.key,mesh);
+    else if(current.tile){
      const cache=implicitJobs.wanted.get(current.key).cache;
      if(cache.size>=144)cache.delete(cache.keys().next().value);
      cache.set(current.key,mesh);
@@ -7930,6 +8050,12 @@ function requestImplicitMesh(e,ast,box,region=false){
  return true;
 }
 function runImplicitJob(){
+ // A superseded extrema search must not hold up the next pan's new tiles.
+ if(implicitJobs.current?.extrema&&!implicitJobs.wanted.has(implicitJobs.current.key)){
+  implicitJobs.worker.terminate();
+  implicitJobs.worker=null;implicitJobs.current=null;
+  if(implicitJobs.wanted.size)startImplicitWorker();
+ }
  if(implicitJobs.current||!implicitJobs.worker)return;
  const next=implicitJobs.wanted.values().next().value;
  if(!next)return;
@@ -7982,10 +8108,11 @@ function drawCloudSlice2CPU(e){
  const f=checkVariables(compiled(e.text));const staticField=constantFieldValue(f);
  if(staticField===0)return 0;
  const step=Math.max(1,Math.ceil(Math.max(CW,CH)/620)),W=Math.ceil(CW/step),H=Math.ceil(CH/step);
+ const sample=vgGridEvaluator(f,vgHeightSampling(f)?.plans);
  const values=new Float32Array(W*H);let maxAbs=0;
  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
   const x=pan.x+(px*step+step*.5-CW/2)/screenX(),y=pan.y+(CH/2-(py*step+step*.5))/screenY();
-  const val=!vgAllows(e,vgCoords(x,y))?NaN:staticField===null?bounded(f,{x,y,z:0,t:frameTime},1e20):staticField;
+  const val=!vgAllows(e,vgCoords(x,y))?NaN:staticField===null?sample(x,y):staticField;
   values[py*W+px]=val;if(Number.isFinite(val))maxAbs=Math.max(maxAbs,Math.abs(val));
  }
  if(maxAbs<1e-12)return 0;
@@ -8130,14 +8257,14 @@ function vgVisibleLegendRange(entry,heatmap){
  vgLegendRanges.set(key,range);
  return range;
 }
-function updateCloudLegend(visible,plottable,heatmap=false){
+function updateCloudLegend(visible,plottable,heatmap=false,computedRanges=null){
  let box=$('cloudlegend');if(!box)return;
  box.hidden=!visible;if(!visible)return;
  const title=$('legendTitle');title.hidden=!heatmap;title.textContent=heatmap?'Scalar field':'';
  box.classList.toggle('opacity-mode',!heatmap);
  const displayedFields=plottable.filter(({entry,kind})=>entryAlpha(entry)>0&&
   (heatmap?kind==='scalar2'||showZeroSlice&&kind==='cloud3':kind==='cloud3'));
- const ranges=displayedFields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
+ const ranges=computedRanges||displayedFields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
  if(!ranges.length){box.hidden=true;return;}
  const low=Math.min(...ranges.map(r=>r[0])),high=Math.max(...ranges.map(r=>r[1]));
  const palette=e=>{
@@ -9308,7 +9435,7 @@ function vgSpatialExtrema(sample,dimension,n){
  return found;
 }
 const vgExtremaCache=new Map();
-function vgFunctionExtrema(entry,kind){
+function vgFunctionExtrema(entry,kind,defer=false){
  if(!vgExtremaEnabled(entry,kind)||entryAlpha(entry)<=0)return [];
  const is3=mode==='3d';
  if(!is3&&(kind==='surface'||kind==='cloud3'&&!showZeroSlice)||is3&&kind==='func2'&&!extends3D(entry)&&!vgContainsZeroPlane())return [];
@@ -9319,13 +9446,31 @@ function vgFunctionExtrema(entry,kind){
  const key=JSON.stringify([entry.text,entry._vgDomain?.source,kind,mode,box,resolution,vgDefinitionSignature,frameTime]);
  if(vgExtremaCache.has(key))return vgExtremaCache.get(key);
  const ast=checkVariables(compiled(entry.text)),domain=entry._vgDomain;
+ if(defer&&dimension===2&&!domain){
+  const sampling=vgHeightSampling(ast);
+  if(sampling?.plans){
+   // During interaction the renderer uses the last settled markers. Search
+   // only the final box, independently of the thread handling input.
+   if(vgNavigating()||vgRequestSamples({key,ast,box,sampling,extrema:true,N:resolution}))return [];
+  }
+ }
+ return vgStoreExtrema(key,vgComputeExtrema(ast,box,resolution,domain,null,is3));
+}
+function vgStoreExtrema(key,points){
+ if(vgExtremaCache.size>=Math.max(16,expressions.length+constants.length))vgExtremaCache.delete(vgExtremaCache.keys().next().value);
+ vgExtremaCache.set(key,points);
+ return points;
+}
+function vgComputeExtrema(ast,box,resolution,domain,plans,is3){
+ const gridSample=plans&&vgGridEvaluator(ast,plans);
+ const dimension=box.length;
  const world=u=>u.map((v,i)=>{
   const [lo,hi]=box[i],x=lo+v*(hi-lo);
   return lo<=0&&hi>=0&&Math.abs(x)<(hi-lo)*1e-12?0:x;
  });
  const sample=u=>{
   const [x,y=0,z=0]=world(u),scope=vgCoords(x,y,z,dimension===1?x:frameTime);
-  const value=bounded(ast,scope,1e20);
+  const value=gridSample?gridSample(x,y):bounded(ast,scope,1e20);
   if(!Number.isFinite(value))return NaN;
   if(domain){
    const p=dimension===1?vgCoords(x,value,0,x):is3&&dimension===2?vgCoords(x,y,value):scope;
@@ -9333,11 +9478,8 @@ function vgFunctionExtrema(entry,kind){
   }
   return value;
  };
- const points=(dimension===1?vgCurveExtrema(sample,resolution):vgSpatialExtrema(sample,dimension,resolution))
+ return (dimension===1?vgCurveExtrema(sample,resolution):vgSpatialExtrema(sample,dimension,resolution))
   .map(({u,value,type})=>({coord:world(u),value,type}));
- if(vgExtremaCache.size>=Math.max(16,expressions.length+constants.length))vgExtremaCache.delete(vgExtremaCache.keys().next().value);
- vgExtremaCache.set(key,points);
- return points;
 }
 let vgExtremaHits=[],vgHoveredExtremum=null;
 function vgExtremumAt(x,y){
@@ -9366,7 +9508,7 @@ function vgToggleExtremumLabel({entry,point}){
  vgSyncStyleLabel(entry);
  save();schedule();
 }
-function drawExtrema(plottable){
+function drawExtrema(plottable,fullDetail){
  vgExtremaHits=[];
  const is3=mode==='3d',depth=bounds('z'),slice=Math.max(depth[0],Math.min(0,depth[1]));
  for(const {entry,kind} of plottable){
@@ -9377,7 +9519,7 @@ function drawExtrema(plottable){
   try{
    if(state?.extrema&&vgNavigating())points=state.extrema;
    else{
-    points=vgFunctionExtrema(entry,kind);
+    points=vgFunctionExtrema(entry,kind,vgOffscreen||!fullDetail);
     if(state)state.extrema=points;
    }
   }catch{continue;}
@@ -9419,7 +9561,7 @@ function showGraphRowErrors(errors){
  previousGraphErrors=new Set(errors.keys());
 }
 function draw(fullDetail=false){
- if(!vgOffscreen){vgNavigation.next=null;vgNavigation.active=false;vgNavigation.generation++;}
+ if(!vgOffscreen){vgNavigation.next=null;vgNavigation.active=vgNavigation.settling=vgNavigation.finishing=false;vgNavigation.generation++;}
  for(const cache of Object.values(vgVisibleMeshes))cache.clear();
  drawPending=false;
  vgContourTiles.pending.clear();vgContourTiles.wanted.clear();vgContourTiles.evictedVisible=false;
@@ -9441,7 +9583,7 @@ function draw(fullDetail=false){
    plottable.push({entry,kind,model,region:model?.region});
   }
  }catch(ex){report(e,ex)}}
- let legend=false,legendRange=0;
+ let legend=false,legendRange=0,numbers;
  if(mode==='2d'){
   gpuStatus='';
   const fields=plottable.filter(q=>q.kind==='scalar2'||(showZeroSlice&&q.kind==='cloud3'));
@@ -9454,7 +9596,7 @@ function draw(fullDetail=false){
    legend=legendRange>1e-12;
   }}
   for(const {entry:e,kind} of plottable)if(kind==='inequality2')try{drawInequality2(e)}catch(ex){report(e,ex)}
-  const numbers=axesOn||axisNumbersOn||gridLinesOn?withGPU('axes',draw2Axes):[];
+  numbers=axesOn||axisNumbersOn||gridLinesOn?withGPU('axes',draw2Axes):[];
   // Composite the grid before plots, including when their renderers differ.
   gpuGeometry.present();
   for(const {entry:e,kind} of plottable){try{
@@ -9469,8 +9611,6 @@ function draw(fullDetail=false){
    else if(kind==='point')withGPU('points',()=>drawPointMarker(e,false));
   }catch(ex){report(e,ex)}}
   gpuGeometry.present();
-  drawExtrema(plottable);
-  draw2AxisNumbers(numbers);
  }else{
   gpuStatus='';
   withGPU('axes',draw3Axes);
@@ -9515,9 +9655,22 @@ function draw(fullDetail=false){
    legendRange=drawVolumeScene(plottable,surfaceFrames);
    legend=legendRange>0;
   }
-  drawExtrema(plottable);
-  drawCubeEdges(true);
  }
+ const layer={plottable,numbers,legend,renderErrors};
+ if(vgOffscreen&&vgWorkerSettling){
+  // A late extrema result changes the markers only. Keep this frame at
+  // native resolution so the second pass needn't render the surface again.
+  layer.image=canvas.transferToImageBitmap();
+  vgWorkerLayer=layer;
+ }
+ return vgFinishFrame(layer,fullDetail);
+}
+function vgFinishFrame({plottable,numbers,legend,renderErrors,image},fullDetail){
+ if(image){
+  ctx.save();ctx.resetTransform();ctx.drawImage(image,0,0);ctx.restore();
+ }
+ drawExtrema(plottable,fullDetail);
+ if(mode==='2d')draw2AxisNumbers(numbers);else drawCubeEdges(true);
  runImplicitJob();
  vgPaintPointLabels();
  if(darkGraph||graphColorOverrides.background){
@@ -9528,16 +9681,40 @@ function draw(fullDetail=false){
   ctx.restore();
  }
  if(vgOffscreen){
-  if(renderErrors.size)throw Error([...renderErrors.values()].join(', '));
-  return;
+  if(!vgWorkerSettling){
+   if(renderErrors.size)throw Error([...renderErrors.values()].join(', '));
+   return;
+  }
+  // Keep the full-detail renderer in the worker through release. Only small
+  // hit records and legend data need to return with the finished bitmap.
+  const heatmap=mode==='2d';
+  const fields=legend?plottable.filter(({entry,kind})=>entryAlpha(entry)>0&&
+   (heatmap?kind==='scalar2'||showZeroSlice&&kind==='cloud3':kind==='cloud3')):[];
+  const ranges=fields.flatMap(({entry})=>{try{const r=vgVisibleLegendRange(entry,heatmap);return r?[r]:[];}catch{return [];}});
+  const hits=list=>list.map(({entry,...hit})=>({...hit,id:entry.id}));
+  return {errors:[...renderErrors],points:hits(drawnPointHits),extrema:hits(vgExtremaHits),fields:fields.map(({entry,kind})=>({id:entry.id,kind})),ranges,hud:vgGraphHud()};
  }
  if(renderErrors.size||previousGraphErrors.size)showGraphRowErrors(renderErrors);
  refreshBoundsInputs();updateCloudLegend(legend,plottable,mode==='2d');
+ $('hud').textContent=vgGraphHud();
+}
+function vgGraphHud(){
  const categories=mode==='2d'?['axes','lines','points','vectors']:['axes','lines','points','vectors','surfaces'];
  const geometrySummary=categories.some(key=>vgPrefersGPU(key))?(gpuGeometry.gl&&!gpuGeometry.failed?'GPU geometry':'CPU geometry fallback'):mode==='2d'?'Canvas 2D geometry':'CPU geometry';
- $('hud').textContent=(mode==='3d'?`3D · orbit ${Math.round(yaw*180/Math.PI)}° / ${Math.round(pitch*180/Math.PI)}°`:`2D · zoom ${Math.round(scale*100)}%`)+` · x ${formatNumber(axisZoom.x)}× y ${formatNumber(axisZoom.y)}× z ${formatNumber(axisZoom.z)}× · ${geometrySummary}`+(gpuStatus?' · '+gpuStatus:'');
+ return (mode==='3d'?`3D · orbit ${Math.round(yaw*180/Math.PI)}° / ${Math.round(pitch*180/Math.PI)}°`:`2D · zoom ${Math.round(scale*100)}%`)+` · x ${formatNumber(axisZoom.x)}× y ${formatNumber(axisZoom.y)}× z ${formatNumber(axisZoom.z)}× · ${geometrySummary}`+(gpuStatus?' · '+gpuStatus:'');
 }
 
+// Full redraws for two-variable numerical graphs also include a search
+// for extrema and can be more expensive than the gesture itself.
+function vgAsyncSurfaceScene(){
+ for(const e of [...expressions,...constants])if(e.show&&e.text.trim()){
+  try{
+   const kind=resolvedKind(e);
+   if((kind==='scalar2'||mode==='3d'&&kind==='surface')&&!vgSplitDomain(e.text).domain&&vgHeightSampling(compiled(e.text))?.plans)return true;
+  }catch{} // Let the foreground renderer report incomplete input.
+ }
+ return false;
+}
 function schedule(){
  if(vgOffscreen){
   if(!implicitJobs.wanted.size)self.postMessage({refine:true,key:vgWorkerView});
@@ -9550,14 +9727,20 @@ function schedule(){
   advanceZoom(now);
   // A slow first frame can outlive the wheel animation. Give the target
   // view a chance to present its overlap before the exact settled redraw.
-  if(zoomMotion||drag)vgNavigation.finishing=false;
-  else if(zooming)vgNavigation.finishing=(mode==='2d'&&vgContourTiles.levels.size>0)||[...expressions,...constants].some(e=>e.show&&vgNavigationTiles.has(e));
+  const settleInWorker=!zoomMotion&&!drag&&vgAsyncSurfaceScene();
+  if(zoomMotion||drag||vgNavigation.settling)vgNavigation.finishing=false;
+  else if(zooming)vgNavigation.finishing=(mode==='2d'&&vgContourTiles.levels.size>0)||
+   (mode==='3d'&&settleInWorker)||[...expressions,...constants].some(e=>e.show&&vgNavigationTiles.has(e));
   if((vgNavigating()||vgNavigation.finishing)&&!vgWarmContours()&&vgQueueView()){
    drawPending=false;
    if(zoomMotion)schedule();
    return;
   }
   vgNavigation.finishing=false;
+  if(settleInWorker&&vgQueueView(true)){
+   drawPending=false;
+   return;
+  }
   draw();
   if(zoomMotion)schedule();
   else if(vgContourTiles.pending.size&&(!drag||!vgContourTiles.evictedVisible)){
@@ -9720,10 +9903,10 @@ function setupSidebar(){
  apply();
 }
 
-let vgWorkerView=null;
+let vgWorkerView=null,vgWorkerSettling=false,vgWorkerLayer=null;
 // The offline document and its worker share the same parser and renderer.
-// Only the page owns input, hit testing, exports and the final settled draw.
-const vgNavigation={worker:null,busy:false,next:null,scene:null,failed:false,frames:new Map(),bytes:0,generation:0,active:false,finishing:false};
+// The page handles input, hit testing and synchronous full-detail exports.
+const vgNavigation={worker:null,busy:false,settling:false,next:null,scene:null,failed:false,frames:new Map(),bytes:0,generation:0,active:false,finishing:false};
 function vgForgetFrames(){
  const state=vgNavigation;
  for(const frame of state.frames.values())frame.close();
@@ -9735,7 +9918,7 @@ function vgPresentFrame(frame){
 }
 function vgStopNavigation(){
  const state=vgNavigation;
- state.worker?.terminate();state.worker=null;state.failed=true;state.busy=false;state.next=null;
+ state.worker?.terminate();state.worker=null;state.failed=true;state.busy=false;state.next=null;state.settling=state.finishing=false;
  vgForgetFrames();schedule();
 }
 function vgSendView(){
@@ -9743,7 +9926,10 @@ function vgSendView(){
  if(!state.next||state.busy)return;
  const task=state.next;state.next=null;
  state.busy=true;
- if(state.sentScene!==task.scene||state.sentSeed!==state.seedKey){
+ if(task.settle){
+  // The worker creates and retains its own world-space seeds for this scene.
+  state.sentScene=task.scene;state.sentSeed=state.seedKey;
+ }else if(state.sentScene!==task.scene||state.sentSeed!==state.seedKey){
   // Seed only once per scene. The worker can clip the original mesh
   // immediately and delegate exposed strips to the surface worker.
   task.seeds=[];task.meshes=vgVisibleMeshes;
@@ -9766,7 +9952,7 @@ function vgStartNavigation(){
  const url=URL.createObjectURL(new Blob([script.slice(0,end)],{type:'text/javascript'}));
  try{state.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
  state.worker.onerror=state.worker.onmessageerror=vgStopNavigation;
- state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status}})=>{
+ state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status,settled}})=>{
   if(refine){
    if(state.active&&state.key===key&&(vgNavigating()||state.finishing)&&!state.busy)schedule();
    return;
@@ -9774,6 +9960,19 @@ function vgStartNavigation(){
   state.busy=false;
   if(error){console.warn('Background renderer unavailable',error);vgStopNavigation();return;}
   if(state.active&&state.generation===generation&&state.scene===scene&&(vgNavigating()||state.finishing)&&frame.width===canvas.width&&frame.height===canvas.height){
+   if(settled||state.settling){
+    if(settled&&state.settling&&state.key===key&&!state.next&&!vgNavigating()){
+     vgPresentFrame(frame);state.status=status;
+     const entries=new Map([...expressions,...constants].map(e=>[e.id,e]));
+     const bind=list=>list.filter(hit=>entries.has(hit.id)).map(hit=>({...hit,entry:entries.get(hit.id)}));
+     drawnPointHits=bind(settled.points);vgExtremaHits=bind(settled.extrema);
+     if(settled.errors.length||previousGraphErrors.size)showGraphRowErrors(new Map(settled.errors));
+     updateCloudLegend(!!settled.fields.length,bind(settled.fields),mode==='2d',settled.ranges);
+     $('hud').textContent=settled.hud;
+     if(!partial)state.active=state.finishing=state.settling=false;
+    }
+    frame.close();vgSendView();return;
+   }
    // Show completed frames even when input is faster than rendering. Keep
    // at most one pending view, replacing obsolete requests as input arrives.
    if(!state.frames.has(state.key)){vgPresentFrame(frame);state.status=status;}
@@ -9790,9 +9989,9 @@ function vgStartNavigation(){
   vgSendView();
  };
 }
-function vgQueueView(){
+function vgQueueView(settle=false){
  const state=vgNavigation;
- if(previousGraphErrors.size||state.failed||typeof Worker!=='function'||typeof OffscreenCanvas!=='function')return false;
+ if(!settle&&previousGraphErrors.size||state.failed||typeof Worker!=='function'||typeof OffscreenCanvas!=='function')return false;
  try{
   if(!state.worker)vgStartNavigation();
   const {view,...project}=projectSnapshot();
@@ -9806,6 +10005,14 @@ function vgQueueView(){
    state.scene=scene;state.seedKey=seedKey;
   }
   const key=JSON.stringify(view);state.key=key;state.active=true;
+  state.settling=settle;
+  if(settle){
+   state.finishing=true;
+   vgForgetFrames();
+   state.next={scene,key,generation:++state.generation,settle};
+   vgSendView();refreshBoundsInputs();
+   return true;
+  }
   const cached=state.frames.get(key);
   if(cached){state.next=null;vgPresentFrame(cached);if(state.finishing)return false;}
   else{
@@ -9818,8 +10025,11 @@ function vgQueueView(){
 }
 if(vgOffscreen){
  let lastScene=null;
- self.onmessage=({data:{scene,key,seeds,meshes,contours,generation}})=>{
+ self.onmessage=({data:{scene,key,seeds,meshes,contours,generation,settle=false}})=>{
   try{
+   if(vgWorkerLayer&&(!settle||scene!==lastScene||key!==vgWorkerView)){
+    vgWorkerLayer.image.close();vgWorkerLayer=null;
+   }
    if(scene!==lastScene){
     const s=JSON.parse(scene);
     ({expressions,constants,cubeSize,cameraDistance,positiveColor,negativeColor,mode,span,quality,cloudDensity,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,renderModes,fieldOrbitMode,darkGraph,CW,CH,dpr,hoveredPointId,vgHoveredExtremum}=s);
@@ -9855,12 +10065,15 @@ if(vgOffscreen){
     }
    }
    const refining=vgWorkerView===key&&!meshes;
-   vgWorkerView=key;drag={button:2};
+   vgWorkerView=key;vgWorkerSettling=settle;drag=settle?null:{button:2};
    const view=JSON.parse(key);
    ({pan,scale,yaw,pitch}=view);Object.assign(axisZoom,view.axisZoom);
-   draw(mode!=='2d'||refining);
+   const settled=vgWorkerLayer?vgFinishFrame(vgWorkerLayer,true):draw(settle||mode!=='2d'||refining);
+   if(vgWorkerLayer&&!implicitJobs.wanted.size){
+    vgWorkerLayer.image.close();vgWorkerLayer=null;
+   }
    const frame=canvas.transferToImageBitmap();
-   self.postMessage({frame,scene,key,generation,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
+   self.postMessage({frame,scene,key,generation,settled,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
    // Only sample missing contour cells if the page still wants this view.
    if(vgContourTiles.pending.size)schedule();
   }catch(error){self.postMessage({error:String(error.stack||error)});}

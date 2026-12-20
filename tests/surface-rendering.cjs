@@ -286,6 +286,50 @@ assert.notEqual(surfaceMesh(param,'surface',true),moved);
   drag={button:2};
  }
 }
+// Fast oscillations need extra detail between the user-selected grid points.
+// Compare the piecewise linear height to the expression at triangle centroids,
+// weighting the error by XY area so small triangles do not bias the result.
+{
+ const e=entry('f(x,y)=comp(v(x),r(xy))');
+ expressions=[entry('v(t)=<\\int_{0}^{t}e^{x^2}dx,\\log_{t^3}{t},\\sqrt{t}>'),
+  entry('r(t)=<3cos(t),3sin(t),t/2>'),e];
+ constants=[];drag=null;rebuildDefinitions();
+ const ast=compiled(e.text),sampling=vgHeightSampling(ast);
+ assert.equal(sampling.plans.get(ast.s).vectors[0].cacheAxis,'x');
+ const box=[[-8,8],[-8,8],[-8,8]];
+ const coarse=heightSurfacePolygons(ast,box,null,42,42,sampling);
+ const refined=heightSurfacePolygons(ast,box,null,42,42,{...sampling,zSpan:16});
+ const vertices=new Set(refined.flatMap(({p})=>p.map(v=>JSON.stringify(v))));
+ for(const {p} of coarse)for(const v of p)assert(vertices.has(JSON.stringify(v)),'missing original vertex');
+ const error=faces=>{
+  const sample=vgGridEvaluator(ast,sampling.plans);
+  let total=0,area=0;
+  for(const {p} of faces)for(let j=1;j<p.length-1;j++){
+   const a=p[0],b=p[j],c=p[j+1];
+   const w=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2;
+   const [x,y,z]=a.map((v,i)=>(v+b[i]+c[i])/3);
+   const exact=sample(x,y);
+   if(!Number.isFinite(exact))continue;
+   total+=w*(z-exact)**2;area+=w;
+  }
+  return {area,rms:Math.sqrt(total/area)};
+ };
+ const base=error(coarse),detail=error(refined);
+ console.log('Component surface height errors',base,detail);
+ assert(detail.area>=base.area-1e-8&&detail.rms<base.rms/3);
+ const wave=compiled('z=3cos(xy)');
+ const grid=heightSurfacePolygons(wave,box,null,42,42,{zSpan:16});
+ const edges=new Set();
+ for(const {p} of grid)for(let i=0;i<p.length;i++){
+  const a=p[i],b=p[(i+1)%p.length];
+  const id=JSON.stringify([a,b].sort());
+  if(edges.has(id))edges.delete(id);else edges.add(id);
+ }
+ for(const id of edges){
+  const [a,b]=JSON.parse(id);
+  assert([0,1].some(i=>a[i]===b[i]&&near(Math.abs(a[i]),8)),'unmatched interior edge '+id);
+ }
+}
 `;
 new Function('document','assert',[math,projection,surfaces,parametric,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
 console.log('Surface clipping, implicit roots, cloud bounds, inequalities, extrusions, and parametric maps passed.');

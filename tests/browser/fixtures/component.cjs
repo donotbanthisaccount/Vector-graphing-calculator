@@ -6,3 +6,4 @@ const vectors=[
 ];
 const original=String.raw`f(x)=\operatorname{comp}_{\vec{v}(t)}{\vec{r}(t)}`;
 module.exports={vectors,original,corrected:original.replaceAll('(t)','(x)')};
+module.exports.surface=String.raw`f(x,y)=\operatorname{comp}_{\vec{v}(x)}{\vec{r}(xy)}`;

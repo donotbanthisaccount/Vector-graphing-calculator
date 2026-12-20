@@ -20,7 +20,7 @@ const integral=String.raw`y=2\int_{0}^{x}\sin^{2}(t)dt`;
       event.stopImmediatePropagation();self.hold=false;self.resume?.();
      }
     });`)
-   .replace('const current=implicitJobs.current;',`if(vgOffscreen&&implicitJobs.current?.sampling?.plans){
+   .replace('const current=implicitJobs.current;',`if(vgOffscreen&&implicitJobs.current?.sampling?.plans?.size&&["line2","line3","func2"].includes(implicitJobs.current.tile)){
      const point=mesh.find(Boolean);
      if(point){
       const [x,y]=point;

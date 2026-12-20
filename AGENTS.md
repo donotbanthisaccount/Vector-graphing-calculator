@@ -7,3 +7,5 @@ Check for regressions in calculation correctness, expression editing, graph rend
 Follow [the regression testing guide](docs/regression-testing.md) for the commands. Report what passed and identify any checks you could not run.
 
 After every renderer change, run the browser arrow regression described in docs/regression-testing.md. Check vector shafts and arrowheads over several geometries with a scalar volume present, during navigation and at rest. Verify that arrows remain visible and do not expose halos or cut holes in the fog. Report the renderer paths checked and any unavailable paths.
+
+Preserve rendering quality during interaction and in the final image. Get the user's explicit consent before reducing resolution, sampling detail, numerical accuracy, antialiasing, transparency layers or other visual quality for performance.
