@@ -62,5 +62,27 @@ const path=require('node:path');
    assert.equal((await state())[1],base.length);
    console.log(base,'exponent backspace, undo and baseline navigation passed');
   }
+  const fraction='\\frac{x^{2}+y}{x}';
+  const loadFraction=async at=>page.evaluate(({text,at})=>{
+   expressions=[{id:1,text,show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
+   const input=document.activeElement.closest('.expr').querySelector('.latex-input');
+   input.setSelectionRange(at,at);input.dispatchEvent(new Event('mathcursor'));
+  },{text:fraction,at});
+  await loadFraction(fraction.length);
+  await press('Backspace');
+  assert.deepEqual(await state(),['\\frac{x^{2}+y}{}',fraction.length-2]);
+  await press('Backspace');
+  assert.deepEqual(await state(),['x^{2}+y',7]);
+  await press('Control+z');await press('Control+z');
+  assert.deepEqual(await state(),[fraction,fraction.length]);
+  await loadFraction(fraction.length-2);
+  await press('Backspace');
+  assert.deepEqual(await state(),[fraction,fraction.indexOf('}{x}')]);
+  await press('Backspace');
+  assert.equal((await state())[0],'\\frac{x^{2}+}{x}');
+  await loadFraction(6);
+  await press('Backspace');
+  assert.deepEqual(await state(),[fraction,0]);
+  console.log('fraction Backspace, navigation and undo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

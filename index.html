@@ -2671,6 +2671,8 @@ function easyCursorPositions(source){
   if(q.script==='_')stops.delete(q.open-1);
   hide(q.close,q.argOpen+1);
  }
+ // No editable position between the numerator and denominator braces.
+ for(const f of easyFractionRanges(source,pairs))hide(f.numEnd,f.denStart);
  // Whitespace consumed by TeX commands is not a visible caret stop.
  for(const p of easyMathSizedPairs(source)){
   if(source[p.openEnd]===' '){stops.delete(p.openEnd);stops.add(p.openEnd+1)}
@@ -2806,8 +2808,7 @@ function easyProbePositions(live,source,positions=easyCursorPositions(source),gr
    for(const pos of positions.slice(i,i+batchSize)){
     const probe=document.createElement('div');probe.className='math-live';probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;width:max-content;white-space:nowrap;pointer-events:none;';
     probe.style.fontSize=fontSize;probe.style.fontFamily=fontFamily;probe.style.lineHeight=lineHeight;
-    const at=source.slice(pos-1,pos+1)==='}{'&&easyFractionRanges(source).some(f=>f.denStart===pos+1)?pos+1:pos;
-    typeset(probe,mathCursorMarkup(source,at,false,grouping));if(probe.classList.contains('math-error'))continue;
+    typeset(probe,mathCursorMarkup(source,pos,false,grouping));if(probe.classList.contains('math-error'))continue;
     animateEasyCaret(probe,color);const math=probe.querySelector('.katex'),marker=probe.querySelector('.math-easy-caret');
     if(math&&marker)batch.push({pos,probe,math,marker});
    }
@@ -3000,6 +3001,23 @@ function easyMathDeletion(input,key){
   }
   return edit(0,text.length,out,Math.max(0,cursor));
  }
+ // Backspace at a fraction boundary must never discard both arguments.
+ if(key==='Backspace'&&start>0&&'{}'.includes(text[start-1])){
+  for(const f of easyFractionRanges(text,pairs)){
+   if(start===f.end||start===f.denStart){
+    const denominator=text.slice(f.denStart,f.denEnd).trimEnd();
+    if(!denominator)return edit(f.start,f.end,text.slice(f.numStart,f.numEnd));
+    if(start===f.denStart)return edit(start,start,'',f.numEnd);
+    // Use the same deletion rules as inside the denominator, including
+    // powers, nested fractions and multi-character command names.
+    const at=f.denStart+denominator.length;
+    const last=easyMathDeletion({value:text,selectionStart:at,selectionEnd:at},key);
+    if(last?.end===at&&last.start<at)last.end=f.denEnd;
+    return last;
+   }
+   if(start===f.numStart)return edit(start,start,'',f.start);
+  }
+ }
  // At baseline height, edit the final unit of a power without deleting
  // its base or the following function argument. Keep the caret at baseline.
  if(key==='Backspace'){
@@ -3078,8 +3096,8 @@ function applyEasyMathDeletion(input,key){
 }
 // Position-aware editing of math structures. Navigate the *mathematical*
 // slots rather than stepping across raw TeX braces and command characters.
-function easyFractionRanges(text){
- const pairs=easyMathPairs(text),out=[];
+function easyFractionRanges(text,pairs=easyMathPairs(text)){
+ const out=[];
  for(const m of text.matchAll(/\\(?:frac|dfrac|tfrac)\s*\{/g)){
   const numOpen=m.index+m[0].length-1;
   if(!pairs.has(numOpen))continue;
