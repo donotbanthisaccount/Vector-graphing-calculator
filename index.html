@@ -2665,10 +2665,10 @@ function easyCursorPositions(source){
   else if(source[node.commandEnd]==='{'&&node.end>node.commandEnd+1)hide(node.start,node.commandEnd+1);
  }
  for(const m of source.matchAll(/\\(?:sum|prod|int|lim)_\{/g)){const lo=m.index+m[0].length-1,L=pairs.get(lo);if(L===undefined)continue;hide(m.index,lo+1);if(source[L+1]==='^'&&source[L+2]==='{')hide(L,L+3);}
- // The script and main argument are adjacent editable slots. Neither the
- // script marker nor the seam between their braces is an insertion point.
+ // Keep a baseline stop before a power, but protect operator subscripts
+ // and the hidden braces between the two arguments.
  for(const q of vgFunctionScriptSlots(source,pairs)){
-  stops.delete(q.open-1);
+  if(q.script==='_')stops.delete(q.open-1);
   hide(q.close,q.argOpen+1);
  }
  // Whitespace consumed by TeX commands is not a visible caret stop.
@@ -2879,8 +2879,8 @@ function vgUndo(input,redo){input._vgGrouping=null;const h=vgHistory(input),from
 function vgWrapSelection(input,name){const [a,b]=easySelectionRange(input.value,input.selectionStart,input.selectionEnd);if(a===b)return false;const selected=input.value.slice(a,b);const parts=['angle','langle'].includes(name)?['\\left\\langle ','\\right\\rangle ']:name==='abs'?['\\left|','\\right|']:name==='sqrt'?['\\sqrt{','}']:name==='cbrt'?['\\sqrt[3]{','}']:null;if(!parts)return false;const latex=parts[0]+selected+parts[1];mathEditorReplace(input,a,b,latex,latex.length);return true}
 function mathEditorReplace(input,start,end,latex,cursorOffset){
  if(!input._vgTransaction)return vgEditTransaction(input,()=>mathEditorReplace(input,start,end,latex,cursorOffset));
- // A letter adjacent to an angle command would extend the TeX command name.
- if(/^[A-Za-z]/.test(latex)&&/\\[lr]angle$/.test(input.value.slice(0,start))){
+ // Keep a typed letter from extending a delimiter or powered function name.
+ if(/^[A-Za-z]/.test(latex)&&(/\\[lr]angle$/.test(input.value.slice(0,start))||input.value[start]==='^'&&vgTrigCommandBefore(input.value,start))){
   latex=' '+latex;cursorOffset++;
  }
  if(/\\[lr]angle$/.test(latex)&&/[A-Za-z]/.test(input.value[end]||''))latex+=' ';
@@ -2999,6 +2999,29 @@ function easyMathDeletion(input,key){
    if(!removed.has(i))out+=text[i];else if(i<start)cursor--;
   }
   return edit(0,text.length,out,Math.max(0,cursor));
+ }
+ // At baseline height, edit the final unit of a power without deleting
+ // its base or the following function argument. Keep the caret at baseline.
+ if(key==='Backspace'){
+  // A pasted single-token power may have no braces at all.
+  const bare=/\^(?:[A-Za-z0-9]|\\[A-Za-z]+\s*)$/.exec(text.slice(0,start));
+  if(bare&&!vgCalculusHeaders(text,pairs).some(h=>h.start<bare.index&&start<=h.end))return edit(bare.index,start);
+  const slot=vgFunctionScriptSlots(text,pairs).find(q=>q.script==='^'&&q.argOpen+1===start);
+  const end=slot?slot.close+1:start;
+  const power=nodes.find(n=>n.name==='script'&&n.end===end&&text[n.start]==='^');
+  if(power&&!vgCalculusHeaders(text,pairs).some(h=>h.start<power.start&&end<=h.end)){
+   const body=text.slice(power.commandEnd+1,end-1).trimEnd();
+   // Reuse structural deletion so commands, nested powers and paired
+   // delimiters are never cut in the middle of their LaTeX.
+   const last=easyMathDeletion({value:body,selectionStart:body.length,selectionEnd:body.length},key);
+   let rest='';
+   if(last?.pair){
+    const [lo,hi]=last.pair;
+    rest=body.slice(0,lo)+body.slice(lo+1,hi)+body.slice(hi+1);
+   }else if(last)rest=body.slice(0,last.start)+last.insert+body.slice(last.end);
+   const next=rest.trim()?'^{'+rest+'}':'';
+   return edit(power.start,end,next,power.start+next.length+start-end);
+  }
  }
  const symbol=[...text.matchAll(/\\(?:forall|in|xi)(?![A-Za-z])\s*/g)].find(m=>key==='Backspace'?start>m.index&&start<=m.index+m[0].length:start>=m.index&&start<m.index+m[0].length);
  if(symbol)return edit(symbol.index,symbol.index+symbol[0].length);

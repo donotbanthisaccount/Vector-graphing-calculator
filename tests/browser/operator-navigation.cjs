@@ -36,5 +36,31 @@ const path=require('node:path');
    }
    console.log(name,'empty and filled template navigation passed');
   }
+  for(const [base,tail] of [['x',''],['\\sin','{x}'],['\\cos','{y}']]){
+   const raw=base+'^{2+x}'+tail;
+   await page.evaluate(raw=>{
+    expressions=[{id:1,text:raw,show:false,color:'#3388ff'}];constants=[];rebuildDefinitions();renderRows(1);
+   },raw);
+   await press('End');
+   if(tail){await press('ArrowLeft');await press('ArrowLeft')}
+   assert.deepEqual(await state(),[raw,raw.length-(tail?2:0)]);
+   for(const exp of ['2+','2','']){
+    await press('Backspace');
+    const expected=base+(exp?'^{'+exp+'}':'')+tail;
+    assert.deepEqual(await state(),[expected,expected.length-(tail?2:0)]);
+   }
+   for(let i=0;i<3;i++)await press('Control+z');
+   assert.equal((await state())[0],raw);
+   await press('Home');await press('ArrowRight');
+   assert.equal((await state())[1],base.length);
+   const baseline=await page.locator('.expr.editing .math-easy-caret').boundingBox();
+   await press('ArrowRight');
+   assert.equal((await state())[1],base.length+2);
+   const raised=await page.locator('.expr.editing .math-easy-caret').boundingBox();
+   assert(raised.y+raised.height<baseline.y+baseline.height);
+   await page.mouse.click(baseline.x,baseline.y+baseline.height*.7);
+   assert.equal((await state())[1],base.length);
+   console.log(base,'exponent backspace, undo and baseline navigation passed');
+  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

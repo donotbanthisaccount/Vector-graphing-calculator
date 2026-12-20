@@ -103,11 +103,20 @@ check('comp inserts both slots with no underscore',type([... 'compv','Tab','u'])
 check('proj inserts both slots with no underscore',type([... 'projv','Tab','u'])==='\\operatorname{proj}_{v}{u}');
 for(const prefix of ['\\operatorname{proj}_','\\operatorname{comp}_','D_','\\log_','\\sin^','\\operatorname{asinh}^']){
  const raw=prefix+'{}{}',first=prefix.length+1;
- check(prefix+' exposes only argument slots and outside boundaries',
-  easyCursorPositions(raw).join(',')===[0,first,first+2,raw.length].join(','));
+ check(prefix+' exposes argument slots and valid baseline stops',
+  easyCursorPositions(raw).join(',')===[0,...(prefix.endsWith('^')?[prefix.length-1]:[]),first,first+2,raw.length].join(','));
  check(prefix+' re-enter both slots after leaving',
   type(['ArrowLeft','ArrowRight','v','ArrowRight','u'],raw,first)===prefix+'{v}{u}');
 }
+for(const [left,right,want] of [
+ ['x^{2+x}','','x^{2+}'],['x^{2}','','x'],['x^2','','x'],
+ ['\\sin^{2x}{','x}','\\sin^{2}{x}'],['\\sin^{2}{','x}','\\sin{x}'],
+ ['\\cos^{2+x}{','y}','\\cos^{2+}{y}'],['x^{2+\\pi }','','x^{2+}'],
+ ['x^{2+y^{3}}','','x^{2+y}'],['\\sqrt{x^{2+x}','}','\\sqrt{x^{2+}}']
+]){
+ check('baseline Backspace '+left+'|'+right,type(['Backspace'],left+right,left.length)===want);
+}
+check('letter before trig power stays separate',type(['y'],'\\sin^{2}{x}',4)==='\\sin y^{2}{x}');
 const nestedProjection='\\operatorname{proj}_{\\vec{v}}{\\vec{u}}';
 check('projection preserves nested accents',easyCursorPositions(nestedProjection).join(',')===
  [0,nestedProjection.indexOf('\\vec'),nestedProjection.indexOf('}{\\vec{u}'),nestedProjection.indexOf('\\vec{u}'),nestedProjection.length-1,nestedProjection.length].join(','));
