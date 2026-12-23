@@ -155,7 +155,10 @@ domainBounds=[1,10];
 check('plane outside the plot box is clipped',vgFunctionGraph(tuple('y=sinx'),true).segments.length===0);
 domainBounds=[-10,10];
 const beforeRenderer=Object.fromEntries(Object.keys(renderDefaults).map(key=>[key,'gpu']));
+delete beforeRenderer.depth; // Legacy projects predate separate volume depth controls.
 renderModes=vgLoadRenderModes(beforeRenderer);
+check('CPU depth is retained unless explicitly changed',renderModes.depth==='cpu');
+check('explicit GPU depth survives restore',vgLoadRenderModes({...beforeRenderer,depth:'gpu'}).depth==='gpu');
 check('legacy default geometry uses Canvas in 2D',!vgPrefersGPU('axes','2d')&&!vgPrefersGPU('lines','2d'));
 check('auto geometry still uses WebGL in 3D',vgPrefersGPU('axes','3d')&&vgPrefersGPU('lines','3d'));
 check('heatmaps retain the GPU backend',vgPrefersGPU('heatmap','2d'));

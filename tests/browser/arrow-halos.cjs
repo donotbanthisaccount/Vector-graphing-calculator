@@ -7,7 +7,10 @@ const fs=require('node:fs'),path=require('node:path');
   const page=await browser.newPage({viewport:{width:1050,height:560}});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
+  page.on('console',msg=>{if(msg.text().includes('CPU depth fallback'))errors.push(msg.text())});
+  const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8')
+   .replace('packVolumeDepth(depth,geo,strokes);',`if(renderModes.depth==='gpu')throw Error('Unexpected CPU depth');
+    packVolumeDepth(depth,geo,strokes);`);
   await page.route('http://localhost:4321/',route=>route.fulfill({contentType:'text/html',body:html}));
   await page.goto('http://localhost:4321/');
   await page.waitForFunction(()=>!drawPending);
@@ -20,10 +23,11 @@ const fs=require('node:fs'),path=require('node:path');
     rebuildDefinitions();draw();
    },surface);
    await page.waitForFunction(()=>!implicitJobs.current&&!drawPending);
-   for(const renderer of ['gpu','cpu','canvas'])for(const pass of ['worker','drag','settled']){
+   for(const renderer of ['gpu','gpu-depth','cpu','canvas'])for(const pass of ['worker','drag','settled']){
     const moving=pass!=='settled';
     await page.evaluate(({renderer,moving})=>{
-     renderModes.volume=renderer==='gpu'?'gpu':'cpu';
+     renderModes.volume=renderer.startsWith('gpu')?'gpu':'cpu';
+     renderModes.depth=renderer==='gpu-depth'?'gpu':'cpu';
      renderModes.vectors=renderModes.surfaces=renderer==='canvas'?'cpu':'gpu';
      drag=moving?{button:2}:null;
      pan.x=-1;
@@ -56,7 +60,7 @@ const fs=require('node:fs'),path=require('node:path');
      return {halo,blue,overlap,green,status:pass==='worker'?vgNavigation.status:gpuStatus};
     },pass);
     console.log(surface,renderer,pass,JSON.stringify(result));
-    assert.match(result.status,renderer==='gpu'?/WebGL 2 volume/:/CPU volume/);
+    assert.match(result.status,renderer.startsWith('gpu')?/WebGL 2 volume/:/CPU volume/);
     assert.equal(result.halo,0,'Adding arrows exposed green surface pixels through the fog');
     assert(result.blue>200&&result.overlap>10&&result.green>500);
    }

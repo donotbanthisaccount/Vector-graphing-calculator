@@ -688,7 +688,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 
 </div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced</summary>
 
-<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label><span>3D field rotation</span><select id="fieldOrbit"><option value="cached">Cached arrows</option><option value="stock">Original</option><option value="shader">Shader</option><option value="cached shader">Cache + shader</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
+<div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label><span>3D field rotation</span><select id="fieldOrbit"><option value="cached">Cached arrows</option><option value="stock">Original</option><option value="shader">Shader</option><option value="cached shader">Cache + shader</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D cloud depth</span><select aria-label="3D cloud depth" id="renderMode-depth"><option value="cpu">CPU</option><option value="gpu">WebGL 2</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
 <p class="render-settings-help"><strong>Auto</strong> uses Canvas in 2D and WebGL 2 in 3D. <strong>Canvas</strong> draws through the browser’s drawing API. <strong>WebGL 2</strong> uses graphics acceleration and falls back to Canvas when needed.</p>
 </details><div class="actions" style="margin-top:10px"><button class="btn" id="reset">Reset camera</button><button class="btn ghost" id="clear">Clear expressions</button></div></section></div><div class="vg-graph-overlay" id="graphOverlay"><button class="help-restore" id="expandHelp" type="button" title="Expand graph panel" aria-label="Expand graph panel" aria-controls="graphHelp" hidden>+</button><div class="info" id="graphHelp"><div class="dimension-head"><div class="toggle dimension-toggle"><button id="mode2" title="2D (D)">2D</button><button class="active" id="mode3" title="3D (D)">3D</button></div><kbd>D</kbd><button id="minimizeHelp" class="help-collapse" type="button" aria-label="Hide graph instructions" aria-expanded="true" title="Minimize instructions">−</button></div><div class="help-head"><strong id="viewlabel">3D Graph</strong></div><p id="viewdesc">Rotate by dragging. Scroll to zoom.<br/>Right-drag to pan. Functions are drawn in 3D space.</p></div><div class="cloud-legend" hidden="" id="cloudlegend"><div class="legend-title" id="legendTitle">f(x,y,z) · value</div><div class="legend-bar"></div><div class="legend-scale"><span id="legendMin"></span><span id="legendZero" hidden>0</span><span id="legendMax"></span></div></div></div><div class="hud" id="hud">x: —   y: —</div><div class="corner"><button class="btn" id="zoomout">−</button><button class="btn" id="zoomin">+</button></div></main>
 </div>
@@ -5711,12 +5711,12 @@ function installMathKeys(){
   input.setRangeText(snippet,start,end,'end');let cursor=start+offset;input.setSelectionRange(cursor,cursor);input.dispatchEvent(new Event('input',{bubbles:true}));const box=input.closest('.expr');if(box?.dataset.editorMode==='easy')box.querySelector('.math-live')?.focus();else input.focus();
  };host.append(btn)}
 }
-const renderDefaults={surfaces:'gpu',lines:'auto',vectors:'auto',points:'auto',axes:'auto',volume:'gpu',heatmap:'gpu'};
+const renderDefaults={surfaces:'gpu',lines:'auto',vectors:'auto',points:'auto',axes:'auto',volume:'gpu',depth:'cpu',heatmap:'gpu'};
 function vgLoadRenderModes(saved){
  const entries=Object.entries(renderDefaults);
  // Older projects serialized every default as GPU. Adopt the new defaults
  // for that profile; recover other saved CPU and GPU choices as written.
- if(entries.every(([key])=>saved?.[key]==='gpu'))return {...renderDefaults};
+ if(!saved?.depth&&entries.every(([key])=>key==='depth'||saved?.[key]==='gpu'))return {...renderDefaults};
  return Object.fromEntries(entries.map(([key,fallback])=>{
   const preference=saved?.[key];
   return [key,preference==='cpu'||preference==='gpu'?preference:fallback];
@@ -6065,8 +6065,8 @@ function vgQueueAxisLabelsGPU(needsVolumeMask){
   if(needsVolumeMask)vgAxisLabelMasks.push({x,y,w:glyph.w,h:glyph.h,r:glyph.r,rgba:glyph.rgba,depth:z});
  }
 }
-function vgCanUseGPULabels(plottable){
- if(!vgAxisLabels.length||!vgPrefersGPU('axes'))return false;
+function vgGPUScene(plottable){
+ if(!vgPrefersGPU('axes'))return false;
  // In mixed CPU/GPU scenes, the GPU depth buffer cannot see CPU objects.
  // Preserve the old depth-aware label pass rather than drawing over them.
  for(const {entry:e,kind} of plottable){
@@ -8741,8 +8741,8 @@ function ensureGPU(){
   return gl;
  }catch(e){g.error=e.message;throw e;}
 }
-function installGPUProgram(volumes,hasStrokes){
- const g=gpuRenderer,gl=ensureGPU(),params=new Map();
+function installGPUProgram(volumes,hasStrokes,g=gpuRenderer){
+ const gl=g.gl||ensureGPU(),params=new Map(),native=!!g.maskProgram;
  const uniformBox=volumes.length===1&&volumes[0].uniformBox;
  const terms=uniformBox?[]:volumes.map((v,i)=>{
   if(v.region?.parametric){
@@ -8781,6 +8781,7 @@ function installGPUProgram(volumes,hasStrokes){
  ${volumes.map((_,i)=>'uniform vec3 uFieldNegative'+i+',uFieldPositive'+i+';uniform float uFieldAlpha'+i+';uniform vec2 uFieldScale'+i+';').join('\n')}
  uniform int uSteps;
  uniform highp sampler2D uDepthTex,uSceneTex;
+ ${native&&hasStrokes?'uniform highp sampler2D uLineDepth,uInk;':''}
  ${uniforms}
  ${mappedUniforms}
  out vec4 outColor;
@@ -8808,7 +8809,16 @@ function installGPUProgram(volumes,hasStrokes){
   bool hit=rayBox(o,d,uBMin,uBMax,nearT,farT);
   float fullLength=farT-nearT;
   if(hit&&uClipSamples)hit=rayBox(o,d,uSampleMin,uSampleMax,nearT,farT);
-  vec4 mask=texelFetch(uDepthTex,ivec2(pixel.x,screenY),0);
+  ${native?`
+  float surface=texelFetch(uDepthTex,pixel,0).r;
+  vec4 mask=vec4(surface<1.0?2.0*surface:1.0e20,0.0,0.0,0.0);
+  ${hasStrokes?`
+  float line=texelFetch(uLineDepth,pixel,0).r;
+  vec4 stroke=texelFetch(uInk,pixel,0);
+  if(line<surface){
+   if(surface==1.0)mask.r=2.0*line;
+   else mask.gb=vec2(2.0*line,stroke.a);
+  }`:''}`:'vec4 mask=texelFetch(uDepthTex,ivec2(pixel.x,screenY),0);'}
   // An R32F mask has no separate stroke layer. Let the compiler drop
   // the between-layer accumulation inside the ray marching loop.
   ${hasStrokes?'':'mask.b=0.0;'}
@@ -8856,17 +8866,20 @@ function installGPUProgram(volumes,hasStrokes){
   }
   // The scene texture contains actual anti-aliased geometry coverage.
   // A depth sample outside a visible stroke must not punch a hole in the fog.
-  vec4 scene=texture(uSceneTex,css/uCanvas);
+  ${native?`
+  vec4 scene=texelFetch(uSceneTex,pixel,0);
+  if(scene.a>0.0)scene.rgb=round(255.0*scene.rgb/scene.a)/255.0;`:'vec4 scene=texture(uSceneTex,css/uCanvas);'}
   float a=scene.a,volumeAlpha=1.0-T;
   vec3 combined=(1.0-a)*rgb+a*frontRGB+(1.0-frontAlpha)*scene.rgb*a;
   // Undo only the fog between the stroke and the surface for the
   // fraction actually occupied by ink. Leave the surface fog intact.
   if(mask.b>0.0){
-   vec3 ink=mod(floor(mask.a/vec3(65536.0,256.0,1.0)),256.0)/255.0;
+   vec3 ink=${native&&hasStrokes?'stroke.rgb':'mod(floor(mask.a/vec3(65536.0,256.0,1.0)),256.0)/255.0'};
    combined+=min(a,mask.b)*(betweenAlpha*ink-betweenRGB);
   }
   float alpha=volumeAlpha+a*(1.0-volumeAlpha);
   outColor=vec4(alpha>0.0?clamp(combined/alpha,0.0,1.0):vec3(0.0),clamp(alpha,0.0,1.0));
+  ${native?'outColor=round(outColor*255.0)/255.0;outColor.rgb*=outColor.a;':''}
  }
  `;
  const vertex=`#version 300 es
@@ -8882,11 +8895,15 @@ function installGPUProgram(volumes,hasStrokes){
  g.locations={};
  for(const name of ['uSize','uCanvas','uPan','uHalf','uBMin','uBMax','uSampleMin','uSampleMax','uClipSamples','uAngles','uUnit','uCameraDistance','uOpacity','uThreshold','uTime','uSteps','uDepthTex','uSceneTex','uNegative','uPositive',...volumes.flatMap((_,i)=>['uFieldNegative'+i,'uFieldPositive'+i,'uFieldAlpha'+i,'uFieldScale'+i]),...terms.flatMap(t=>t.mapped??[]),...params.values()])g.locations[name]=gl.getUniformLocation(program,name);
  gl.useProgram(program);gl.uniform1i(g.locations.uDepthTex,0);gl.uniform1i(g.locations.uSceneTex,1);
+ if(native&&hasStrokes){
+  gl.uniform1i(gl.getUniformLocation(program,'uLineDepth'),2);
+  gl.uniform1i(gl.getUniformLocation(program,'uInk'),3);
+ }
 }
 function drawEmptyVolumeScene(plottable){return 0;} // Exact no-op: zero-valued volumes cannot alter pixels.
 
 function vgBindMappedVolume(gl,g,region,slot){
- const unit=slot+2,target=gl.TEXTURE_3D;
+ const unit=slot+(g.maskProgram?4:2),target=gl.TEXTURE_3D;
  const texture=g.mappedTextures[slot]??={object:gl.createTexture()};
  gl.activeTexture(gl.TEXTURE0+unit);
  gl.bindTexture(target,texture.object);
@@ -8904,6 +8921,120 @@ function vgBindMappedVolume(gl,g,region,slot){
  gl.uniform3fv(g.locations['uMapMin'+slot],region.box.map(([a])=>a));
  gl.uniform3fv(g.locations['uMapMax'+slot],region.box.map(([,b])=>b));
 }
+// Reuse the visible WebGL buffers for the two cutoffs along a fog ray.
+// The normal depth peel alone cannot provide the surface behind an arrow.
+function vgFogResources(geometry,W,H,strokes){
+ const gl=geometry.gl;
+ let g=geometry.fog;
+ if(!g){
+  const program=gl.createProgram();
+  const vs=shaderCreate(gl,gl.VERTEX_SHADER,geometry.vertexSource);
+  const fs=shaderCreate(gl,gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec4 vColor;in float vEdge;in float vHalf;
+uniform bool uWorld;
+uniform float uBias;
+out vec4 ink;
+void main(){
+ float coverage=vHalf>0.0 ? 1.0-smoothstep(max(0.0,vHalf-0.85),vHalf+0.85,abs(vEdge)) : 1.0;
+ float alpha=vColor.a*coverage;
+ if(alpha<0.002)discard;
+ // World triangles have clip w = ray distance. Screen primitives carry
+ // a reciprocal depth and a small drawing bias which must be removed.
+ float ray=uWorld ? 1.0/gl_FragCoord.w : 1.0/(3.0-4.0*gl_FragCoord.z+2.0*uBias);
+ gl_FragDepth=ray*0.5;
+ ink=vec4(vColor.rgb,alpha);
+}`);
+  gl.attachShader(program,vs);gl.attachShader(program,fs);
+  for(const [name,location] of Object.entries(geometry.attributes))gl.bindAttribLocation(program,location,name);
+  gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  const uniforms=['uWorld','uViewport','uRotation','uCamera','uMaterial','uBias'];
+  g=geometry.fog={gl,canvas:geometry.canvas,maskProgram:program,vao:gl.createVertexArray(),mappedTextures:[],
+   mask:Object.fromEntries(uniforms.map(name=>[name,gl.getUniformLocation(program,name)]))};
+ }
+ if(g.width===W&&g.height===H&&(!strokes||g.line))return g;
+ const texture=internal=>{
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texStorage2D(gl.TEXTURE_2D,1,internal,W,H);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  return tex;
+ };
+ const target=withInk=>{
+  const fbo=gl.createFramebuffer(),depth=texture(gl.DEPTH_COMPONENT32F);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);
+  let color=null;
+  if(withInk){
+   color=texture(gl.RGBA32F);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);
+  }else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Fog depth framebuffer unavailable');
+  return {fbo,depth,color};
+ };
+ if(g.width!==W||g.height!==H){
+  for(const t of [g.surface,g.line])if(t){
+   gl.deleteFramebuffer(t.fbo);gl.deleteTexture(t.depth);gl.deleteTexture(t.color);
+  }
+  if(g.colorTex)gl.deleteTexture(g.colorTex);
+  g.colorTex=texture(gl.RGBA8);g.surface=target(false);g.line=null;
+  g.width=W;g.height=H;
+ }
+ if(strokes)g.line=target(true);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ return g;
+}
+function vgBindFogGeometry(g,frame){
+ const {gl,mask:u,width:W,height:H}=g;
+ const {surfaces,opaque,transparent,strokes,axesEnd,labelsStart,points,hasStrokes}=frame;
+ const bind=(slot,texture)=>{gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture)};
+ // Keep the peeled colour in the same context. No Canvas round trip.
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);bind(1,g.colorTex);
+ gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,W,H);
+ gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);
+ gl.useProgram(g.maskProgram);
+ gl.uniform2f(u.uViewport,CW,CH);
+ gl.uniform4f(u.uRotation,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
+ gl.uniform2f(u.uCamera,unit(),cameraDistance);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,g.surface.fbo);
+ gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);
+ gl.uniform1i(u.uWorld,1);gl.uniform4f(u.uMaterial,1,1,1,1);
+ for(const {mesh} of surfaces){
+  const {vao,count}=gpuGeometry.surfaceBuffer(mesh);
+  gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,count);
+ }
+ gl.bindVertexArray(gpuGeometry.vao);gl.uniform1i(u.uWorld,0);
+ const draw=(start,count,bias)=>{
+  if(count){gl.uniform1f(u.uBias,bias);gl.drawArrays(gl.TRIANGLES,start,count)}
+ };
+ // Axes and the box do not cut the volume. Only their labels have depth.
+ draw(opaque+labelsStart,strokes-labelsStart,-.00005);
+ // Disks in the solid and transparent batches can be standalone points
+ // or endpoints of lines and vectors. Only the latter belong to the ink layer.
+ const disks=wantPoints=>{
+  for(const [start,count,index] of [[0,opaque,0],[opaque+strokes,transparent,2]]){
+   let offset=0;
+   for(const range of points){
+    const lo=range[index],hi=range[index+1];
+    if(wantPoints)draw(start+lo,hi-lo,-.001);
+    else draw(start+offset,lo-offset,-.001);
+    offset=hi;
+   }
+   if(!wantPoints)draw(start+offset,count-offset,-.001);
+  }
+ };
+ disks(true);
+ if(hasStrokes){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,g.line.fbo);
+  gl.clearColor(0,0,0,0);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+ }
+ draw(opaque+axesEnd,labelsStart-axesEnd,0);
+ disks(false);
+ if(hasStrokes){bind(2,g.line.depth);bind(3,g.line.color)}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);bind(0,g.surface.depth);
+ gl.useProgram(g.program);gl.bindVertexArray(g.vao);
+}
 function packVolumeDepth(data,geo,strokes){
  // R32F for simple scenes. Mixed scenes also carry stroke depth, coverage
  // and a 24-bit RGB integer (exactly representable in a float).
@@ -8917,8 +9048,7 @@ function packVolumeDepth(data,geo,strokes){
   }
  }
 }
-function drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry=()=>{}){
- const gl=ensureGPU(),g=gpuRenderer;
+function drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry=()=>{},frame){
  // Match the physical display resolution for crisp vector/surface depth edges.
  // Cap the framebuffer so very large / HiDPI monitors remain responsive.
  const gpuScale=Math.min(Math.max(1,dpr),Math.max(1,Math.sqrt(2800000/(CW*CH))));
@@ -8926,27 +9056,28 @@ function drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry=()=>{}){
  const xyzBounds=['x','y','z'].map(bounds),volumes=vgSceneVolumes(plottable,xyzBounds);
  if(!volumes.length){finishGeometry();return drawEmptyVolumeScene(plottable);}
  if(volumes.length>8)throw Error('GPU renderer supports up to eight simultaneous volumes');
- const strokes=volumeStrokes(plottable,surfaceFrames,W,H);
- installGPUProgram(volumes,!!strokes);
- const size=W*H*(strokes?4:1);
- if(g.depthUpload?.length!==size)g.depthUpload=new Float32Array(size);
- const depth=g.depthUpload;
- const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H,strokes?undefined:depth,true),surfaceFrames,true,strokes??undefined);
- packVolumeDepth(depth,geo,strokes);
- if(g.canvas.width!==W||g.canvas.height!==H){g.canvas.width=W;g.canvas.height=H;}
- gl.viewport(0,0,W,H);gl.useProgram(g.program);gl.bindVertexArray(g.vao);
- gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,g.depthTex);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
- const format=strokes?gl.RGBA:gl.RED;
- const resizeDepth=g.depthWidth!==W||g.depthHeight!==H||g.depthFormat!==format;
- if(resizeDepth)gl.texImage2D(gl.TEXTURE_2D,0,strokes?gl.RGBA32F:gl.R32F,W,H,0,format,gl.FLOAT,depth);
- else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,format,gl.FLOAT,depth);
- gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,g.colorTex);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
- gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
- finishGeometry();
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+ let g;
+ if(frame&&W===gpuGeometry.canvas.width&&H===gpuGeometry.canvas.height&&!gpuGeometry.fogFailed&&
+   (!frame.hasStrokes||gpuGeometry.gl.getExtension('EXT_color_buffer_float'))){
+  const gl=gpuGeometry.gl;
+  try{
+   g=vgFogResources(gpuGeometry,W,H,frame.hasStrokes);
+   installGPUProgram(volumes,frame.hasStrokes,g);
+   vgBindFogGeometry(g,frame);
+   if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL depth pass failed');
+  }catch(e){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.depthMask(true);gl.disable(gl.DEPTH_TEST);
+   // A shader unsupported for one expression must not disable GPU depth
+   // for the next graph. Only retire an unusable framebuffer or context.
+   if(!g||gl.isContextLost())gpuGeometry.fogFailed=true;
+   g=null;console.warn('CPU depth fallback:',e.message);
+  }
+ }
+ if(!g){
+  g=gpuRenderer;
+  vgBindVolumeCanvas(plottable,surfaceFrames,finishGeometry,W,H,volumes);
+ }
+ const gl=g.gl;
  const U=g.locations;
  gl.uniform2f(U.uSize,W,H);gl.uniform2f(U.uCanvas,CW,CH);
  gl.uniform3f(U.uPan,pan.x,pan.y,pan.z);gl.uniform3f(U.uHalf,viewHalf('x'),viewHalf('y'),viewHalf('z'));
@@ -8971,11 +9102,35 @@ function drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry=()=>{}){
  for(const [name,u] of g.params)gl.uniform1f(U[u],scalarVals[name]);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.flush();
  const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL 2 error 0x'+error.toString(16));
- if(resizeDepth){g.depthWidth=W;g.depthHeight=H;g.depthFormat=format;}
  ctx.save();ctx.clearRect(0,0,CW,CH);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.canvas,0,0,CW,CH);ctx.restore();
  return vgVolumeLegendRange(volumes);
 }
-function drawVolumeScene(plottable,surfaceFrames,composite){
+function vgBindVolumeCanvas(plottable,surfaceFrames,finishGeometry,W,H,volumes){
+ const gl=ensureGPU(),g=gpuRenderer;
+ const strokes=volumeStrokes(plottable,surfaceFrames,W,H);
+ installGPUProgram(volumes,!!strokes);
+ const size=W*H*(strokes?4:1);
+ if(g.depthUpload?.length!==size)g.depthUpload=new Float32Array(size);
+ const depth=g.depthUpload;
+ const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H,strokes?undefined:depth,true),surfaceFrames,true,strokes??undefined);
+ packVolumeDepth(depth,geo,strokes);
+ if(g.canvas.width!==W||g.canvas.height!==H){g.canvas.width=W;g.canvas.height=H;}
+ gl.viewport(0,0,W,H);gl.useProgram(g.program);gl.bindVertexArray(g.vao);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,g.depthTex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ const format=strokes?gl.RGBA:gl.RED;
+ const resizeDepth=g.depthWidth!==W||g.depthHeight!==H||g.depthFormat!==format;
+ if(resizeDepth)gl.texImage2D(gl.TEXTURE_2D,0,strokes?gl.RGBA32F:gl.R32F,W,H,0,format,gl.FLOAT,depth);
+ else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,format,gl.FLOAT,depth);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,g.colorTex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+ finishGeometry();
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+ if(resizeDepth){g.depthWidth=W;g.depthHeight=H;g.depthFormat=format;}
+}
+function drawVolumeScene(plottable,surfaceFrames,composite,frame){
  // Resolve the surface once, including empty volumes and shader fallback.
  const finishGeometry=()=>{composite?.();composite=null;};
  const clouds=plottable.filter(q=>q.kind==='cloud3');
@@ -8984,7 +9139,7 @@ function drawVolumeScene(plottable,surfaceFrames,composite){
  }
  try{
   if(renderModes.volume==='cpu')throw Error('Canvas volume selected');
-  const r=drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry);
+  const r=drawVolumeSceneGPU(plottable,surfaceFrames,finishGeometry,frame?.surfaces?frame:null);
   gpuStatus='WebGL 2 volume';return r;
  }
  catch(e){gpuStatus=renderModes.volume==='cpu'?'CPU volume':'CPU volume fallback';if(!gpuRenderer.reported||gpuRenderer.reported!==e.message){console.warn('WebGL 2 fallback:',e.message);gpuRenderer.reported=e.message;}
@@ -9176,6 +9331,7 @@ void main(){
    const vs=compile(gl.VERTEX_SHADER,vert),fs=compile(gl.FRAGMENT_SHADER,frag),program=gl.createProgram();
    gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+   this.vertexSource=vert;this.fog=null;this.fogFailed=false;
    this.gl=gl;this.program=program;this.vao=gl.createVertexArray();this.vbo=gl.createBuffer();
    gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
    this.attributes=Object.fromEntries(['aPosition','aDepth','aColor','aEdge','aHalf'].map(name=>[name,gl.getAttribLocation(program,name)]));
@@ -9274,7 +9430,7 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
   const target=depth=>{const fbo=gl.createFramebuffer(),color=texture(gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);let d=null;if(depth){d=texture(gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,d,0);}if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Transparency framebuffer unavailable');return {fbo,color,depth:d};};
   const items=[target(true),target(true),target(true),target(false)];this.targets={W,H,items};gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  },
- present(defer=false){
+ present(defer=false,frame){
   if(this.surfaceBuffers.size)this.releaseUnusedSurfaces();
   if(!this.verts.length&&!this.transVerts.length&&!this.strokeVerts.length&&!this.surfaces.length)return;
   if(!this.ready()){this.resetFrame();return;}
@@ -9336,6 +9492,8 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
     tex(1,null);tex(2,null);clear(null);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);copy(base.color);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);copy(acc.color);gl.depthMask(true);
    }
    if(defer){
+    if(frame)Object.assign(frame,{surfaces:this.surfaces,opaque,strokes,transparent,
+     hasStrokes:this.surfaces.length>0&&(frame.labelsStart>frame.axesEnd||opaque+transparent>frame.pointCount)});
     gl.flush();
     return ()=>this.composite();
    }
@@ -9645,7 +9803,11 @@ function showGraphRowErrors(errors){
  }
  previousGraphErrors=new Set(errors.keys());
 }
+// Only skip intermediate views if drawing the cloud alone takes longer
+// than the wheel animation. Leave fast progressive samplers running.
+let vgVolumeFrameMs=0;
 function draw(fullDetail=false){
+ vgVolumeFrameMs=0;
  if(!vgOffscreen){vgNavigation.next=null;vgNavigation.active=vgNavigation.settling=vgNavigation.finishing=false;vgNavigation.generation++;}
  for(const cache of Object.values(vgVisibleMeshes))cache.clear();
  drawPending=false;
@@ -9701,9 +9863,12 @@ function draw(fullDetail=false){
   withGPU('axes',draw3Axes);
   let renderables=[];
   const hasVolume=plottable.some(q=>q.kind==='cloud3'||q.region&&vgClampSize(q.entry.regionOpacity,.65,0,1)>0);
-  allowShader=plottable.length===1&&axesOn&&gridLinesOn;const labelsOnGPU=vgCanUseGPULabels(plottable);
+  allowShader=plottable.length===1&&axesOn&&gridLinesOn;const sceneOnGPU=vgGPUScene(plottable);
+  const labelsOnGPU=sceneOnGPU&&vgAxisLabels.length>0;
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
+  const frame=hasVolume&&renderModes.volume!=='cpu'&&renderModes.depth==='gpu'&&sceneOnGPU?
+   {axesEnd:gpuGeometry.strokeVerts.length/9,points:[],pointCount:0}:null;
   for(const {entry:e,kind,region,model} of plottable){try{
    const extruded=(kind==='func2'||kind==='implicit2')&&extends3D(e);
    const isSurface=kind==='surface'||kind==='scalar2'||kind==='implicit3'||extruded;
@@ -9730,15 +9895,26 @@ function draw(fullDetail=false){
    else if(kind==='vector3')withGPU('vectors',()=>drawVec(e,true,false));
    else if(kind==='field3')withGPU('vectors',()=>drawVec(e,true,true));
    else if(kind==='field2')withGPU('vectors',()=>drawVec(e,true,true,true));
-   else if(kind==='point')withGPU('points',()=>drawPointMarker(e,true));
+   else if(kind==='point'){
+    const a=gpuGeometry.verts.length/9,b=gpuGeometry.transVerts.length/9;
+    withGPU('points',()=>drawPointMarker(e,true));
+    if(frame){
+     const c=gpuGeometry.verts.length/9,d=gpuGeometry.transVerts.length/9;
+     frame.points.push([a,c,b,d]);frame.pointCount+=c-a+d-b;
+    }
+   }
   }catch(ex){report(e,ex)}}
   // Submit the surface first. The CPU can build the fog mask while the GPU
   // draws the geometry. Canvas labels still need the finished geometry here.
+  if(frame)frame.labelsStart=gpuGeometry.strokeVerts.length/9;
   if(labelsOnGPU)vgQueueAxisLabelsGPU(hasVolume);
-  const composite=gpuGeometry.present(hasVolume&&surfaceFrames.size>0&&!labelsOnCPU&&renderModes.volume!=='cpu');
+  const started=hasVolume?performance.now():0;
+  const defer=hasVolume&&(frame||surfaceFrames.size>0)&&!labelsOnCPU&&renderModes.volume!=='cpu';
+  const composite=gpuGeometry.present(defer,frame);
   if(labelsOnCPU)vgPaintAxisLabelsCPU(plottable,surfaceFrames);
   if(hasVolume){
-   legendRange=drawVolumeScene(plottable,surfaceFrames,composite);
+   legendRange=drawVolumeScene(plottable,surfaceFrames,composite,frame);
+   vgVolumeFrameMs=performance.now()-started;
    legend=legendRange>0;
   }
  }
@@ -9810,11 +9986,14 @@ function schedule(){
  drawPending=true;
  requestAnimationFrame(now=>{
   const zooming=!!zoomMotion;
-  advanceZoom(now);
+  // A wheel event can arrive after the animation timestamp. Avoid
+  // rendering the old scale, or an intermediate scale that cannot be
+  // displayed before the animation finishes on a slow volume renderer.
+  if(zooming)advanceZoom(Math.max(now,zoomMotion.started+Math.min(vgZoomDuration,Math.max(8,vgVolumeFrameMs))));
   // A slow first frame can outlive the wheel animation. Give the target
   // view a chance to present its overlap before the exact settled redraw.
   const settleInWorker=!zoomMotion&&!drag&&vgAsyncSurfaceScene();
-  if(zoomMotion||drag||vgNavigation.settling)vgNavigation.finishing=false;
+  if(zoomMotion||drag||vgNavigation.settling&&!zooming)vgNavigation.finishing=false;
   else if(zooming)vgNavigation.finishing=(mode==='2d'&&vgContourTiles.levels.size>0)||
    (mode==='3d'&&settleInWorker)||[...expressions,...constants].some(e=>e.show&&vgNavigationTiles.has(e));
   if((vgNavigating()||vgNavigation.finishing)&&!vgWarmContours()&&vgQueueView()){
@@ -10038,14 +10217,21 @@ function vgStartNavigation(){
  const url=URL.createObjectURL(new Blob([script.slice(0,end)],{type:'text/javascript'}));
  try{state.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
  state.worker.onerror=state.worker.onmessageerror=vgStopNavigation;
- state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status,settled}})=>{
+ state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status,settled,volumeMs}})=>{
   if(refine){
    if(state.active&&state.key===key&&(vgNavigating()||state.finishing)&&!state.busy)schedule();
    return;
   }
   state.busy=false;
   if(error){console.warn('Background renderer unavailable',error);vgStopNavigation();return;}
-  if(state.active&&state.generation===generation&&state.scene===scene&&(vgNavigating()||state.finishing)&&frame.width===canvas.width&&frame.height===canvas.height){
+  const matches=state.active&&state.scene===scene&&frame.width===canvas.width&&frame.height===canvas.height;
+  // A quick release may queue the final redraw while a pan is still
+  // rendering. Show that overlap only if it is the exact release view.
+  if(matches&&!settled&&state.next?.settle&&state.generation===generation+1&&state.key===key){
+   vgPresentFrame(frame);
+  }
+  if(matches&&state.generation===generation&&(vgNavigating()||state.finishing)){
+   vgVolumeFrameMs=volumeMs||0;
    if(settled||state.settling){
     if(settled&&state.settling&&state.key===key&&!state.next&&!vgNavigating()){
      vgPresentFrame(frame);state.status=status;
@@ -10062,7 +10248,12 @@ function vgStartNavigation(){
    // Show completed frames even when input is faster than rendering. Keep
    // at most one pending view, replacing obsolete requests as input arrives.
    if(!state.frames.has(state.key)){vgPresentFrame(frame);state.status=status;}
-   if(!partial&&state.finishing&&key===state.key){state.finishing=false;schedule();}
+   // After the wheel stops, the full surface worker can fill the exposed
+   // area directly. There is no need to first render a second preview
+   // with the old sampling lattice, then immediately replace it.
+   if(state.finishing&&key===state.key&&(!partial||vgVolumeFrameMs>=vgZoomDuration&&vgAsyncSurfaceScene())){
+    state.finishing=false;schedule();
+   }
    if(partial||state.frames.has(key)){frame.close();vgSendView();return;}
    const size=4*frame.width*frame.height;
    while(state.frames.size&&(state.frames.size>=6||state.bytes+size>32*1024*1024)){
@@ -10159,7 +10350,7 @@ if(vgOffscreen){
     vgWorkerLayer.image.close();vgWorkerLayer=null;
    }
    const frame=canvas.transferToImageBitmap();
-   self.postMessage({frame,scene,key,generation,settled,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
+   self.postMessage({frame,scene,key,generation,settled,volumeMs:vgVolumeFrameMs,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
    // Only sample missing contour cells if the page still wants this view.
    if(vgContourTiles.pending.size)schedule();
   }catch(error){self.postMessage({error:String(error.stack||error)});}
@@ -10199,6 +10390,7 @@ function zoomBy(mult,keys=activeAxisNames()){
  schedule();
 }
 
+const vgZoomDuration=135;
 let zoomMotion=null;
 function applyZoom(view){
  scale=view.scale;
@@ -10206,7 +10398,7 @@ function applyZoom(view){
 }
 function advanceZoom(now){
  if(!zoomMotion)return;
- const {current,target,started}=zoomMotion,t=Math.max(0,Math.min(1,(now-started)/135));
+ const {current,target,started}=zoomMotion,t=Math.max(0,Math.min(1,(now-started)/vgZoomDuration));
  if(t===1){
   applyZoom(target);
   zoomMotion=null;
