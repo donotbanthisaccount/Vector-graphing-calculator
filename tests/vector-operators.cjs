@@ -142,6 +142,28 @@ assert.equal(inferKind(projection),'implicit2');
 assert.throws(()=>E(projection,{x:1,y:0}),/Invalid vector component/);
 field.text='F(x,y)=<-y,2x>';rebuildDefinitions();
 assert.equal(E(projection,{x:3}),6);
+
+// A component containing numerical calculus uses the same argument scope and
+// arithmetic in a reusable sampling plan as it does in the vector interpreter.
+expressions=[{id:1,text:'v(t)=<\\int_{0}^{t}e^{x^2}dx,\\log_{t^3}{t},\\sqrt{t}>'},
+ {id:2,text:'r(t)=<3cos(t),3sin(t),t/2>'},{id:3,text:'f(x)=comp(v(x),r(x))'}];
+rebuildDefinitions();
+for(const a of [.25, .999, 1.001, 2, 4]){
+ const p={x:a,t:7},v=evalVector('v(x)',p),r=evalVector('r(x)',p);
+ for(const [expr,value] of [['comp(v(x),r(x))',vgDot(vgProjectionDirection(v),r)],
+  ['dot(v(x),r(x))',vgDot(v,r)],['|v(x)|',Math.hypot(...v)]]){
+  const ast=compiled(expr),plans=new Map();
+  assert(vgPortableScalar(ast,plans)&&plans.size===1,expr);
+  assert.equal(evaluate(ast,p),value);
+  assert.equal(vgVectorScalar(structuredClone(plans.get(ast.s)),[a]),value);
+ }
+ assert.equal(E('f('+a+')'),vgDot(vgProjectionDirection(v),r));
+}
+for(const x of [-1,0,1])assert.throws(()=>E('comp(v(x),r(x))',{x}),/Invalid vector component/);
+expressions[0].text='v(t)=<0,t,0>';rebuildDefinitions();
+assert.equal(E('f(2)'),3*Math.sin(2));
+assert.equal(vgPortableScalar(compiled('comp(proj(v(x),r(x)),r(x))'),new Map()),false);
+assert(near(E('comp(proj(v(x),r(x)),r(x))',{x:2}),3*Math.sin(2)));
 `;
 new Function('document','window','assert',math+'\n'+editor+'\n'+exact+'\n'+fmt+'\n'+tests)({getElementById:()=>({getContext:()=>({})})},w,assert);
 console.log('Vector component, projection, directional derivative and editor template checks passed.');

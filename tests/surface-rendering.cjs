@@ -243,6 +243,93 @@ const moved=surfaceMesh(param,'surface',true);
 assert(moved!==changed&&points(moved).every(inside));
 quality=65;
 assert.notEqual(surfaceMesh(param,'surface',true),moved);
+
+// The worker queue must contain only the newly exposed strips, even if the
+// pointer stays down while results arrive. Reversing the pan is a cache hit.
+{
+ var Worker=function(){},zoomMotion=null;
+ implicitJobs.worker={};
+ drag={button:2};
+ for(const [text,kind] of [['z=sin(x)+cos(y)','surface'],['y=2sin(x)','func2'],['x^2+y^2+z^2=16','implicit3']]){
+  pan.x=0;frameTime=0;drag=null;quality=42;
+  const e=entry(text),preview=()=>surfaceMesh(e,kind,true,true);
+  // Start with the same full mesh the user saw before the first drag.
+  if(kind==='implicit3')implicitSurfaceTriangles(e);
+  const first=preview(),state=vgNavigationTiles.get(e),original=new Map(state.tiles);
+  assert.equal(original.size,1);
+  drag={button:2};
+  assert(first.polygons.length>0);
+  pan.x=.5;
+  const overlap=preview();
+  assert(points(overlap).every(inside));
+  assert.equal(implicitJobs.wanted.size,1);
+  assert(points(overlap).length>0);
+  assert(points(overlap).every(p=>p[0]<=bounds('x')[1]-.5+1e-8),'exposed strip stays empty before worker response');
+  if(kind!=='func2')assert(overlap.polygons.some(face=>first.polygons.includes(face)),'reuse original faces');
+  for(const [key,job] of implicitJobs.wanted){
+   assert(near(job.box[0][0],bounds('x')[1]-.5));
+   assert(job.N[0]<state.cells&&job.N.slice(1).every(n=>n===state.cells));
+   job.cache.set(key,vgBuildTile(job.tile,job.ast,job.box,job.N));
+  }
+  implicitJobs.wanted.clear();
+  const filled=preview();
+  assert(points(filled).every(inside));
+  if(kind!=='implicit3')assert(near(Math.max(...points(filled).map(p=>p[0])),bounds('x')[1]));
+  pan.x=0;preview();
+  assert.equal(implicitJobs.wanted.size,0);
+  assert([...original].every(([key,value])=>state.tiles.get(key)===value));
+  frameTime=1;preview();
+  assert.notEqual(vgNavigationTiles.get(e),state);
+  drag=null;
+  const settled=preview();
+  assert.equal(preview(),settled);
+  drag={button:2};
+ }
+}
+// Fast oscillations need extra detail between the user-selected grid points.
+// Compare the piecewise linear height to the expression at triangle centroids,
+// weighting the error by XY area so small triangles do not bias the result.
+{
+ const e=entry('f(x,y)=comp(v(x),r(xy))');
+ expressions=[entry('v(t)=<\\int_{0}^{t}e^{x^2}dx,\\log_{t^3}{t},\\sqrt{t}>'),
+  entry('r(t)=<3cos(t),3sin(t),t/2>'),e];
+ constants=[];drag=null;rebuildDefinitions();
+ const ast=compiled(e.text),sampling=vgHeightSampling(ast);
+ assert.equal(sampling.plans.get(ast.s).vectors[0].cacheAxis,'x');
+ const box=[[-8,8],[-8,8],[-8,8]];
+ const coarse=heightSurfacePolygons(ast,box,null,42,42,sampling);
+ const refined=heightSurfacePolygons(ast,box,null,42,42,{...sampling,zSpan:16});
+ const vertices=new Set(refined.flatMap(({p})=>p.map(v=>JSON.stringify(v))));
+ for(const {p} of coarse)for(const v of p)assert(vertices.has(JSON.stringify(v)),'missing original vertex');
+ const error=faces=>{
+  const sample=vgGridEvaluator(ast,sampling.plans);
+  let total=0,area=0;
+  for(const {p} of faces)for(let j=1;j<p.length-1;j++){
+   const a=p[0],b=p[j],c=p[j+1];
+   const w=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2;
+   const [x,y,z]=a.map((v,i)=>(v+b[i]+c[i])/3);
+   const exact=sample(x,y);
+   if(!Number.isFinite(exact))continue;
+   total+=w*(z-exact)**2;area+=w;
+  }
+  return {area,rms:Math.sqrt(total/area)};
+ };
+ const base=error(coarse),detail=error(refined);
+ console.log('Component surface height errors',base,detail);
+ assert(detail.area>=base.area-1e-8&&detail.rms<base.rms/3);
+ const wave=compiled('z=3cos(xy)');
+ const grid=heightSurfacePolygons(wave,box,null,42,42,{zSpan:16});
+ const edges=new Set();
+ for(const {p} of grid)for(let i=0;i<p.length;i++){
+  const a=p[i],b=p[(i+1)%p.length];
+  const id=JSON.stringify([a,b].sort());
+  if(edges.has(id))edges.delete(id);else edges.add(id);
+ }
+ for(const id of edges){
+  const [a,b]=JSON.parse(id);
+  assert([0,1].some(i=>a[i]===b[i]&&near(Math.abs(a[i]),8)),'unmatched interior edge '+id);
+ }
+}
 `;
 new Function('document','assert',[math,projection,surfaces,parametric,roots,implicit,inequality,fieldBounds,explicitSampling,shaderProjection,tests].join('\n'))({getElementById:()=>({getContext:()=>({})})},assert);
 console.log('Surface clipping, implicit roots, cloud bounds, inequalities, extrusions, and parametric maps passed.');
