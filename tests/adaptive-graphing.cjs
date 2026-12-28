@@ -119,6 +119,14 @@ const cachedCells=new Map(vgContourTiles.entries);
 const sampleAfterPan=vgTiledContours(sampledCircle,'implicit2',circleContour,null,shiftedTileView,64,64,false);
 check('small pans reuse the same implicit tiles',vgContourTiles.entries.size===cachedCells.size&&[...vgContourTiles.entries].every(([key,value])=>cachedCells.get(key)===value));
 check('cached curved geometry still follows its equation',[...sampleBeforePan,...sampleAfterPan].length>10&&sampleAfterPan.flat().every(([x,y])=>Math.abs(((x-CW/2)/40)**2+((y-CH/2)/40)**2-9)<1e-5));
+drag={button:0};
+const exposedView=[[2.2,6.2],[.7,4.7]];
+vgTiledContours(sampledCircle,'implicit2',circleContour,null,exposedView,64,64,true);
+check('a held pan defers the two new contour tiles',vgContourTiles.pending.size===2&&vgContourTiles.entries.size===cachedCells.size);
+while(vgContourTiles.pending.size)vgRefineContourTiles();
+vgTiledContours(sampledCircle,'implicit2',circleContour,null,exposedView,64,64,true);
+check('the worker-free contour queue reuses completed strips before release',!vgContourTiles.pending.size&&vgContourTiles.entries.size===cachedCells.size+2);
+drag=null;
 const adjustableCircle=tuple('x^2+y^2=b');
 expressions=[{id:1,text:'b=1'}];rebuildDefinitions();
 const circleOne=vgImplicitSegments(adjustableCircle,'implicit2',false);
@@ -147,7 +155,10 @@ domainBounds=[1,10];
 check('plane outside the plot box is clipped',vgFunctionGraph(tuple('y=sinx'),true).segments.length===0);
 domainBounds=[-10,10];
 const beforeRenderer=Object.fromEntries(Object.keys(renderDefaults).map(key=>[key,'gpu']));
+delete beforeRenderer.depth; // Legacy projects predate separate volume depth controls.
 renderModes=vgLoadRenderModes(beforeRenderer);
+check('CPU depth is retained unless explicitly changed',renderModes.depth==='cpu');
+check('explicit GPU depth survives restore',vgLoadRenderModes({...beforeRenderer,depth:'gpu'}).depth==='gpu');
 check('legacy default geometry uses Canvas in 2D',!vgPrefersGPU('axes','2d')&&!vgPrefersGPU('lines','2d'));
 check('auto geometry still uses WebGL in 3D',vgPrefersGPU('axes','3d')&&vgPrefersGPU('lines','3d'));
 check('heatmaps retain the GPU backend',vgPrefersGPU('heatmap','2d'));
@@ -196,6 +207,34 @@ check('legend refines an off-grid minimum',Math.abs(interiorRange[0]-3)<1e-10);
 const restrictedRange=vgSampleLegendRange(([x,y])=>x>.32?x+y:NaN,2);
 check('legend skips points excluded by the domain',Math.abs(restrictedRange[0]-.32)<1e-7&&restrictedRange[1]===2);
 check('legend gives zero-width ranges for constant fields',vgSampleLegendRange(()=>5,3).join(',')==='5,5');
+// Sampling a composed vector must not re-enter the notation interpreter.
+{
+ const sources=['A(u)=<sin(u)+cos(2u)+sin(3u)/4,cos(u)+sin(2u),u/3>',
+  'B(t)=<cos(t),sin(t),2+cos(t/2)>','P(t)=proj(B(t),A(t))',
+  'F(x,y)=<-y,x>','G(x,y)=<x+y,x-y>'];
+ expressions=sources.map((text,id)=>({text,id}));rebuildDefinitions();
+ const interpreter=evalVector;
+ for(const text of [sources[2],'Q(t)=\\operatorname{proj}_{B(t)}A(2t)',
+   'Q(t)=-proj(A(t),P(t))','Q(t)=A(2t)+B(t)','H(x,y)=proj(F(y,x),G(x,y))']){
+  const fn=compiledCurveEvaluator({text});
+  for(const t of [-1,.5,2]){
+   const p={x:t,y:3,z:0,t},expected=interpreter(text,p);
+   evalVector=()=>{throw Error('Interpreted during sampling '+text)};
+   try{check(text+' matches interpreter',fn(p).every((v,i)=>v===expected[i]))}
+   finally{evalVector=interpreter}
+  }
+ }
+ const before=compiledCurveEvaluator(expressions[2]);
+ expressions[1].text='B(t)=<t,0,0>';rebuildDefinitions();
+ const after=compiledCurveEvaluator(expressions[2]);
+ check('projection invalidated after editing reference',before!==after&&after({t:1})[1]===0);
+ let message='';
+ try{after({t:0})}catch(e){message=e.message}
+ check('zero reference stays undefined',/nonzero/.test(message));
+ expressions=[{id:1,text:'A(t)=proj(<1,2>,A(t))'}];rebuildDefinitions();
+ try{compiledCurveEvaluator(expressions[0])({t:1})}catch(e){message=e.message}
+ check('recursive projection retains diagnostic',/Circular/.test(message));
+}
 return count;
 `;
 const n=new Function('document',prefix+'\n'+curve+'\n'+parameterBounds+'\n'+branches+'\n'+planeClip+'\n'+graph+'\n'+renderer+'\n'+validation+'\n'+reorder+'\n'+legend+'\n'+tests)({getElementById:()=>({getContext:()=>({})})});
