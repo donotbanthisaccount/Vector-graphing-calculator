@@ -11,7 +11,7 @@ const roots=take('function zeroSetAST(','function vgImplicitGrid(');
 const explicitSampling=take('function vgAdaptiveGraphSegments(','function vgFunctionGraph(');
 const implicit=take('const implicitMeshCache=','function vgSpatialLimitAxis(');
 const inequality=take('function vgRegionMargin(','// Adaptive screen-space');
-const fieldBounds=take('function vgSpatialLimitAxis(','function drawCloudSlice2CPU(')+
+const fieldBounds=take('function vgSpatialLimitAxis(','function constantFieldValue(')+
  take('function constantFieldValue(','// GPU 2D rasterization:')+
  take('function vgVolumeTransfer(','function drawVolumeSceneCPU(')+
  take('function gpuNumber(','function shaderCreate(');
@@ -285,6 +285,65 @@ assert.notEqual(surfaceMesh(param,'surface',true),moved);
   assert.equal(preview(),settled);
   drag={button:2};
  }
+}
+// A scalar heatmap should evaluate a separable operand once per row or
+// column. Check every value against the point evaluator, including holes.
+{
+ const xs=[-13,-2,-0,0,.75,4,30],ys=[-22,-.25,0,7,14];
+ expressions=['r(t)=<3cos(t),3sin(t),t/2>','v(t)=<t,2t>','w(t)=<sqrt(t),1/t>'].map(entry);
+ constants=[];frameTime=.47;rebuildDefinitions();
+ function raster(text,expected){
+  const f=compiled(text),sampling=vgHeightSampling(f);
+  assert(sampling?.plans?.size,text);
+  const point=vgGridEvaluator(f,sampling.plans),before=JSON.stringify(f);
+  const original=vgVectorOperand;
+  let calls=0,grid=[];
+  try{
+   vgVectorOperand=(...args)=>{calls++;return original(...args)};
+   const sample=vgHeatmapSampler(f,xs,ys);
+   grid=ys.map((y,j)=>xs.map((x,i)=>sample(i,j)??NaN));
+  }finally{vgVectorOperand=original;}
+  if(expected!==undefined)assert.equal(calls,expected,text);
+  for(const [j,y] of ys.entries())for(const [i,x] of xs.entries()){
+   assert.equal(grid[j][i],point(x,y),text+' at '+x+','+y);
+  }
+  assert.equal(JSON.stringify(f),before,'canonical AST was mutated');
+ }
+ const both=xs.length+ys.length;
+ raster('f(x,y)=comp(r(x),r(y))',both);
+ raster('comp(r(y),r(x))',both);
+ raster('dot(r(y),v(x))',both);
+ raster('comp(r(x),r(xy))',xs.length+xs.length*ys.length);
+ raster('comp(v(x),v(y))',both);
+ raster('sin(comp(r(x),r(y)))+2',both);
+ raster('comp(w(x),r(y))',both);
+ raster('|v(x)|+y',xs.length);
+ raster('comp(r(x),r(2))',xs.length+1);
+ raster('comp(r(x),r(y+z))',both);
+ expressions[0].text='r(t)=<t^2,t/2,t+1>';rebuildDefinitions();
+ raster('comp(r(x),r(y))',both);
+}
+// The compiled integrand must see fresh coordinates on every invocation.
+// Differential-test the entire kernel against ordinary AST evaluation.
+{
+ const coordinates=[{x:-1.2,y:2},{x:1,y:-.75},{x:1.3,y:0,e:2},{x:0,y:1}];
+ for(const formula of ['e^(u^2)','sin(x*u)+y','cos(u/2)*x-y*u','1/(1+u^2)','max(x,u)']){
+  const expr=compiled(formula),ast={k:'integral',expr,variable:'u',low:c(0),high:{k:'v',s:'x'}};
+  const before=JSON.stringify(ast);
+  for(const p of coordinates){
+   const expected=vgQuadrature(u=>evaluate(expr,{...p,u}),0,p.x);
+   assert.equal(evaluate(ast,p),expected,formula);
+  }
+  assert.equal(JSON.stringify(ast),before);
+ }
+ const calls=[];
+ for(const b of [1,-2,3,1]){
+  const trace=[];
+  vgQuadrature(u=>{trace.push(u);return Math.sin(10*u)},0,b);
+  calls.push(trace);
+ }
+ assert.deepEqual(calls[0],calls.at(-1),'subdivision nodes leaked between different limits');
+ assert(vgQuadrature.nodes.length<=2048);
 }
 // Fast oscillations need extra detail between the user-selected grid points.
 // Compare the piecewise linear height to the expression at triangle centroids,

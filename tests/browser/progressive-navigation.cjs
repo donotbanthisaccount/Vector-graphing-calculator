@@ -14,7 +14,7 @@ const integral=String.raw`y=2\int_{0}^{x}\sin^{2}(t)dt`;
   page.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Background renderer'))console.error(m.text())});
   const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8')
    .replace('function vgQuadrature(f,a,b){','function vgQuadrature(f,a,b){globalThis.integrals=(globalThis.integrals||0)+1;')
-   .replace('let lastScene=null;',`let lastScene=null;
+   .replace('const previewCanvas=vgCanvas();',`const previewCanvas=vgCanvas();
     self.addEventListener('message',event=>{
      if(event.data.release){
       event.stopImmediatePropagation();self.hold=false;self.resume?.();

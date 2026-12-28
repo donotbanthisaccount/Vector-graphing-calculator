@@ -1,10 +1,13 @@
 // Run with Playwright and Chromium. Set CHROMIUM_PATH to use a system binary.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
+const grid=process.env.VG_CLOUD_GRID;
+if(grid)assert(['128','256'].includes(grid));
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:1050,height:560}});
+  if(grid)page.setDefaultTimeout(120000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',msg=>{if(msg.text().includes('CPU depth fallback'))errors.push(msg.text())});
@@ -14,6 +17,8 @@ const fs=require('node:fs'),path=require('node:path');
   await page.route('http://localhost:4321/',route=>route.fulfill({contentType:'text/html',body:html}));
   await page.goto('http://localhost:4321/');
   await page.waitForFunction(()=>!drawPending);
+  if(grid)await page.evaluate(n=>cloudQuality=n,grid);
+  const renderers=grid?['gpu','gpu-depth']:['gpu','gpu-depth','cpu','canvas'];
   for(const surface of ['y=2sin(x)','z=(x^2-y^2)/9','x^2+y^2+z^2=16']){
    await page.evaluate(text=>{
     constants=[];pan={x:-1,y:1,z:0};scale=1;span=6;yaw=.55;pitch=.27;mode='3d';
@@ -23,7 +28,7 @@ const fs=require('node:fs'),path=require('node:path');
     rebuildDefinitions();draw();
    },surface);
    await page.waitForFunction(()=>!implicitJobs.current&&!drawPending);
-   for(const renderer of ['gpu','gpu-depth','cpu','canvas'])for(const pass of ['worker','drag','settled']){
+   for(const renderer of renderers)for(const pass of ['worker','drag','settled']){
     const moving=pass!=='settled';
     await page.evaluate(({renderer,moving})=>{
      renderModes.volume=renderer.startsWith('gpu')?'gpu':'cpu';
@@ -61,6 +66,7 @@ const fs=require('node:fs'),path=require('node:path');
     },pass);
     console.log(surface,renderer,pass,JSON.stringify(result));
     assert.match(result.status,renderer.startsWith('gpu')?/WebGL 2 volume/:/CPU volume/);
+    if(grid)assert.equal(result.status,'WebGL 2 volume · '+grid+'³ grid');
     assert.equal(result.halo,0,'Adding arrows exposed green surface pixels through the fog');
     assert(result.blue>200&&result.overlap>10&&result.green>500);
    }

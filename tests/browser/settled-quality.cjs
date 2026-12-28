@@ -45,7 +45,7 @@ const scenes=[
      if(moving){yaw=.2;pitch=.1;scale=1;pan={x:0,y:0,z:0}}else targetView();
      draw(true);
     },{name,texts,moving:!!i});
-    const settled=()=>page.waitForFunction(()=>!drawPending&&!implicitJobs.current&&!vgContourTiles.pending.size);
+    const settled=()=>page.waitForFunction(()=>!drawPending&&!implicitJobs.current&&!vgNavigation.busy&&!vgNavigation.finishing&&!vgContourTiles.pending.size);
     await settled();
     if(i){
      await page.evaluate(()=>{drag={button:2};targetView();schedule()});
