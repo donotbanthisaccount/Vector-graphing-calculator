@@ -323,6 +323,48 @@ assert.notEqual(surfaceMesh(param,'surface',true),moved);
  expressions[0].text='r(t)=<t^2,t/2,t+1>';rebuildDefinitions();
  raster('comp(r(x),r(y))',both);
 }
+// A basis sum must produce the same portable sampling plan as a tuple.
+// Compare the actual sampling worker data against the general vector parser.
+{
+ const formula='f(x,y)=\\operatorname{comp}_{\\vec{r}(x)}{\\vec{r}(y)}';
+ const cases=[
+  ['\\hat{i}\\cos{t}+\\hat{j}\\sin{t}+t\\hat{k}','<cos(t),sin(t),t>'],
+  ['\\hat{\\imath}\\cos t+\\hat{\\imath}\\sin t+t\\hat{k}','<cos(t)+sin(t),0,t>'],
+  ['-2t\\hat{i}+3\\hat{\\jmath}\\sin(t)-\\hat{k}','<-2t,3sin(t),-1>'],
+  ['tî+(1-t)ĵ-tî','<t-t,1-t,0>'],
+  ['(tî+ĵ)','<t,1,0>'],
+  ['3*t*î*cos(t)+ĵ','<3*(t*cos(t)),1,0>'],
+  ['\\sqrt{t}\\hat{i}+t\\vec{j}','<sqrt(t),t,0>'],
+  ['1/tî-1/tî+ĵ','<1/t-1/t,1,0>'],
+  ['\\hat{i}\\int_{0}^{t}e^{u^2}du+t\\hat{j}','<\\int_{0}^{t}e^{u^2}du,t,0>'],
+  ['\\hat{i}*(t+1)-\\hat{j}*t','<t+1,-t,0>']
+ ];
+ for(const [basis,tuple] of cases){
+  expressions=[entry('\\vec{r}(t)='+basis),entry('q(t)='+tuple),entry(formula)];
+  constants=[];rebuildDefinitions();
+  const vector=vgVectorPlan(compiled(formula).s)?.vectors[0];
+  assert(vector,basis+' missing basis plan');
+  for(const x of [-6.3,.23,1]){
+   let original=null;
+   try{original=evalVector('r(x)',{x})}catch{}
+   assert.deepEqual(vgVectorOperand(vector,{x})?.map(n=>n+0)??null,original?.map(n=>n+0)??null,basis);
+  }
+  for(const text of [formula,'dot(r(y),r(x))','|r(x)|+y','comp(r(x),r(xy))']){
+   const ast=compiled(text),sampling=vgHeightSampling(ast);
+   assert.equal(sampling?.plans?.size,1,basis+' missing worker plan for '+text);
+   const plans=structuredClone(sampling.plans),sample=vgGridEvaluator(ast,plans);
+   const expected=compiled(text.replaceAll('r(', 'q(').replaceAll('\\vec{r}', '\\vec{q}'));
+   for(const [x,y] of [[-2,.25],[.7,-1],[0,0],[1,3],[2.5,1.25]]){
+    const p=vgCoords(x,y);
+    assert.equal(sample(x,y),bounded(expected,p,1e20),basis+' '+text+' at '+x+','+y);
+   }
+  }
+ }
+ for(const unsupported of ['î×ĵ','tî+<1,2,3>','î*ĵ','t*i+j']){
+  expressions=[entry('\\vec{r}(t)='+unsupported)];rebuildDefinitions();
+  assert.equal(vgHeightSampling(compiled(formula)),null,unsupported);
+ }
+}
 // The compiled integrand must see fresh coordinates on every invocation.
 // Differential-test the entire kernel against ordinary AST evaluation.
 {
