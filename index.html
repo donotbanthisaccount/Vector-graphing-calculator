@@ -2793,7 +2793,7 @@ function vgPolynomialDegree(a,axes,fixed,allowConstantTerms=false){
  if(a.s==='^'&&B===0){if(allowConstantTerms&&A===0&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
-function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
+function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();vgScheduleEdit();save()}
 
 const easyMathCommands=[
  ['frac','Fraction','\\frac{}{}',6],['sqrt','Square root','\\sqrt{}',6],['cbrt','Cube root','\\sqrt[3]{}',9],['sin','Sine','\\sin{}',5],['cos','Cosine','\\cos{}',5],
@@ -3979,7 +3979,7 @@ function vgDeleteBlankExpression(event,id,input){
  }else $('addBottom').focus();
  return true;
 }
-function vgRefreshRemovedRows(){vgCancelEditedView(true);activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();schedule();save()}
+function vgRefreshRemovedRows(){vgCancelEditedView(true);activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();if(expressions.length||constants.length)vgScheduleEdit();else schedule();save()}
 function vgUndoRows(){
  const action=vgRemovedRows.pop();if(!action)return false;const list=action.constantMode?constants:expressions;
  for(const q of action.removed){if(![...constants,...expressions].some(e=>e.id===q.entry.id))list.splice(Math.min(q.index,list.length),0,q.entry);nextId=Math.max(nextId,q.entry.id+1)}
@@ -4474,9 +4474,10 @@ function renderRows(focusId=null,constantMode=false){
   input.onfocus=()=>{activeEditor=input;box.classList.add('editing')};
   input.oninput=()=>{if(box.dataset.editorMode==='latex')input._easyAuto=null;if(box.dataset.editorMode==='easy'&&!input._easyPaste&&mathEditorAutocommands(input))return;entry.text=input.value;
    stopAnimation();
-   vgCancelEditedView();
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
-   rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
+   rebuildDefinitions();refresh();refreshSlider();refreshValueRows(entry);refreshConstants();save();
+   vgScheduleEdit();
+  };
   input.onkeydown=e=>{
     if(!constantMode&&vgDeleteBlankExpression(e,entry.id,input))return;
     if(!constantMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
@@ -5763,9 +5764,10 @@ function vgRenderTrigPreview(node,entry){
  const answer=document.createElement('div');answer.className='vg-scalar-answer';
  typeset(answer,'='+astLatex(preview));node.append(answer);
 }
-function refreshValueRows(){
- for(const e of expressions){if(e.updateSlider)e.updateSlider();}
- for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
+function refreshValueRows(updated){
+ // The input handler has already refreshed its own answer and slider.
+ for(const e of expressions){if(e!==updated&&e.updateSlider)e.updateSlider();}
+ for(const e of expressions){if(e===updated)continue;const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
   try{const kind=resolvedKind(e);if(kind==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
    else if(['vector3','vector2'].includes(kind))vgRenderVectorResult(r,e);
@@ -10881,14 +10883,33 @@ function vgDirectCamera(){
  }
  return true;
 }
+// Keep the editor and autosave immediate. A burst of edits needs only
+// one full-quality graph, even when a previous render is still running.
+let vgEditUntil=0,vgEditTimer=null;
+function vgScheduleEdit(){
+ vgCancelEditedView();
+ vgEditUntil=performance.now()+70;
+ schedule();
+}
 function schedule(){
  if(vgOffscreen){
   if(!implicitJobs.wanted.size)self.postMessage({refine:true,key:vgWorkerView});
   return;
  }
+ // An intervening gesture can wake a delayed edit without waiting for
+ // the timeout. Keep drawPending true until the work has been submitted.
+ if(vgEditTimer!==null){
+  clearTimeout(vgEditTimer);vgEditTimer=null;drawPending=false;
+ }
  if(drawPending)return;
  drawPending=true;
  requestAnimationFrame(now=>{
+  const editing=vgEditUntil>0;
+  if(editing&&!drag&&!zoomMotion){
+   const remaining=vgEditUntil-performance.now();
+   if(remaining>0){vgEditTimer=setTimeout(schedule,remaining);return;}
+  }
+  vgEditUntil=0;
   const zooming=!!zoomMotion;
   // A wheel event can arrive after the animation timestamp. Avoid
   // rendering the old scale, or an intermediate scale that cannot be
@@ -10907,7 +10928,9 @@ function schedule(){
    return;
   }
   vgNavigation.finishing=false;
-  if((asyncSurface||!vgNavigating()&&vgAsyncFieldScene())&&vgQueueView(true)){
+  // Keep follow-up passes (including extrema) in the worker that owns
+  // the edited scene. A camera gesture still uses its normal fast path.
+  if((asyncSurface||!vgNavigating()&&(editing||vgNavigation.settling||vgAsyncFieldScene()))&&vgQueueView(true)){
    drawPending=false;
    return;
   }
@@ -11147,7 +11170,8 @@ function vgClearGeometry(){
 function vgCancelEditedView(discard=false){
  // Edits and hides invalidate the scene, including any nested samplers.
  // Camera moves keep the worker, its compiled expressions and warm caches.
- if(discard||vgNavigation.busy)vgReleaseViewWorker();
+ if(discard||vgNavigation.busy||vgNavigation.settling)vgReleaseViewWorker();
+ if(discard)vgEditUntil=0;
  if(discard){
   vgClearGeometry();
   plotCache.clear();curveEvaluatorCache.clear();vgLegendRanges.clear();
