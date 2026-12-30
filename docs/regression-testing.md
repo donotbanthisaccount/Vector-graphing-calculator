@@ -18,7 +18,7 @@ For calculation fixes, check known answers and relevant edge cases. For performa
 
 Run `node tests/browser/typing-render.cjs path/to/previous.html` with Playwright Chromium or set `FIREFOX=1` to run Playwright Firefox on a display. Set `CHROMIUM_PATH` for a system Chromium binary. The previous build is optional. With it, the check compares every settled pixel of a 2D integral and a 3D surface. It reports elapsed milliseconds from each simulated keydown to the next animation callback, plus the counts of foreground draws and worker images. Run timing comparisons on an otherwise idle machine.
 
-The edit handler saves the input immediately and waits 70 ms after the last edit before submitting a full-detail render. The test holds an obsolete render, replaces the expression, checks manual input, invalid syntax and a constant dependency, then disables workers to exercise the foreground fallback. Camera input can interrupt the delay.
+The edit handler saves the input immediately and submits the latest edit for full-detail rendering after the configured delay (20 ms by default, 0–500 ms). At zero, edits coalesce only until the next animation frame. The test holds an obsolete render, replaces the expression, checks manual input, invalid syntax and a constant dependency, then disables workers to exercise the foreground fallback.
 
 ## Vector arrows and volume compositing
 

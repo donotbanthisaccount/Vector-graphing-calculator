@@ -54,15 +54,37 @@ async function test(browser,file){
   if(file===current){assert.equal(result.draws,0);assert(result.frames>0)}
  }
  if(file===current){
+  const delay=page.locator('#typingDelay');
+  await page.click('#graphSettings');
+  assert.equal(await delay.inputValue(),'20');
+  assert(await page.evaluate(()=>$('typingControls').previousElementSibling.id==='vectorFieldControls'));
+  await delay.press('End');
+  assert.equal(await page.locator('#typingDelayValue').textContent(),'500 ms');
+  await page.click('#closeGraphSettings');
+  await page.evaluate(async()=>{
+   const last=metrics.frames;
+   setRow(1,'z=x+y');
+   await new Promise(requestAnimationFrame);
+   if(!drawPending||metrics.frames!==last||vgNavigation.busy)throw Error('Delay skipped');
+  });
+  await idle();
+  await page.click('#graphSettings');
+  await delay.press('Home');
+  assert.equal(await delay.inputValue(),'0');
+  await page.click('#closeGraphSettings');
+  await page.evaluate(()=>{const input=document.querySelector('#expressions .latex-input');enterExpressionEdit(input.closest('.expr'),input)});
   // Hold an obsolete render until another edit arrives, even on fast GPUs.
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
    const worker=vgNavigation.worker;
    const send=worker.postMessage.bind(worker);
    worker.postMessage=(message,...args)=>{
     if(message.settle){window.held=worker;return}
     send(message,...args);
    };
+   setRow(1,'z=x');
    setRow(1,'z=x+');
+   await new Promise(requestAnimationFrame);
+   if(!window.held||!vgNavigation.busy||JSON.parse(vgNavigation.scene).expressions[0].text!=='z=x+')throw Error('Latest edit missed the first animation frame');
   });
   await page.waitForFunction(()=>window.held&&vgNavigation.busy);
   await page.keyboard.press('y');
@@ -87,6 +109,9 @@ async function test(browser,file){
   await page.evaluate(()=>{vgReleaseViewWorker();window.Worker=undefined;setRow(1,'y=2x')});
   await idle();
   assert(await page.evaluate(()=>metrics.draws>0&&!previousGraphErrors.size),'Missing foreground fallback');
+  await page.reload();await idle();
+  assert.equal(await delay.inputValue(),'0');
+  assert.equal(await page.locator('#typingDelayValue').textContent(),'0 ms');
  }
  assert.deepEqual(errors,[]);await page.close();return hashes;
 }

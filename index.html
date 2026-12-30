@@ -692,6 +692,12 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 
 
 
+</div>
+<div class="viewport-settings" id="typingControls">
+<div class="cloud-setting">
+ <div class="setting-label"><label for="typingDelay">Render delay after typing</label><output id="typingDelayValue" for="typingDelay">20 ms</output></div>
+ <div class="slider-pair"><input id="typingDelay" min="0" max="500" step="1" type="range" value="20"/></div>
+</div>
 </div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced</summary>
 
 <div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label><span>3D field rotation</span><select id="fieldOrbit"><option value="cached">Cached arrows</option><option value="stock">Original</option><option value="shader">Shader</option><option value="cached shader">Cache + shader</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D cloud depth</span><select aria-label="3D cloud depth" id="renderMode-depth"><option value="cpu">CPU</option><option value="gpu">WebGL 2</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
@@ -10885,10 +10891,10 @@ function vgDirectCamera(){
 }
 // Keep the editor and autosave immediate. A burst of edits needs only
 // one full-quality graph, even when a previous render is still running.
-let vgEditUntil=0,vgEditTimer=null;
+let vgEditStarted=null,vgEditTimer=null,vgTypingDelay=20;
 function vgScheduleEdit(){
  vgCancelEditedView();
- vgEditUntil=performance.now()+70;
+ vgEditStarted=performance.now();
  schedule();
 }
 function schedule(){
@@ -10904,12 +10910,12 @@ function schedule(){
  if(drawPending)return;
  drawPending=true;
  requestAnimationFrame(now=>{
-  const editing=vgEditUntil>0;
+  const editing=vgEditStarted!==null;
   if(editing&&!drag&&!zoomMotion){
-   const remaining=vgEditUntil-performance.now();
+   const remaining=vgEditStarted+vgTypingDelay-performance.now();
    if(remaining>0){vgEditTimer=setTimeout(schedule,remaining);return;}
   }
-  vgEditUntil=0;
+  vgEditStarted=null;
   const zooming=!!zoomMotion;
   // A wheel event can arrive after the animation timestamp. Avoid
   // rendering the old scale, or an intermediate scale that cannot be
@@ -11036,6 +11042,7 @@ function updateVectorFieldSettings(){
 function initializeSettingEditors(){
  for(const slider of document.querySelectorAll('#graphMenu input[type="range"]')){
   const id=slider.id,host=slider.parentElement;
+  if(id==='typingDelay')continue;
   if(!['fieldDensity','cloudDensity'].includes(id))slider.step='any';
   if(host?.classList.contains('slider-pair'))continue;
   const pair=document.createElement('div');pair.className='slider-pair';
@@ -11171,7 +11178,7 @@ function vgCancelEditedView(discard=false){
  // Edits and hides invalidate the scene, including any nested samplers.
  // Camera moves keep the worker, its compiled expressions and warm caches.
  if(discard||vgNavigation.busy||vgNavigation.settling)vgReleaseViewWorker();
- if(discard)vgEditUntil=0;
+ if(discard)vgEditStarted=null;
  if(discard){
   vgClearGeometry();
   plotCache.clear();curveEvaluatorCache.clear();vgLegendRanges.clear();
@@ -11478,6 +11485,27 @@ if(vgOffscreen){
  };
 }
 // End of shared renderer
+// This preference belongs to the editor, independently of the open project.
+function setupTypingDelay(){
+ const slider=$('typingDelay'),key='vectorgraph-typing-delay';
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved!==null&&/^\d+$/.test(saved)&&Number(saved)<=500)slider.value=saved;
+ }catch{}
+ function sync(){
+  vgTypingDelay=slider.valueAsNumber;
+  const label=vgTypingDelay+' ms';
+  $('typingDelayValue').textContent=label;
+  slider.setAttribute('aria-valuetext',label);
+ }
+ sync();
+ slider.oninput=()=>{
+  sync();
+  if(vgEditStarted!==null)schedule();
+  try{localStorage.setItem(key,slider.value)}catch{}
+ };
+}
+setupTypingDelay();
 
 function updateCloudQuality(){
  $('cloudQuality').value=cloudQuality;
