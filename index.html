@@ -1942,11 +1942,56 @@ function unwrapEquation(s,kind){
 // Scalar vector operators compile to ordinary call nodes with explicit arguments.
 // This also lets f(x)=κ(x) be expanded inside other scalar functions.
 const vgScalarOps=new Map(),vgExactVectorOps=new Map(),vgExactLineOps=new Map();
-// Scalar operations on vector tuples can be evaluated from plain data.
+// Scalar operations on component vectors can be evaluated from plain data.
 // Keep the original argument scope and the order of floating point operations.
 const vgVectorPlans=new Map();
 function vgHasIntegral(a){
  return a.k==='integral'||(a.k==='o'&&(vgHasIntegral(a.a)||vgHasIntegral(a.b)))||(a.k==='f'&&a.args.some(vgHasIntegral));
+}
+// Compile signed basis sums to the same three scalar trees as a tuple.
+// Keep repeated axes in source order and never cancel singular coefficients.
+function vgBasisParts(value,params){
+ if(!value.includes('VGBASIS_'))return null;
+ const parts=[null,null,null];
+ const scalar=s=>checkVariables(vgCompiledWithParameters(s,params),params);
+ function ungroup(s){
+  if(s[0]!=='('||s.at(-1)!==')')return s;
+  const group=readGroup(s,0,'(',')');
+  return group.end===s.length?group.value.trim():s;
+ }
+ for(let term of splitTopVector(ungroup(value))){
+  let sign=1;
+  while(term[0]==='+'||term[0]==='-'){
+   if(term[0]==='-')sign=-sign;
+   term=term.slice(1).trim();
+  }
+  // Only one explicit basis factor per term. Products of vectors,
+  // normalizations and other vector operations need the full evaluator.
+  const body=ungroup(term);
+  if(body!==term&&splitTopVector(body).length!==1)return null;
+  const product=/^(.*?)VGBASIS_([IJK])(?:\s*\*\s*(.+))?$/.exec(body.replace(/\b(?:DOT|CROSS)\b/g,'*'));
+  if(!product||product[1].includes('VGBASIS_')||product[3]?.includes('VGBASIS_'))return null;
+  const axis='IJK'.indexOf(product[2]);
+  let left=product[1].trim();
+  if(left==='*')return null;
+  left=left.replace(/\*$/,'').trim();
+  const right=product[3];
+  // With a trailing basis, evalVector parses the entire prefix as one
+  // scalar. Otherwise it applies leading factors from the inside out.
+  let coefficient;
+  if(right){
+   const factors=[];
+   let pair;
+   while((pair=topVectorOperator(left,'*'))){
+    factors.push(scalar(pair[0]));left=pair[1];
+   }
+   if(left)factors.push(scalar(left));
+   coefficient=factors.reduceRight((rest,factor)=>op('*',factor,rest),scalar(right));
+  }else coefficient=left?scalar(left):c(1);
+  if(sign<0)coefficient=op('*',c(-1),coefficient);
+  parts[axis]=parts[axis]?op('+',parts[axis],coefficient):coefficient;
+ }
+ return parts.map(a=>a??c(0));
 }
 function vgVectorPlan(name){
  if(vgVectorPlans.has(name))return vgVectorPlans.get(name);
@@ -1963,11 +2008,9 @@ function vgVectorPlan(name){
    const inputs=def&&ref[2]!==undefined?splitComponents(ref[2]).map(s=>compiled(s)):null;
    if(inputs&&inputs.length!==params.length)return null;
    const value=def?vectorNotationPlain(def.rhs):source;
-   const basis=['VGBASIS_I','VGBASIS_J','VGBASIS_K'].indexOf(value);
    const tuple=splitComponents(value);
-   if(basis<0&&tuple.length!==2&&tuple.length!==3)return null;
-   const parts=basis>=0?[0,1,2].map(i=>c(+(i===basis))):tuple.map(s=>vgCompiledWithParameters(s,params));
-   if(![...parts,...(inputs||[])].every(a=>vgPortableScalar(a)))return null;
+   const parts=tuple.length===2||tuple.length===3?tuple.map(s=>vgCompiledWithParameters(s,params)):vgBasisParts(value,params);
+   if(!parts||![...parts,...(inputs||[])].every(a=>vgPortableScalar(a)))return null;
    // A vector may be constant down a column even when the scalar
    // result depends on both axes. Resolve parameter bindings first.
    const names=new Set();
@@ -2112,7 +2155,7 @@ function vgRewriteScalarVectorCalls(source,mask=false){
 }
 
 function topVectorOperator(s,kind){
- const pattern=kind==='dot'?/^(?:\\cdot(?![A-Za-z])|[·⋅]|\bDOT\b|\bdot\b)/:/^(?:\\times(?![A-Za-z])|×|\bCROSS\b|\bcross\b)/;
+ const pattern=kind==='*'?/^\*/:kind==='dot'?/^(?:\\cdot(?![A-Za-z])|[·⋅]|\bDOT\b|\bdot\b)/:/^(?:\\times(?![A-Za-z])|×|\bCROSS\b|\bcross\b)/;
  let depth=0;for(let i=0;i<s.length;i++){
   if('([{⟨'.includes(s[i]))depth++;else if(')]}⟩'.includes(s[i]))depth--;
   if(depth===0&&i>0){const m=pattern.exec(s.slice(i));if(m){const a=s.slice(0,i).trim(),b=s.slice(i+m[0].length).trim();if(a&&b)return [a,b];}}

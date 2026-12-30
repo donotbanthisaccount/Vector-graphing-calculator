@@ -20,6 +20,12 @@ Run `node tests/browser/typing-render.cjs path/to/previous.html` with Playwright
 
 The edit handler saves the input immediately and submits the latest edit for full-detail rendering after the configured delay (20 ms by default, 0–500 ms). At zero, edits coalesce only until the next animation frame. The test holds an obsolete render, replaces the expression, checks manual input, invalid syntax and a constant dependency, then disables workers to exercise the foreground fallback.
 
+## Rotation of vector-derived surfaces
+
+Run `node tests/browser/basis-rotation.cjs path/to/previous.html` in Playwright Chromium, or set `FIREFOX=1` for Firefox on a display. Set `CHROMIUM_PATH` to select another Chromium-based browser. The prior HTML is optional. Run one browser at a time.
+
+The test plots `f(x,y)=comp(r(x),r(y))` with a helix written in both basis and angle-bracket notation. It performs two separate orbits, each covering 45 animation callbacks, and records the time until the first camera frame reaches the canvas and the frames presented during each drag. It checks the pixels and marker coordinates before, during and after rotation, including a repeated basis direction entered through the editor. Once a view has settled, neither orbit should resample the curve, surface or extrema. The prior build can take significantly longer because it repeats that work.
+
 ## Vector arrows and volume compositing
 
 For every renderer edit run the following in an environment with Playwright and Chromium. Set `CHROMIUM_PATH` if using a system installation of Chromium.
