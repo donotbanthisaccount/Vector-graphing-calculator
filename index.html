@@ -10858,6 +10858,29 @@ function vgAsyncSurfaceScene(){
  }
  return false;
 }
+// Before the navigation worker, the page drew each camera frame directly.
+// On Firefox, even an empty scene can lose frames on the worker bitmap
+// round trip. Use the original path for ordinary 3D graphs, keeping
+// numerical sampling, volumes and implicit geometry off the input thread.
+function vgDirectCamera(){
+ if(mode!=='3d'||typeof navigator==='undefined'||!/Firefox\//.test(navigator.userAgent))return false;
+ for(const entry of [...expressions,...constants]){
+  if(!entry.show||!entry.text.trim())continue;
+  try{
+   const kind=resolvedKind(entry);
+   if(vgSplitDomain(entry.text).domain)return false;
+   if(kind==='func2'){
+    if(!vgContinuousExtrusion(compiled(entry.text)))return false;
+   }else if(kind==='surface'||kind==='scalar2'){
+    if(vgPolynomialDegree(compiled(entry.text),['x','y'],vgCoords(0,0))>1)return false;
+   }else if(kind==='curve2'||kind==='curve3'||kind==='field2'||kind==='field3'){
+    const evaluator=compiledCurveEvaluator(entry);
+    if(evaluator.vgAffine===undefined||evaluator.vgIntegral)return false;
+   }else return false;
+  }catch{return false;}
+ }
+ return true;
+}
 function schedule(){
  if(vgOffscreen){
   if(!implicitJobs.wanted.size)self.postMessage({refine:true,key:vgWorkerView});
@@ -10878,7 +10901,7 @@ function schedule(){
   if(moving||vgNavigation.settling&&!zooming)vgNavigation.finishing=false;
   else if(zooming)vgNavigation.finishing=(mode==='2d'&&vgContourTiles.levels.size>0)||
    (mode==='3d'&&asyncSurface)||[...expressions,...constants].some(e=>e.show&&vgNavigationTiles.has(e));
-  if((vgNavigating()||vgNavigation.finishing)&&!vgWarmContours()&&vgQueueView()){
+  if((vgNavigating()||vgNavigation.finishing)&&!vgWarmContours()&&!vgDirectCamera()&&vgQueueView()){
    drawPending=false;
    if(zoomMotion)schedule();
    return;
