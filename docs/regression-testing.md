@@ -14,6 +14,12 @@ For editor and rendering fixes, reproduce the original steps in the app. Use the
 
 For calculation fixes, check known answers and relevant edge cases. For performance-sensitive changes, compare the same expression, viewport, browser, and renderer before and after the change. Measure the affected operation, such as sampling time or frame time, and report the workload and results.
 
+## Typing while rendering
+
+Run `node tests/browser/typing-render.cjs path/to/previous.html` with Playwright Chromium or set `FIREFOX=1` to run Playwright Firefox on a display. Set `CHROMIUM_PATH` for a system Chromium binary. The previous build is optional. With it, the check compares every settled pixel of a 2D integral and a 3D surface. It reports elapsed milliseconds from each simulated keydown to the next animation callback, plus the counts of foreground draws and worker images. Run timing comparisons on an otherwise idle machine.
+
+The edit handler saves the input immediately and submits the latest edit for full-detail rendering after the configured delay (20 ms by default, 0–500 ms). At zero, edits coalesce only until the next animation frame. The test holds an obsolete render, replaces the expression, checks manual input, invalid syntax and a constant dependency, then disables workers to exercise the foreground fallback.
+
 ## Vector arrows and volume compositing
 
 For every renderer edit run the following in an environment with Playwright and Chromium. Set `CHROMIUM_PATH` if using a system installation of Chromium.

@@ -692,6 +692,12 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 
 
 
+</div>
+<div class="viewport-settings" id="typingControls">
+<div class="cloud-setting">
+ <div class="setting-label"><label for="typingDelay">Render delay after typing</label><output id="typingDelayValue" for="typingDelay">20 ms</output></div>
+ <div class="slider-pair"><input id="typingDelay" min="0" max="500" step="1" type="range" value="20"/></div>
+</div>
 </div><details class="render-advanced" id="rendererAdvanced"><summary>⚙ Advanced</summary>
 
 <div class="render-settings-grid"><label class="render-setting"><span>Surfaces</span><select aria-label="Surfaces renderer" id="renderMode-surfaces"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Lines and curves</span><select aria-label="Lines and curves renderer" id="renderMode-lines"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Vectors and vector fields</span><select aria-label="Vectors and vector fields renderer" id="renderMode-vectors"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label><span>3D field rotation</span><select id="fieldOrbit"><option value="cached">Cached arrows</option><option value="stock">Original</option><option value="shader">Shader</option><option value="cached shader">Cache + shader</option></select></label><label class="render-setting"><span>Points and implicit samples</span><select aria-label="Points and implicit samples renderer" id="renderMode-points"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>Cube, axes, grid</span><select aria-label="Cube, axes, grid renderer" id="renderMode-axes"><option value="auto" title="Canvas in 2D, WebGL in 3D">Auto</option><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D clouds</span><select aria-label="3D clouds renderer" id="renderMode-volume"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label><label class="render-setting"><span>3D cloud depth</span><select aria-label="3D cloud depth" id="renderMode-depth"><option value="cpu">CPU</option><option value="gpu">WebGL 2</option></select></label><label class="render-setting"><span>2D scalar heatmaps</span><select aria-label="2D scalar heatmaps renderer" id="renderMode-heatmap"><option value="gpu">WebGL 2</option><option value="cpu">Canvas</option></select></label></div>
@@ -2793,7 +2799,7 @@ function vgPolynomialDegree(a,axes,fixed,allowConstantTerms=false){
  if(a.s==='^'&&B===0){if(allowConstantTerms&&A===0&&Number.isFinite(bounded(a,fixed,Infinity)))return 0;const n=evaluate(a.b,fixed);if(n===0&&A===0&&Number.isFinite(evaluate(a,fixed)))return 0;if(n===1)return A}
  return Infinity;
 }
-function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();schedule();save()}
+function addExpr(text,color,show=true,origin=null){expressions.push({id:nextId++,text,color:color||colors[(nextId-2)%colors.length],show,origin});rebuildDefinitions();renderRows();vgScheduleEdit();save()}
 
 const easyMathCommands=[
  ['frac','Fraction','\\frac{}{}',6],['sqrt','Square root','\\sqrt{}',6],['cbrt','Cube root','\\sqrt[3]{}',9],['sin','Sine','\\sin{}',5],['cos','Cosine','\\cos{}',5],
@@ -3979,7 +3985,7 @@ function vgDeleteBlankExpression(event,id,input){
  }else $('addBottom').focus();
  return true;
 }
-function vgRefreshRemovedRows(){vgCancelEditedView(true);activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();schedule();save()}
+function vgRefreshRemovedRows(){vgCancelEditedView(true);activeEditor=null;rebuildDefinitions();renderRows();renderConstants();refreshValueRows();refreshConstants();if(expressions.length||constants.length)vgScheduleEdit();else schedule();save()}
 function vgUndoRows(){
  const action=vgRemovedRows.pop();if(!action)return false;const list=action.constantMode?constants:expressions;
  for(const q of action.removed){if(![...constants,...expressions].some(e=>e.id===q.entry.id))list.splice(Math.min(q.index,list.length),0,q.entry);nextId=Math.max(nextId,q.entry.id+1)}
@@ -4474,9 +4480,10 @@ function renderRows(focusId=null,constantMode=false){
   input.onfocus=()=>{activeEditor=input;box.classList.add('editing')};
   input.oninput=()=>{if(box.dataset.editorMode==='latex')input._easyAuto=null;if(box.dataset.editorMode==='easy'&&!input._easyPaste&&mathEditorAutocommands(input))return;entry.text=input.value;
    stopAnimation();
-   vgCancelEditedView();
    if(box.dataset.editorMode==='latex')entry.rawSyntaxError=rawLatexSyntaxError(entry.text);
-   rebuildDefinitions();refresh();refreshSlider();refreshValueRows();refreshConstants();schedule();save()};
+   rebuildDefinitions();refresh();refreshSlider();refreshValueRows(entry);refreshConstants();save();
+   vgScheduleEdit();
+  };
   input.onkeydown=e=>{
     if(!constantMode&&vgDeleteBlankExpression(e,entry.id,input))return;
     if(!constantMode&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
@@ -5763,9 +5770,10 @@ function vgRenderTrigPreview(node,entry){
  const answer=document.createElement('div');answer.className='vg-scalar-answer';
  typeset(answer,'='+astLatex(preview));node.append(answer);
 }
-function refreshValueRows(){
- for(const e of expressions){if(e.updateSlider)e.updateSlider();}
- for(const e of expressions){const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
+function refreshValueRows(updated){
+ // The input handler has already refreshed its own answer and slider.
+ for(const e of expressions){if(e!==updated&&e.updateSlider)e.updateSlider();}
+ for(const e of expressions){if(e===updated)continue;const box=$('expressions').querySelector('[data-id="'+e.id+'"]');if(!box)continue;
   const r=box.querySelector('.value-result');if(!r)continue;
   try{const kind=resolvedKind(e);if(kind==='value'){const ast=checkVariables(compiled(e.text)),value=vgEvaluateScalarAnswer(ast);vgRenderScalarResult(r,ast,value,e);}
    else if(['vector3','vector2'].includes(kind))vgRenderVectorResult(r,e);
@@ -10881,14 +10889,33 @@ function vgDirectCamera(){
  }
  return true;
 }
+// Keep the editor and autosave immediate. A burst of edits needs only
+// one full-quality graph, even when a previous render is still running.
+let vgEditStarted=null,vgEditTimer=null,vgTypingDelay=20;
+function vgScheduleEdit(){
+ vgCancelEditedView();
+ vgEditStarted=performance.now();
+ schedule();
+}
 function schedule(){
  if(vgOffscreen){
   if(!implicitJobs.wanted.size)self.postMessage({refine:true,key:vgWorkerView});
   return;
  }
+ // An intervening gesture can wake a delayed edit without waiting for
+ // the timeout. Keep drawPending true until the work has been submitted.
+ if(vgEditTimer!==null){
+  clearTimeout(vgEditTimer);vgEditTimer=null;drawPending=false;
+ }
  if(drawPending)return;
  drawPending=true;
  requestAnimationFrame(now=>{
+  const editing=vgEditStarted!==null;
+  if(editing&&!drag&&!zoomMotion){
+   const remaining=vgEditStarted+vgTypingDelay-performance.now();
+   if(remaining>0){vgEditTimer=setTimeout(schedule,remaining);return;}
+  }
+  vgEditStarted=null;
   const zooming=!!zoomMotion;
   // A wheel event can arrive after the animation timestamp. Avoid
   // rendering the old scale, or an intermediate scale that cannot be
@@ -10907,7 +10934,9 @@ function schedule(){
    return;
   }
   vgNavigation.finishing=false;
-  if((asyncSurface||!vgNavigating()&&vgAsyncFieldScene())&&vgQueueView(true)){
+  // Keep follow-up passes (including extrema) in the worker that owns
+  // the edited scene. A camera gesture still uses its normal fast path.
+  if((asyncSurface||!vgNavigating()&&(editing||vgNavigation.settling||vgAsyncFieldScene()))&&vgQueueView(true)){
    drawPending=false;
    return;
   }
@@ -11013,6 +11042,7 @@ function updateVectorFieldSettings(){
 function initializeSettingEditors(){
  for(const slider of document.querySelectorAll('#graphMenu input[type="range"]')){
   const id=slider.id,host=slider.parentElement;
+  if(id==='typingDelay')continue;
   if(!['fieldDensity','cloudDensity'].includes(id))slider.step='any';
   if(host?.classList.contains('slider-pair'))continue;
   const pair=document.createElement('div');pair.className='slider-pair';
@@ -11147,7 +11177,8 @@ function vgClearGeometry(){
 function vgCancelEditedView(discard=false){
  // Edits and hides invalidate the scene, including any nested samplers.
  // Camera moves keep the worker, its compiled expressions and warm caches.
- if(discard||vgNavigation.busy)vgReleaseViewWorker();
+ if(discard||vgNavigation.busy||vgNavigation.settling)vgReleaseViewWorker();
+ if(discard)vgEditStarted=null;
  if(discard){
   vgClearGeometry();
   plotCache.clear();curveEvaluatorCache.clear();vgLegendRanges.clear();
@@ -11454,6 +11485,27 @@ if(vgOffscreen){
  };
 }
 // End of shared renderer
+// This preference belongs to the editor, independently of the open project.
+function setupTypingDelay(){
+ const slider=$('typingDelay'),key='vectorgraph-typing-delay';
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved!==null&&/^\d+$/.test(saved)&&Number(saved)<=500)slider.value=saved;
+ }catch{}
+ function sync(){
+  vgTypingDelay=slider.valueAsNumber;
+  const label=vgTypingDelay+' ms';
+  $('typingDelayValue').textContent=label;
+  slider.setAttribute('aria-valuetext',label);
+ }
+ sync();
+ slider.oninput=()=>{
+  sync();
+  if(vgEditStarted!==null)schedule();
+  try{localStorage.setItem(key,slider.value)}catch{}
+ };
+}
+setupTypingDelay();
 
 function updateCloudQuality(){
  $('cloudQuality').value=cloudQuality;
