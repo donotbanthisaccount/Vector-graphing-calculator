@@ -32,6 +32,15 @@ async function check(browser){
  const buttons=row.locator('.vg-surface-grid button');
  assert.equal(await page.locator('.vg-surface-grid').count(),1);
  assert.equal(await buttons.count(),2);
+ const directions=await buttons.first().locator('path').evaluate(path=>{
+  // Measure inside each stroke to skip the jumps between subpaths.
+  const point=t=>path.getPointAtLength(t*path.getTotalLength()/4);
+  return [0,1,2,3].map(i=>{
+   const a=point(i+.2),b=point(i+.8);
+   return Math.abs(a.x-b.x)<.001?'vertical':Math.abs(a.y-b.y)<.001?'horizontal':'slanted';
+  });
+ });
+ assert.deepEqual(directions.sort(),['horizontal','horizontal','vertical','vertical']);
  const answers=page.locator('#expressions .expr').nth(1).locator('.row-actions .vg-answer-toggle:visible');
  assert.equal(await answers.count(),3);
  const pressed=()=>buttons.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-pressed')));
