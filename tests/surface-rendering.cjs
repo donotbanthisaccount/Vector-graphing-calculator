@@ -110,8 +110,25 @@ assert.equal(mesh.gridStyle,2,'Implicit surfaces have a world-space grid');
 const gridMesh=surfaceMesh(entry('0=z'),'implicit3',true);
 const gridFace=gridMesh.polygons[0].p,grid=surfaceGridLines(gridFace,gridMesh);
 assert.equal(grid.length,2,'A horizontal implicit face gets two grid directions');
-assert(grid[0].segments.every(([[x],[otherX]])=>near(x,otherX)));
-assert(grid[1].segments.every(([[,y],[,otherY]])=>near(y,otherY)));
+function segmentsOnPlane(p,group,i,j){
+ const segments=[];
+ const path={moveTo:(x,y)=>segments.push([[x,y]]),lineTo:(x,y)=>segments.at(-1).push([x,y])};
+ vgTraceGrid(path,p.map(v=>[v[i],v[j],1]),group);
+ return segments;
+}
+const xLines=segmentsOnPlane(gridFace,grid[0],0,1),yLines=segmentsOnPlane(gridFace,grid[1],0,1);
+assert(xLines.length&&xLines.every(([[x],[otherX]])=>near(x,otherX)));
+assert(yLines.length&&yLines.every(([[,y],[,otherY]])=>near(y,otherY)));
+// Projecting a crossing directly must match tracing it on the projected
+// edge, even when the two ends have very different camera depths.
+const triangle=[[-2,-2,-1],[2,3,1],[-2,0,3]],crossings=[];
+const capture=(x,y)=>crossings.push([x,y]);
+vgTraceGrid({moveTo:capture,lineTo:capture},triangle.map(v=>project3(...v)),{axis:0,grid:triangle,first:0,last:0});
+assert.equal(crossings.length,2);
+for(const [i,point] of [[0,[0,.5,0]],[1,[0,1.5,2]]]){
+ const screen=project3(...point);
+ assert(crossings[i].every((v,k)=>near(v,screen[k])),'Perspective changed the grid crossing');
+}
 assert(points(mesh).every(([x,y,z])=>near(x*y*z,1,1e-6)),'Implicit vertices are roots');
 const vertices=points(mesh);
 assert(new Set(vertices).size<vertices.length/2,'Neighboring tetrahedra reuse root vertices');
@@ -202,6 +219,8 @@ const rim=[...new Set(helixMesh.polygons.flatMap(({p})=>p
 assert(rim.length>100,'The outer rim receives enough samples for several smooth turns');
 assert(rim.every((u,i)=>i===0||u-rim[i-1]<.24),'No large angular gaps remain on the rim');
 assert(helixMesh.polygons.length<=2*quality**2,'Directional refinement stays within the original mesh budget');
+assert(points(helixMesh).every(([x,y,z,u,v])=>near(v/quality,Math.hypot(x,y))),'Ruling refinement preserves radial parameter spacing');
+
 const panned=[[61,81],[-37,-17],[-4,4]];
 const polarPanned=vgParametricModel(polar,'parametricSurface',panned);
 assert.notEqual(polarWide,polarPanned,'A new viewport refits an unbounded surface');
@@ -215,6 +234,36 @@ const restrictedSurface=vgParametricModel(restricted,'parametricSurface',wide);
 assert(covered(restrictedSurface,1,14)&&!covered(restrictedSurface,3,14),'A finite endpoint still restricts a partially unbounded surface');
 const boundedSheet=vgParametricModel(surface,'parametricSurface',panned);
 assert.equal(boundedSheet,sheet,'Fully specified parameter domains still reuse the same geometry on pan');
+// A tilted parameter grid on a vertical plane exposes missing Z slices,
+// unwanted triangle diagonals and UVs lost at a clipping boundary.
+const vertical=entry('P(s,t)=<0,s+t,s-t> \\forall s\\in[-5,5]\\cap t\\in[-5,5]');
+const uvEntry={...vertical,surfaceGrid:'parametric'};
+const verticalModel=vgParametricModel(vertical,'parametricSurface');
+const [{mesh:verticalMesh}]=vgParametricFrames(vertical,verticalModel);
+assert.equal(vgParametricModel(uvEntry,'parametricSurface'),verticalModel,'Grid selection resampled the surface');
+assert.equal(vgParametricFrames(uvEntry,verticalModel)[0].mesh,verticalMesh,'Grid selection reclipped the mesh');
+assert.equal(vgSurfaceGridStyle(verticalMesh,vertical),2);
+assert.equal(vgSurfaceGridStyle(verticalMesh,uvEntry),3);
+assert.equal(vgSurfaceGridStyle(mesh,uvEntry),2,'Unrelated surfaces ignore a saved parameter grid');
+assert(verticalMesh.polygons.some(({p})=>p.length>3),'Camera box should cut some triangles');
+for(const p of points(verticalMesh)){
+ const [x,y,z,s,t]=p;
+ assert(inside([x,y,z]));
+ assert(near(s,quality*((y+z)/2+5)/10)&&near(t,quality*((y-z)/2+5)/10),'Clipping must interpolate parameter coordinates');
+}
+for(const row of [vertical,uvEntry]){
+ const style=vgSurfaceGridStyle(verticalMesh,row),seen=new Set();
+ for(const {p} of verticalMesh.polygons)for(const group of surfaceGridLines(p,verticalMesh,style)){
+  for(const [[y,z],[Y,Z]] of segmentsOnPlane(p,group,1,2)){
+   if(near(y,Y)&&near(z,Z))continue;
+   const a=style===3?[y+z,y-z]:[y,z],b=style===3?[Y+Z,Y-Z]:[Y,Z];
+   const fixed=[0,1].filter(k=>near(a[k],b[k]));
+   assert.equal(fixed.length,1,'Every grid segment follows exactly one coordinate');
+   seen.add(fixed[0]);
+  }
+ }
+ assert.equal(seen.size,2,'Both families must be visible');
+}
 assert.equal(inferKind(cube.text),'parametricSolid');
 const solid=vgParametricModel(cube,'parametricSolid');
 assert(solid.polygons.length>0);

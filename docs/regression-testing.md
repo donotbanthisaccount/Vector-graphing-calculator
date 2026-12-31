@@ -12,7 +12,17 @@ For a focused check during development, run a script directly, such as `node tes
 
 For editor and rendering fixes, reproduce the original steps in the app. Use the reported browser when available and match relevant settings such as graph mode, zoom, and renderer. Record which browsers and settings you verified.
 
-For calculation fixes, check known answers and relevant edge cases. For performance-sensitive changes, compare the same expression, viewport, browser, and renderer before and after the change. Measure the affected operation, such as sampling time or frame time, and report the workload and results.
+For calculation fixes, check known answers and relevant edge cases. For performance-sensitive changes, compare the same expression, viewport, browser, and renderer before and after the change. Measure the affected operation, such as sampling time or frame time, and report the workload and results. Repeat noisy measurements. Resolve any reproducible performance regression before merging.
+
+Include a downloadable copy of the tested `index.html` in the response. Verify that it runs directly from disk with the network disabled.
+
+## Parametric surface grids
+
+Run `node tests/browser/parametric-grid.cjs` in Playwright Chromium. Set `CHROMIUM_PATH` for a system binary. The test checks that both buttons appear to the right of the formula and match the height of Exact, Factor and Decimal on narrow and wide screens. It also checks the default for existing graphs, saving and editing, WebGL and Canvas output, Canvas label visibility and reuse of surface samples and GPU buffers.
+
+Run `node tests/browser/navigation-worker.cjs` to check both grids during rotation. The geometry checks in `tests/surface-rendering.cjs` cover constant-coordinate curves on a clipped vertical surface and adaptive sampling on a helicoid.
+
+For a timing comparison, run `node tests/browser/parametric-grid.cjs path/to/previous.html` on an idle machine. It benchmarks the same two-parameter basis expression at Balanced quality in a 1030 × 550 viewport. It reports median full-frame times including pixel readback over 11 orbits and pans per mode. Use `TRIALS` to increase the count. Compare both renderers with sampling detail, antialiasing and transparency unchanged.
 
 ## Typing while rendering
 
