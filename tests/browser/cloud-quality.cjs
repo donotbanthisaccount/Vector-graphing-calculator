@@ -91,10 +91,17 @@ const html=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8')
   assert.notDeepEqual((await result('time edit',128,2)).hash,grid.hash);
   await change(()=>{expressions[1].text='f(x,y,z)=sin(x+z)*cos(y)';rebuildDefinitions()});
   await result('formula edit',128,3);
-  const worker=await page.evaluateHandle(()=>vgNavigation.worker);
-  await page.evaluate(()=>vgDeleteRows(false,new Set([2])));
+  // Deletion releases the old frame synchronously. The background edit
+  // renderer then caches a new frame for the remaining curve at the same view.
+  assert(await page.evaluate(()=>{
+   const old=vgNavigation.worker,frame=vgNavigation.frames.get(vgNavigation.key);
+   vgDeleteRows(false,new Set([2]));
+   return vgNavigation.worker!==old&&frame?.width===0&&!vgNavigation.frames.size&&!vgCloudGrids.size;
+  }),'Deleting the cloud retained its worker, frame or samples');
   await idle();
-  assert(await page.evaluate(old=>vgNavigation.worker!==old&&!vgNavigation.frames.size&&!vgCloudGrids.size,worker));
+  assert.deepEqual(await page.evaluate(()=>[
+   vgNavigation.frames.size,vgCloudGrids.size,JSON.parse(vgNavigation.scene).expressions.map(e=>e.id)
+  ]),[1,0,[1]],'Only the remaining curve should be cached');
   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('vectorgraph-v1')).cloudQuality==='128'));
   await page.reload();await idle();
   assert.equal(await page.inputValue('#cloudQuality'),'128');
