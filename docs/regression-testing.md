@@ -18,7 +18,7 @@ Include a downloadable copy of the tested `index.html` in the response. Verify t
 
 ## Parametric surface grids
 
-Run `node tests/browser/parametric-grid.cjs` in Playwright Chromium. Set `CHROMIUM_PATH` for a system binary. The test checks that both buttons appear to the right of the formula and match the height of Exact, Factor and Decimal on narrow and wide screens. It also checks the default for existing graphs, saving and editing, WebGL and Canvas output, Canvas label visibility and reuse of surface samples and GPU buffers.
+Run `node tests/browser/parametric-grid.cjs` in Playwright Chromium. Set `CHROMIUM_PATH` for a system binary. The test checks that the wavy button appears above the upright Cartesian grid to the right of the formula. Both buttons must match the height of Exact, Factor and Decimal on narrow and wide screens. It verifies that surfaces with no saved choice start with the wavy parameter grid and that an explicit Cartesian choice survives edits and reloads. It also checks WebGL and Canvas output, Canvas label visibility and reuse of surface samples and GPU buffers.
 
 Run `node tests/browser/navigation-worker.cjs` to check both grids during rotation. The geometry checks in `tests/surface-rendering.cjs` cover constant-coordinate curves on a clipped vertical surface and adaptive sampling on a helicoid.
 

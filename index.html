@@ -650,7 +650,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </dl>
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
-<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. On a surface row, choose <b>#</b> for slices at constant x, y, or z, or the wavy grid for curves that hold one parameter fixed. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
+<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. The wavy grid is selected by default and holds one parameter fixed along each curve. Choose <b>#</b> for slices at constant x, y, or z. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
 <p><code>C(u)=\langle\cos(u),\sin(u),u\rangle</code> · <code>S(u,v)=\langle u,v,u^2-v^2\rangle</code> · <code>V(u,v,w)=\langle u,v,w\rangle\forall u\in[0,1]\cap v\in[0,1]\cap w\in[0,1]</code></p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
@@ -4047,10 +4047,10 @@ function vgSurfaceGridButtons(entry){
  const group=document.createElement('div');
  group.className='vg-answer-toggles vg-surface-grid';
  group.setAttribute('role','group');group.setAttribute('aria-label','Surface grid curves');
- const selected=entry.surfaceGrid==='parametric'?'parametric':'cartesian';
+ const selected=vgSurfaceGridMode(entry);
  const options=[
-  ['cartesian','Cartesian grid curves (constant x, y, or z)','M8 2V22M16 2V22M2 8H22M2 16H22'],
-  ['parametric','Parametric grid curves (one parameter held constant)','M8 2C13 8 3 16 8 22M16 2C21 8 11 16 16 22M2 8C8 2 16 14 22 8M2 16C8 10 16 22 22 16']
+  ['parametric','Parametric grid curves (one parameter held constant)','M8 2C13 8 3 16 8 22M16 2C21 8 11 16 16 22M2 8C8 2 16 14 22 8M2 16C8 10 16 22 22 16'],
+  ['cartesian','Cartesian grid curves (constant x, y, or z)','M8 2V22M16 2V22M2 8H22M2 16H22']
  ];
  for(const [mode,title,path] of options){
   const button=document.createElement('button');
@@ -6533,9 +6533,12 @@ function projectSurfaceMesh(mesh,project){
   return vertices.get(v);
  })}));
 }
+function vgSurfaceGridMode(entry){
+ return entry.surfaceGrid==='cartesian'?'cartesian':'parametric';
+}
 // Two rows can share a mesh and its GPU buffer but choose different grids.
 function vgSurfaceGridStyle(mesh,entry){
- return mesh.hasUV&&entry.surfaceGrid==='parametric'?3:mesh.gridStyle;
+ return mesh.hasUV&&vgSurfaceGridMode(entry)==='parametric'?3:mesh.gridStyle;
 }
 // Intersect a face with the same coordinate grid used by the shader.
 function surfaceGridLines(p,mesh,style=mesh.gridStyle){

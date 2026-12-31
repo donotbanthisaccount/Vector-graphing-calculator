@@ -32,7 +32,10 @@ async function check(browser){
  const buttons=row.locator('.vg-surface-grid button');
  assert.equal(await page.locator('.vg-surface-grid').count(),1);
  assert.equal(await buttons.count(),2);
- const directions=await buttons.first().locator('path').evaluate(path=>{
+ const wavy=buttons.first(),cartesian=buttons.last();
+ assert.match(await wavy.getAttribute('aria-label'),/^Parametric grid/);
+ assert.match(await cartesian.getAttribute('aria-label'),/^Cartesian grid/);
+ const directions=await cartesian.locator('path').evaluate(path=>{
   // Measure inside each stroke to skip the jumps between subpaths.
   const point=t=>path.getPointAtLength(t*path.getTotalLength()/4);
   return [0,1,2,3].map(i=>{
@@ -44,7 +47,7 @@ async function check(browser){
  const answers=page.locator('#expressions .expr').nth(1).locator('.row-actions .vg-answer-toggle:visible');
  assert.equal(await answers.count(),3);
  const pressed=()=>buttons.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-pressed')));
- assert.deepEqual(await pressed(),['true','false']);
+ assert.deepEqual(await pressed(),['true','false'],'New surfaces should start with parameter curves');
  const checkLayout=async()=>{
   const heights=await answers.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
   const [a,b]=await buttons.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
@@ -70,10 +73,11 @@ async function check(browser){
    if(renderer==='gpu'&&!buffer)throw Error('Missing GPU surface');
   },renderer);
   const original=await pixels();
-  await buttons.last().click();await idle(page);
+  await cartesian.click();await idle(page);
   assert.deepEqual(await pressed(),['false','true']);
   assert.notDeepEqual(await pixels(),original,renderer+' grid did not change');
-  await buttons.first().click();await idle(page);
+  await wavy.click();await idle(page);
+  assert.deepEqual(await pressed(),['true','false']);
   assert.deepEqual(await pixels(),original,renderer+' grid did not restore');
   assert.equal(await page.evaluate(()=>samples),0,'Grid selection resampled the surface');
   if(renderer==='gpu'){
@@ -93,9 +97,9 @@ async function check(browser){
    assert.deepEqual(await pixels(),original,'Canvas label visibility changed');
   }
  }
- await buttons.last().click();await idle(page);
+ await cartesian.click();await idle(page);
  const project=await page.evaluate(()=>JSON.parse(JSON.stringify({format:'VectorGraph project',version:1,workspace:projectSnapshot()})));
- assert.equal(await page.evaluate(doc=>validateProject(doc).expressions[0].surfaceGrid,project),'parametric');
+ assert.equal(await page.evaluate(doc=>validateProject(doc).expressions[0].surfaceGrid,project),'cartesian');
  project.workspace.expressions[0].surfaceGrid='other';
  await assert.rejects(page.evaluate(doc=>validateProject(doc),project),/Invalid surface grid/);
  await page.reload();await idle(page);
@@ -117,13 +121,13 @@ async function check(browser){
   };
   draw(true);
  });
- assert.deepEqual(await page.evaluate(()=>styles),[3,2]);
+ assert.deepEqual(await page.evaluate(()=>styles),[2,3]);
  assert.equal(await page.evaluate(()=>gpuGeometry.surfaceBuffers.size),1);
  await page.setViewportSize({width:375,height:820});
  const second=page.locator('#expressions .expr').nth(1);
  await second.locator('.vg-surface-grid button').last().click();await idle(page);
  assert.deepEqual(await pressed(),['false','true']);
- assert.deepEqual(await page.evaluate(()=>expressions.slice(0,2).map(e=>e.surfaceGrid)),['parametric','parametric']);
+ assert.deepEqual(await page.evaluate(()=>expressions.slice(0,2).map(e=>e.surfaceGrid)),['cartesian','cartesian']);
  assert.deepEqual(errors,[]);
  await page.close();
  console.log('Surface grid selection, placement, persistence, editing and mesh reuse passed.');

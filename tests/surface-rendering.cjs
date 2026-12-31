@@ -237,21 +237,21 @@ assert.equal(boundedSheet,sheet,'Fully specified parameter domains still reuse t
 // A tilted parameter grid on a vertical plane exposes missing Z slices,
 // unwanted triangle diagonals and UVs lost at a clipping boundary.
 const vertical=entry('P(s,t)=<0,s+t,s-t> \\forall s\\in[-5,5]\\cap t\\in[-5,5]');
-const uvEntry={...vertical,surfaceGrid:'parametric'};
+const cartesianEntry={...vertical,surfaceGrid:'cartesian'};
 const verticalModel=vgParametricModel(vertical,'parametricSurface');
 const [{mesh:verticalMesh}]=vgParametricFrames(vertical,verticalModel);
-assert.equal(vgParametricModel(uvEntry,'parametricSurface'),verticalModel,'Grid selection resampled the surface');
-assert.equal(vgParametricFrames(uvEntry,verticalModel)[0].mesh,verticalMesh,'Grid selection reclipped the mesh');
-assert.equal(vgSurfaceGridStyle(verticalMesh,vertical),2);
-assert.equal(vgSurfaceGridStyle(verticalMesh,uvEntry),3);
-assert.equal(vgSurfaceGridStyle(mesh,uvEntry),2,'Unrelated surfaces ignore a saved parameter grid');
+assert.equal(vgParametricModel(cartesianEntry,'parametricSurface'),verticalModel,'Grid selection resampled the surface');
+assert.equal(vgParametricFrames(cartesianEntry,verticalModel)[0].mesh,verticalMesh,'Grid selection reclipped the mesh');
+assert.equal(vgSurfaceGridStyle(verticalMesh,vertical),3,'Use the parameter grid when no choice is saved');
+assert.equal(vgSurfaceGridStyle(verticalMesh,cartesianEntry),2);
+assert.equal(vgSurfaceGridStyle(mesh,{...vertical,surfaceGrid:'parametric'}),2,'Unrelated surfaces ignore a saved parameter grid');
 assert(verticalMesh.polygons.some(({p})=>p.length>3),'Camera box should cut some triangles');
 for(const p of points(verticalMesh)){
  const [x,y,z,s,t]=p;
  assert(inside([x,y,z]));
  assert(near(s,quality*((y+z)/2+5)/10)&&near(t,quality*((y-z)/2+5)/10),'Clipping must interpolate parameter coordinates');
 }
-for(const row of [vertical,uvEntry]){
+for(const row of [vertical,cartesianEntry]){
  const style=vgSurfaceGridStyle(verticalMesh,row),seen=new Set();
  for(const {p} of verticalMesh.polygons)for(const group of surfaceGridLines(p,verticalMesh,style)){
   for(const [[y,z],[Y,Z]] of segmentsOnPlane(p,group,1,2)){

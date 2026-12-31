@@ -22,7 +22,7 @@ const fs=require('node:fs'),path=require('node:path');
   const ready=()=>page.waitForFunction(()=>vgNavigation.failed||(!drawPending&&!vgNavigation.busy&&vgNavigation.frames.has(vgNavigation.key)));
   for(const [dimension,text,grid='box',surfaceGrid] of [
    ['2d','x^2+y^2=9'],['3d','R(u,v)=<v cos u,v sin u,.2u>'],
-   ['3d','R(u,v)=<v cos u,v sin u,.2u>','box','parametric'],['3d','r(t)=<3cos(t),3sin(t),t/2>'],
+   ['3d','R(u,v)=<v cos u,v sin u,.2u>','box','cartesian'],['3d','r(t)=<3cos(t),3sin(t),t/2>'],
    ['3d','F(x,y)=<-y,x>','world'],['3d','F(x,y)=<-y,x>'],['3d','f(x,y,z)=sin(x)cos(y)exp(-z^2/9)'],['2d','f(x,y)=sin(x)cos(y)']
   ]){
    await page.evaluate(([dimension,text,grid,surfaceGrid])=>{
