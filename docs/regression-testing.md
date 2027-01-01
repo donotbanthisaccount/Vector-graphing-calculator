@@ -16,6 +16,12 @@ For calculation fixes, check known answers and relevant edge cases. For performa
 
 Include a downloadable copy of the tested `index.html` in the response. Verify that it runs directly from disk with the network disabled.
 
+## Vector labels and tails
+
+Run `node tests/browser/vector-labels.cjs` in Playwright Chromium. The test opens the HTML offline and checks picking on the shaft, head and tail, notation changes, editable tail positions, automatic Frenet anchors, moving a named point, rotating the view, and restoring a saved workspace. It covers both Canvas and WebGL vectors. The numerical cases in `tests/vector-geometry.cjs` check the displacement and tail independently.
+
+Pass a previous HTML file as the first argument to compare full-detail Canvas draws on an idle machine. The test alternates the two builds at 1200 × 740 and reports median milliseconds per draw over 11 batches of 12 camera positions. One scene pairs a vector with a binormal on a hidden helix. The other shows a three-dimensional vector field.
+
 ## Parametric surface grids
 
 Run `node tests/browser/parametric-grid.cjs` in Playwright Chromium. Set `CHROMIUM_PATH` for a system binary. The test checks that the wavy button appears above the upright Cartesian grid to the right of the formula. Both buttons must match the height of Exact, Factor and Decimal on narrow and wide screens. It verifies that surfaces with no saved choice start with the wavy parameter grid and that an explicit Cartesian choice survives edits and reloads. It also checks WebGL and Canvas output, Canvas label visibility and reuse of surface samples and GPU buffers.
