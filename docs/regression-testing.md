@@ -30,6 +30,14 @@ Run `node tests/browser/typing-render.cjs path/to/previous.html` with Playwright
 
 The edit handler saves the input immediately and submits the latest edit for full-detail rendering after the configured delay (20 ms by default, 0–500 ms). At zero, edits coalesce only until the next animation frame. The test holds an obsolete render, replaces the expression, checks manual input, invalid syntax and a constant dependency, then disables workers to exercise the foreground fallback.
 
+## First camera frame
+
+Run `node tests/browser/orbit-start.cjs path/to/previous.html` in Playwright Chromium. Set `FIREFOX=1` to use Firefox on a display or `CHROMIUM_PATH` for a system Chromium. The earlier HTML is optional. Run timing comparisons on an idle machine.
+
+The test times the first pointer movement through the canvas update on two separate drags of a folded parametric sheet, a helix and an integral-based component surface. It exercises WebGL and Canvas and compares the initial, moving and released RGBA pixels and extrema with the previous build. Timings include worker startup and frame delivery. They exclude the monitor's scanout time.
+
+The checks count worker starts, transfers, geometry uploads and extrema searches. A sheet-only scene can finish a matching release with the full-resolution frame already in flight. Curves still need their adaptive pass at the final angle. The test holds a sheet frame until after pointerup and compares it with a fresh draw.
+
 ## Rotation of vector-derived surfaces
 
 Run `node tests/browser/basis-rotation.cjs path/to/previous.html` in Playwright Chromium, or set `FIREFOX=1` for Firefox on a display. Set `CHROMIUM_PATH` to select another Chromium-based browser. The prior HTML is optional. Run one browser at a time.

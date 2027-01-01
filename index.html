@@ -10682,7 +10682,7 @@ function vgSpatialExtrema(sample,dimension,n,progress){
  return found;
 }
 const vgExtremaCache=new VGMeshCache();
-function vgFunctionExtrema(entry,kind,defer=false){
+function vgFunctionExtrema(entry,kind,defer=false,state){
  if(!vgExtremaEnabled(entry,kind)||entryAlpha(entry)<=0)return [];
  const is3=mode==='3d';
  if(!is3&&(kind==='surface'||kind==='cloud3'&&!showZeroSlice)||is3&&kind==='func2'&&!extends3D(entry)&&!vgContainsZeroPlane())return [];
@@ -10691,6 +10691,7 @@ function vgFunctionExtrema(entry,kind,defer=false){
  if(box.some(([lo,hi])=>!(hi>lo)))return [];
  const resolution=dimension===1?Math.max(128,Math.min(512,Math.ceil(CW/3))):dimension===2?18:10;
  const key=JSON.stringify([entry.text,entry._vgDomain?.source,kind,mode,box,resolution,vgDefinitionSignature,frameTime]);
+ if(state)state.extremaKey=key;
  if(vgExtremaCache.has(key))return vgExtremaCache.get(key);
  const ast=checkVariables(compiled(entry.text)),domain=entry._vgDomain;
  if(defer&&dimension===2&&!domain){
@@ -10764,9 +10765,12 @@ function drawExtrema(plottable,fullDetail){
   // viewport for extrema would evaluate the same expensive function again.
   const state=vgNavigationTiles.get(entry);
   try{
-   if(state?.extrema&&vgNavigating())points=state.extrema;
-   else{
-    points=vgFunctionExtrema(entry,kind,vgOffscreen||!fullDetail);
+   if(state?.extrema&&vgNavigating()){
+    // Mark the search as used so cache.finish() keeps it for release.
+    // The settled lookup still checks the full box key after pan or zoom.
+    points=vgExtremaCache.get(state.extremaKey)??state.extrema;
+   }else{
+    points=vgFunctionExtrema(entry,kind,vgOffscreen||!fullDetail,state);
     if(state)state.extrema=points;
    }
   }catch{continue;}
@@ -10992,7 +10996,9 @@ function vgFinishFrame({plottable,numbers,legend,renderErrors,image},fullDetail)
    // Incomplete rows are reported on release. They must not disable the
    // worker and send the other rows' field sampling back to the editor.
    if(renderErrors.size&&!vgAsyncFieldScene())throw Error([...renderErrors.values()].join(', '));
-   return;
+   // Parametric sheets clip the same full mesh at rest and in motion.
+   // Their camera frame already includes everything needed for release.
+   if(mode!=='3d'||!plottable.length||!plottable.every(q=>q.kind==='parametricSurface'))return;
   }
   // Keep the full-detail renderer in the worker through release. Only small
   // hit records and legend data need to return with the finished bitmap.
@@ -11045,6 +11051,21 @@ function vgAsyncSurfaceScene(){
   }catch{} // Let the foreground renderer report incomplete input.
  }
  return false;
+}
+// Keep the initial mesh, its clipped faces and uploaded buffers in the
+// renderer that will orbit them. Curves still adapt to the release angle.
+function vgAsyncParametricScene(){
+ if(mode!=='3d')return false;
+ let curves=false,other=false;
+ for(const e of [...expressions,...constants])if(e.show&&e.text.trim()){
+  try{
+   const kind=resolvedKind(e);
+   if(kind==='parametricSurface')return true;
+   if(kind==='curve2'||kind==='curve3')curves=true;
+   else other=true;
+  }catch{return false;}
+ }
+ return curves&&!other&&!vgDirectCamera();
 }
 // Before the navigation worker, the page drew each camera frame directly.
 // On Firefox, even an empty scene can lose frames on the worker bitmap
@@ -11116,7 +11137,7 @@ function schedule(){
   vgNavigation.finishing=false;
   // Keep follow-up passes (including extrema) in the worker that owns
   // the edited scene. A camera gesture still uses its normal fast path.
-  if((asyncSurface||!vgNavigating()&&(editing||vgNavigation.settling||vgAsyncFieldScene()))&&vgQueueView(true)){
+  if((asyncSurface||!vgNavigating()&&(editing||vgNavigation.settling||vgAsyncFieldScene()||vgAsyncParametricScene()))&&vgQueueView(true)){
    drawPending=false;
    return;
   }
@@ -11412,7 +11433,7 @@ function vgStartNavigation(){
  const url=URL.createObjectURL(new Blob([script.slice(0,end)],{type:'text/javascript'}));
  try{state.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
  state.worker.onerror=state.worker.onmessageerror=vgStopNavigation;
- state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status,settled,volumeMs,progress,preview,sampling,cancelled,reusable,previewHud}})=>{
+ state.worker.onmessage=({data:{frame,key,scene,error,refine,partial,generation,status,settled,motion,volumeMs,progress,preview,sampling,cancelled,reusable,previewHud}})=>{
   if(sampling||progress!=null||preview){
    if(sampling){
     state.sampling=true;
@@ -11444,19 +11465,23 @@ function vgStartNavigation(){
   const matches=state.active&&state.scene===scene&&frame.width===canvas.width&&frame.height===canvas.height;
   // A quick release may queue the final redraw while a pan is still
   // rendering. Show that overlap only if it is the exact release view.
-  if(matches&&!settled&&state.next?.settle&&state.generation===generation+1&&state.key===key){
-   vgPresentFrame(frame);
+  if(matches&&motion&&state.next?.settle&&state.generation===generation+1&&state.key===key){
+   if(settled&&!partial){
+    // The user released while this exact full-quality frame was in flight.
+    // Consume the queued request without drawing the same view twice.
+    generation=state.generation;state.next=null;vgRenderStatus(null);
+   }else vgPresentFrame(frame);
   }
   if(matches&&state.generation===generation&&(vgNavigating()||state.finishing)){
    vgVolumeFrameMs=volumeMs||0;
-   if(settled||state.settling){
+   if(!motion||state.settling){
     if(settled&&state.settling&&state.key===key&&!state.next&&!vgNavigating()){
      const metadata={settled,status,volumeMs};
      vgPresentSettled(frame,metadata);
      if(!partial){
       state.active=state.finishing=state.settling=false;
       // Restore the latest complete view, including all hit targets
-      // and legend data. Gesture frames alone must never count as final.
+      // and legend data. Partial previews never count as final.
       // The worker now owns the current scene. Retire the foreground
       // geometry that seeded it without invalidating the new worker seed.
       vgClearGeometry();state.sentSeed=state.seedKey=vgMeshSeedKey();
@@ -11475,7 +11500,7 @@ function vgStartNavigation(){
     state.finishing=false;schedule();
    }
    if(partial||state.frames.has(key)||state.frames.has(state.key)){frame.close();vgSendView();return;}
-   vgStoreFrame(key,frame);
+   vgStoreFrame(key,frame,settled?{settled,status,volumeMs}:null);
   }else frame.close();
   vgSendView();
  };
@@ -11658,7 +11683,7 @@ if(vgOffscreen){
     implicitJobs.progress(pending);
    }
    const frame=canvas.transferToImageBitmap();
-   self.postMessage({frame,scene,key,generation,settled:finished,volumeMs:vgVolumeFrameMs,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
+   self.postMessage({frame,scene,key,generation,settled:finished,motion:!settle,volumeMs:vgVolumeFrameMs,status:gpuStatus,partial:implicitJobs.wanted.size>0||vgContourTiles.pending.size>0},[frame]);
    // Only sample missing contour cells if the page still wants this view.
    if(vgContourTiles.pending.size)schedule();
   }catch(error){self.postMessage({error:String(error.stack||error)});}
@@ -11818,9 +11843,18 @@ canvas.addEventListener('pointermove',e=>{
  if(drag.extremum){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=4)drag.moved=true;return;}
  if(drag.point){if(!drag.moved){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;dx=e.clientX-drag.startX;dy=e.clientY-drag.startY}movePoint(drag.point,dx,dy);return;}
  if(!dx&&!dy)return;
+ const first=!drag.moved;
  drag.moved=true;
- if(mode==='3d'&&drag.button!==2&&(activeAxisNames().length===0||activeAxisNames().length>2)){yaw+=dx*.008;pitch=Math.min(1.55,Math.max(-1.55,pitch+dy*.008))}
- else moveConstrained(dx,dy);schedule();save();
+ if(mode==='3d'&&drag.button!==2&&(activeAxisNames().length===0||activeAxisNames().length>2)){
+  yaw+=dx*.008;pitch=Math.min(1.55,Math.max(-1.55,pitch+dy*.008));
+  // Start an idle, warm worker on the first delta. Keep coalescing later
+  // events (and any edits or zoom already scheduled) at display cadence.
+  if(first&&!drawPending&&!zoomMotion&&!vgNavigation.busy&&!vgNavigation.finishing&&
+     vgNavigation.settledView&&!vgDirectCamera()&&vgQueueView()){
+   save();return;
+  }
+ }else moveConstrained(dx,dy);
+ schedule();save();
 });
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0012));
