@@ -207,6 +207,18 @@ html,body{background:#fff;color:var(--text)}.app{grid-template-columns:410px min
 .graph-palette-fields input{width:36px;height:26px;padding:2px}
 .axes-setting .btn[aria-pressed="true"],body.dark-ui .axes-setting .btn[aria-pressed="true"]{background:#246ab3;border-color:#367ac2;color:#fff}
 .axes-setting.graph-vector-toggles{margin:0}
+.vector-notation{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:10px}
+.vector-notation .fieldlabel{margin:0}
+.vector-notation .axes-setting{display:grid;grid-template-columns:1fr 1fr}
+.vector-notation .axes-setting .btn{min-width:0;padding-inline:3px}
+.vector-notation .katex{font-size:1.12em}
+.vg-vector-tail{min-width:0;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.vg-vector-tail .style-heading{margin-right:auto}
+.vg-vector-tail .vg-tail-input{width:100%;min-width:0;font:14px/1.4 ui-monospace,monospace;border-radius:6px;border:1px solid #8299b2;color:inherit;background:var(--panel2);padding:6px 8px}
+.vg-tail-input:focus{outline:2px solid #3299ff;outline-offset:1px}
+.vg-tail-preview{min-width:0;overflow-x:auto;white-space:nowrap;font-size:14px}
+.vg-tail-preview[role=alert]{white-space:normal;font-size:12px;color:#c23138}
+body.dark-ui .vg-tail-preview[role=alert]{color:#ffacb9}
 .render-settings-help{margin:10px 0 0;font-size:12px;line-height:1.45}
 .render-setting>span{flex:1}
 .render-setting select{max-width:140px;width:140px;border:1px solid #cbd7e5;border-radius:6px;padding:5px;background:#fff;color:#334762;font-size:11px}
@@ -652,6 +664,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
 <p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. The wavy grid is selected by default and holds one parameter fixed along each curve. Choose <b>#</b> for slices at constant x, y, or z. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
 <p><code>C(u)=\langle\cos(u),\sin(u),u\rangle</code> · <code>S(u,v)=\langle u,v,u^2-v^2\rangle</code> · <code>V(u,v,w)=\langle u,v,w\rangle\forall u\in[0,1]\cap v\in[0,1]\cap w\in[0,1]</code></p>
+<p>Click a vector to label its components at the head. Choose <b>Vector Notation</b> in the graph settings for angle brackets or unit vectors. Click the tail point to label its coordinates. In <b>Expression appearance</b>, the <b>Tail</b> editor accepts a point, a vector, or a curve value such as <code>r(1)</code>. Clear the field to restore the default. Ordinary vectors start at <code>O</code>. Tangent, normal and binormal vectors start on their curve.</p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
 <p>Use <code>forall</code> followed by a variable, then Tab to accept ∈ (or type <code>\in</code>). Use parentheses for exclusive bounds and square brackets for inclusive bounds, and <code>union</code> / <code>intersection</code> to combine intervals. Type <code>&lt;=</code> or <code>&gt;=</code> for inclusive inequalities.</p>
@@ -687,6 +700,11 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </div><div class="viewport-settings"><div class="vp-head"><strong>Vectors</strong></div>
 <div class="fieldlabel" id="offscreenVectorLabel">Off-screen visibility</div>
 <div class="axes-setting graph-vector-toggles" role="group" aria-labelledby="offscreenVectorLabel"><button class="btn" id="offscreenVectors" type="button" aria-pressed="true">Vectors</button><button class="btn" id="offscreenArrowheads" type="button" aria-pressed="true">Arrowheads</button></div>
+<div class="vector-notation"><span class="fieldlabel" id="vectorNotationLabel">Vector Notation</span>
+<div class="axes-setting graph-vector-toggles" role="group" aria-labelledby="vectorNotationLabel">
+<button type="button" class="btn" id="vectorBasis" aria-label="Unit vectors i, j, k" title="Basis notation"></button>
+<button type="button" class="btn" id="vectorComponents" aria-label="Angle brackets" title="Component notation"></button>
+</div></div>
 </div><div class="viewport-settings" id="vectorFieldControls">
 <div class="vp-head"><strong>Vector fields</strong></div>
 <div class="field-mode-grid"><div class="cloud-setting"><label class="fieldlabel" for="fieldLengthMode">Vector length</label><select id="fieldLengthMode"><option value="actual">Actual</option><option value="relative">Relative</option><option value="constant">Constant</option></select></div><div class="cloud-setting"><label class="fieldlabel" for="fieldGridMode">Tail positions</label><select id="fieldGridMode"><option value="box">Box aligned</option><option value="world">Grid aligned</option></select></div></div>
@@ -1613,7 +1631,7 @@ const colors=['#66cbff','#ffb968','#b18bff','#72d8bb','#fa83a9','#e4d27c','#8c9b
 const vgOffscreen=typeof document==='undefined'&&typeof OffscreenCanvas==='function';
 const vgRendererScript=vgOffscreen?null:document.currentScript;
 function vgCanvas(){return vgOffscreen?new OffscreenCanvas(1,1):document.createElement('canvas')}
-const $=id=>document.getElementById(id), canvas=vgOffscreen?vgCanvas():$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,offscreenVectors=true,offscreenArrowheads=true,expressions=[],nextId=1,quality=42,cloudDensity=18,cloudQuality='auto',showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
+const $=id=>document.getElementById(id), canvas=vgOffscreen?vgCanvas():$('graph'),ctx=canvas.getContext('2d');let mode='3d',axesOn=true,axisNumbersOn=true,gridLinesOn=true,offscreenVectors=true,offscreenArrowheads=true,vectorNotation='components',expressions=[],nextId=1,quality=42,cloudDensity=18,cloudQuality='auto',showZeroSlice=true,span=6,scale=1,yaw=.6,pitch=.58,pan={x:0,y:0,z:0},drag=null,plotCache=new Map(),lastCalc=null,drawPending=false;let CW=800,CH=600,dpr=1;
 
 // Convert a practical plotting subset of LaTeX into the existing safe AST parser.
 // No eval or dynamic JS compilation. Supports nested fractions, roots, trig and constants.
@@ -2274,7 +2292,7 @@ function vgRepairUnaryVectorGroups(source){
 function vectorNotationPlain(source){
  let s=canonicalGreek(rewriteFrameNotation(vgRepairUnaryVectorGroups(vgRewriteVectorSubscripts(String(source||''))))).trim().replace(/[−\u2212]/g,'-');
  s=s.replace(/\\(?:operatorname|mathrm)\s*\{\s*proj\s*\}|\\proj(?![A-Za-z])/g,'proj');
- s=s.replace(/\\(?:left|right)(?![a-zA-Z])/g,'').replace(/\\times(?![A-Za-z])|×/g,' CROSS ').replace(/\\cdot(?![A-Za-z])|[·⋅]/g,' DOT ');
+ s=s.replace(/\\times(?![A-Za-z])|×/g,' CROSS ').replace(/\\cdot(?![A-Za-z])|[·⋅]/g,' DOT ');
  // Aliases \\i, \\j, \\k, as well as canonical \\imath and \\jmath.
  s=s.replace(/\\(?:imath|jmath)(?![A-Za-z])/g,m=>m==='\\imath'?'i':'j');
  s=s.replace(/\\([ijk])(?![a-zA-Z])/g,'$1');
@@ -2456,6 +2474,7 @@ function evalVector(text,coords,seen=new Set()){
 // A curve can use any single formal parameter. Explicit arguments are independent
 // of the viewport. Both arrow and hat denote the conventional unit Frenet frame.
 function rewriteFrameNotation(source){
+ source=source.replace(/\\(?:left|right)(?![a-zA-Z])/g,'');
  const re=/\\(?:hat|widehat|vec)\s*\{\s*([TNB])\s*\}(?:\s*_\s*(?:\{\s*(?:\\vec\s*\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}|([A-Za-z][A-Za-z0-9_]*))\s*\}|([A-Za-z][A-Za-z0-9_]*)))?/g;
  return source.replace(re,(_,which,a,b,d,offset,whole)=>{
   if(!a&&!b&&!d&&!/^\s*\(/.test(whole.slice(offset+_.length)))return _;const name=a||b||d||'__auto';return 'FRAME'+which+'('+name+')';
@@ -2500,6 +2519,40 @@ function frenetFrame(name,t,which,seen=new Set(),coords={}){
  if(area<1e-10*speed*Math.max(1,Math.hypot(...d2)))throw Error('Normal, binormal and torsion are undefined at zero curvature');
  const B=vecScale(cross,1/area),N=vecCross(B,T),torsion=cross.reduce((sum,v,i)=>sum+v*d3[i],0)/(area*area);
  return {vector:which==='N'?N:B,at:P,curvature,torsion};
+}
+// Keep automatic tails symbolic so edits to a curve or its argument
+// move the vector without overwriting an explicitly entered position.
+function vgFrameForVector(entry){
+ if(!/[TNB]/.test(entry.text))return null;
+ const text=vgSplitDomain(entry.text).base;
+ return frameReference(vectorNotationPlain(sourceDefinition(text)?.rhs||text));
+}
+function vgAutomaticTail(entry,fr){
+ if(fr){
+  if(entry.anchorOnCurve===false)return 'O';
+  return chooseCurve(fr.name).name+'('+fr.arg+')';
+ }
+ const p=entry.origin;
+ return p?'('+[p.x,p.y,p.z].map(vgNumberText).join(',')+')':'O';
+}
+function vgTailCoordinates(text){
+ if(text==='O')return [0,0,0];
+ if(sourceDefinition(text)||vectorVariableNames(text).size)throw Error('Enter a point or a vector evaluated at a fixed value.');
+ const coord=evalVector(text,vgCoords(0,0,0));
+ if(coord.length!==3||!coord.every(Number.isFinite))throw Error('Tail coordinates must be finite.');
+ return coord;
+}
+function vgStandaloneVector(entry){
+ const scope={x:0,y:0,z:0,...entry.origin,t:frameTime};
+ const fr=vgFrameForVector(entry),custom=entry.tailText?.trim();
+ const frame=fr?frenetFrame(fr.name,evaluate(compiled(fr.arg),scope),fr.which,new Set(),scope):null;
+ const vec=frame?frame.vector:evalVector(entry.text,scope);
+ let from;
+ try{
+  from=custom?vgTailCoordinates(custom):frame&&entry.anchorOnCurve!==false?frame.at:
+   fr?[0,0,0]:[scope.x,scope.y,scope.z];
+ }catch(error){throw Error('Tail: '+error.message)}
+ return {from,vec,to:from.map((v,i)=>v+vec[i])};
 }
 function vectorVariableNames(text,seen=new Set()){
  const clean=vectorNotationPlain(text);
@@ -4043,6 +4096,47 @@ function addConstantRow(){
 function renderConstants(focusId=null){renderRows(focusId,true)}
 function refreshConstants(){for(const entry of constants)if(entry.updatePreview)entry.updatePreview();refreshSettingExpressions()}
 
+function vgVectorTailControls(entry,button,refresh){
+ const group=document.createElement('div');group.className='vg-vector-tail';
+ const row=document.createElement('div');row.className='vg-visibility-row';
+ const heading=document.createElement('span');heading.textContent='Tail';heading.className='style-heading';
+ const label=button('Label',()=>{entry.tailLabelVisible=!entry.tailLabelVisible;sync();save();schedule()});
+ const visible=button('Show',()=>{entry.tailVisible=entry.tailVisible===false;sync();save();schedule()});
+ label.classList.add('vg-tail-label');visible.classList.add('vg-tail-show');
+ label.setAttribute('aria-label','Label tail');visible.setAttribute('aria-label','Show tail');
+ row.append(heading,label,visible);
+ const input=document.createElement('input');input.className='vg-tail-input';input.type='text';
+ input.setAttribute('aria-label','Tail position in LaTeX');input.spellcheck=false;input.autocomplete='off';
+ input.placeholder='Point or vector';input.maxLength=20000;
+ input.title='Enter a point or vector in LaTeX. Clear to restore the default tail.';
+ const preview=document.createElement('div');preview.className='vg-tail-preview';
+ group.append(row,input,preview);
+ function sync(){
+  label.setAttribute('aria-pressed',String(!!entry.tailLabelVisible));
+  visible.setAttribute('aria-pressed',String(entry.tailVisible!==false));
+  if(group.closest('[hidden]'))return;
+  try{
+   const text=entry.tailText?.trim()||vgAutomaticTail(entry,vgFrameForVector(entry));
+   if(document.activeElement!==input)input.value=text;
+   vgTailCoordinates(text);
+   input.removeAttribute('aria-invalid');preview.removeAttribute('role');
+   preview.hidden=!/[\\<>^_]/.test(text);
+   if(!preview.hidden)typeset(preview,presentation({text}));
+  }catch(error){
+   input.setAttribute('aria-invalid','true');preview.hidden=false;preview.setAttribute('role','alert');
+   preview.textContent='Enter a valid point or vector, such as (1,2,3) or r(1).';
+  }
+ }
+ input.oninput=()=>{
+  const text=input.value.trim();
+  if(text)entry.tailText=text;
+  else{delete entry.tailText;delete entry.anchorOnCurve;delete entry.origin;}
+  refresh();save();vgScheduleEdit();
+ };
+ input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}};
+ input.onblur=sync;
+ return {group,sync};
+}
 function vgSurfaceGridButtons(entry){
  const group=document.createElement('div');
  group.className='vg-answer-toggles vg-surface-grid';
@@ -4187,7 +4281,7 @@ function renderRows(focusId=null,constantMode=false){
  const extremaSizeLine=document.createElement('label');extremaSizeLine.className='vg-size';extremaSizeLine.textContent='Point size';
  const extremaSize=document.createElement('input');extremaSize.type='number';extremaSize.min='2';extremaSize.max='48';extremaSize.step='1';extremaSize.setAttribute('aria-label','Point size');
  extremaSize.onchange=()=>{entry.pointSize=vgClampSize(extremaSize.value,13,2,48);syncStyle();schedule();save()};extremaSizeLine.append(extremaSize);sizeRow.append(extremaSizeLine);
- const anchorLine=document.createElement('label');anchorLine.className='visibility-line';const anchor=document.createElement('input');anchor.type='checkbox';anchor.checked=entry.anchorOnCurve!==false;anchorLine.append(anchor,document.createTextNode('Show on curve'));anchor.title='Uncheck to place the vector tail at O';anchor.onchange=()=>{entry.anchorOnCurve=anchor.checked;schedule();save()};stylePanel.append(anchorLine);
+ let tailControls;
  const colorLine=document.createElement('label');colorLine.textContent='Color';
  const color=document.createElement('input');color.type='color';color.value=entry.color;color.oninput=()=>{entry.color=color.value;toggle.style.setProperty('--dot',entry.color);schedule();save()};colorLine.append(color);stylePanel.append(colorLine);
  const opacityLine=document.createElement('label');opacityLine.textContent='Opacity';
@@ -4212,8 +4306,16 @@ function renderRows(focusId=null,constantMode=false){
  const boundaryOpacityLine=regionOpacityControl('boundaryOpacity','Exclusive opacity',.48);
  const regionOpacityLine=regionOpacityControl('regionOpacity','Cloud opacity',.65);
  const patternLine=document.createElement('label');patternLine.textContent='3D exclusive pattern';const pattern=document.createElement('select');for(const [value,label] of [['checker','Checker'],['wireframe','Wireframe'],['dotted','Dotted']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;pattern.append(opt)}pattern.value=entry.boundaryPattern||'checker';pattern.onchange=()=>{entry.boundaryPattern=pattern.value;schedule();save()};patternLine.append(pattern);stylePanel.append(patternLine);
- const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3'),solid=mode==='3d'&&kind==='parametricSolid';if(spatialRegion||solid)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!(spatialRegion||solid);const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
- stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
+ const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));const vector=kind==='vector2'||kind==='vector3';
+  labelCheck.hidden=!vector&&kind!=='point'&&!vgExtremaKinds.has(kind);
+  labelCheck.style.order=vector?'-1':'';
+  if(vector&&!tailControls){
+   tailControls=vgVectorTailControls(entry,styleToggle,syncStyle);stylePanel.append(tailControls.group);
+  }
+  if(tailControls){tailControls.group.hidden=!vector;if(vector)tailControls.sync();}
+  vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3'),solid=mode==='3d'&&kind==='parametricSolid';if(spatialRegion||solid)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!(spatialRegion||solid);rowAnchor.hidden=!(vector&&!entry.tailText&&vgFrameForVector(entry));
+  rowAnchorCheck.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
+ stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
   let gridButtons;
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
@@ -4228,7 +4330,7 @@ function renderRows(focusId=null,constantMode=false){
    extend.setAttribute('aria-pressed',String(extends3D(entry)));
   }
   extend.onclick=()=>{entry.extend3d=!extends3D(entry);updateExtend();schedule();save()};
-  const rowAnchor=document.createElement('label');rowAnchor.className='frame-anchor';const rowAnchorCheck=document.createElement('input');rowAnchorCheck.type='checkbox';rowAnchor.append(rowAnchorCheck,document.createTextNode('On curve'));rowAnchor.title='Anchor Frenet vector on its curve; otherwise at O';rowAnchorCheck.onchange=()=>{entry.anchorOnCurve=rowAnchorCheck.checked;anchor.checked=rowAnchorCheck.checked;schedule();save()};anchor.addEventListener('change',()=>rowAnchorCheck.checked=anchor.checked);
+  const rowAnchor=document.createElement('label');rowAnchor.className='frame-anchor';const rowAnchorCheck=document.createElement('input');rowAnchorCheck.type='checkbox';rowAnchor.append(rowAnchorCheck,document.createTextNode('On curve'));rowAnchor.title='Anchor Frenet vector on its curve; otherwise at O';rowAnchorCheck.onchange=()=>{entry.anchorOnCurve=rowAnchorCheck.checked;syncStyle();schedule();save()};
   const answerToggles=document.createElement('div');answerToggles.className='vg-answer-toggles';answerToggles.hidden=true;answerToggles.setAttribute('role','group');answerToggles.setAttribute('aria-label','Answer format for this expression');
   for(const [key,label] of [['exact','Exact'],['factor','Factor'],['decimal','Decimal']]){
    const button=document.createElement('button');button.type='button';button.className='vg-answer-toggle';button.textContent=label;button.title=key==='factor'?'Toggle factoring of the Exact answer':'Toggle '+label.toLowerCase()+' answer for this expression';
@@ -4448,7 +4550,7 @@ function renderRows(focusId=null,constantMode=false){
     if(marker.right>viewport.right-7)live.scrollLeft+=marker.right-viewport.right+7;
     else if(marker.left<viewport.left+7)live.scrollLeft+=marker.left-viewport.left-7;
    }
-   updateExtend();syncStyle();rowAnchor.hidden=anchorLine.hidden;rowAnchorCheck.checked=entry.anchorOnCurve!==false;updateModes();
+   updateExtend();syncStyle();updateModes();
    const easyInProgress=box.dataset.editorMode==='easy'&&box.classList.contains('editing');
    const valid=easyInProgress?true:validateRow(entry,err);
    if(easyInProgress)err.style.display='none';
@@ -5927,7 +6029,7 @@ function setupRenderControls(){
  const advanced=document.getElementById('rendererAdvanced');
  advanced?.addEventListener('toggle',()=>{if(advanced.open)requestAnimationFrame(()=>{$('graphMenu').scrollTop=$('graphMenu').scrollHeight})});
 }
-function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,cloudQuality,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
+function projectSnapshot(){return {expressions:expressions.map(({type,updateSlider,styleVisibility,styleLabel,...entry})=>entry),constants:constants.map(({updatePreview,updateSlider,styleVisibility,styleLabel,...entry})=>entry),cubeSize,cameraDistance,sidebarWidth,sidebarCollapsed,settingBindings,positiveColor,negativeColor,mode,span,quality,cloudDensity,cloudQuality,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,view:{pan,scale,axisZoom,yaw,pitch},axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,vectorNotation,numberSettings,renderModes:vgRenderOverrides(renderModes)}}
 function save(){
  const status=$('vgSaveWarning');
  try{localStorage.setItem('vectorgraph-v1',JSON.stringify(projectSnapshot()));if(status)status.hidden=true;}
@@ -5936,7 +6038,7 @@ function save(){
 function initial(){vgSelectedRows.clear();vgRowAnchor=null;vgFinishRowDrag();try{const s=JSON.parse(localStorage.getItem('vectorgraph-v1'));if(s&&Array.isArray(s.expressions)){renderModes=vgLoadRenderModes(s.renderModes);expressions=s.expressions.map(({type,...entry})=>entry);constants=Array.isArray(s.constants)?s.constants.map(({type,...entry})=>entry):[];
  constants=constants.filter(e=>String(e.text||'').trim());
  nextId=Math.max(1,...expressions.map(e=>e.id+1),...constants.map(e=>e.id+1));
- cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false;offscreenVectors=s.offscreenVectors!==false;offscreenArrowheads=s.offscreenArrowheads!==false; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));cloudQuality=['128','256','direct'].includes(s.cloudQuality)?s.cloudQuality:'auto';showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
+ cubeSize=Math.min(.38,Math.max(.14,Number(s.cubeSize)||.285));cameraDistance=Math.min(60,Math.max(3.2,Number(s.cameraDistance)||9));sidebarWidth=Math.max(250,Number.isFinite(s.sidebarWidth)?s.sidebarWidth:410);sidebarCollapsed=s.sidebarCollapsed===true;settingBindings=(s.settingBindings&&typeof s.settingBindings==='object')?s.settingBindings:Object.create(null);positiveColor=/^#[0-9a-f]{6}$/i.test(s.positiveColor)?s.positiveColor:'#e95747';negativeColor=/^#[0-9a-f]{6}$/i.test(s.negativeColor)?s.negativeColor:'#2874c1';span=Math.min(1e8,Math.max(1e-8,Number(s.span)||6));quality=s.quality||42; axesOn=s.axesOn!==false;axisNumbersOn=s.axisNumbersOn!==false;gridLinesOn=s.gridLinesOn!==false;offscreenVectors=s.offscreenVectors!==false;offscreenArrowheads=s.offscreenArrowheads!==false;vectorNotation=s.vectorNotation==='basis'?'basis':'components'; if(s.view){yaw=Number.isFinite(s.view.yaw)?s.view.yaw:.6;pitch=Number.isFinite(s.view.pitch)?Math.max(-1.55,Math.min(1.55,s.view.pitch)):.58;pan={x:Number(s.view.pan?.x)||0,y:Number(s.view.pan?.y)||0,z:Number(s.view.pan?.z)||0};scale=Math.max(.0001,Number(s.view.scale)||1);for(const a of ['x','y','z'])axisZoom[a]=Math.max(.0001,Number(s.view.axisZoom?.[a])||1)}if(s.numberSettings){numberSettings.decimals=clampInt(s.numberSettings.decimals,0,4,4);numberSettings.scientific=clampInt(s.numberSettings.scientific,0,3,3)}cloudDensity=Math.min(40,Math.max(8,s.cloudDensity||18));cloudQuality=['128','256','direct'].includes(s.cloudQuality)?s.cloudQuality:'auto';showZeroSlice=s.showZeroSlice!==false;cloudAppearance=['opacity','density'].includes(s.cloudAppearance)?'density':'color';vectorLengthScale=Math.max(.1,Math.min(4,Number(s.vectorLengthScale??1)));
  fieldLengthMode=['actual','relative','constant'].includes(s.fieldLengthMode)?s.fieldLengthMode:'actual';
  fieldGridMode=['box','world'].includes(s.fieldGridMode)?s.fieldGridMode:'box';
  fieldDensity=fieldEntryDensity({fieldDensity:s.fieldDensity});for(const e of expressions)if(e.fieldDensity==null)e.fieldDensity=fieldDensity;delete settingBindings.fieldDensity;delete settingBindings.heatOpacity;
@@ -7936,9 +8038,9 @@ function vgSyncStyleLabel(entry){
 }
 function vgPointOutline(e){return hoveredPointId===e.id?'#ffffff':'#000000'}
 function vgPointLabelEntry(hit){return [...expressions,...constants].find(e=>e.id===hit.id)||hit.entry}
-function drawPointMarker(e,is3){
- const point=pointFromExpression(e);if(!point||entryAlpha(e)<=0)return;
- if(!is3&&point.dimension===3&&Math.abs(point.coord[2])>1e-10)return;
+function drawPointMarker(e,is3,point=pointFromExpression(e),part='point',below=false){
+ if(!point||entryAlpha(e)<=0)return;
+ if(part==='point'&&!is3&&point.dimension===3&&Math.abs(point.coord[2])>1e-10)return;
  if((is3?['x','y','z']:['x','y']).some((axis,i)=>point.coord[i]<bounds(axis)[0]||point.coord[i]>bounds(axis)[1]))return;
  const screen=is3?project3(...point.coord):project2(point.coord[0],point.coord[1]);
  const r=vgPointSize(e)/2,outer=r+1.25,alpha=entryAlpha(e),rgb=hexRgb(vgPointOutline(e)),outline=`rgba(${rgb.join(',')},${alpha})`;
@@ -7947,15 +8049,30 @@ function drawPointMarker(e,is3){
   const at=(a,rad)=>[p[0]+rad*Math.cos(a),p[1]+rad*Math.sin(a),p[2]];
   for(let i=0;i<20;i++){const a=i*Math.PI/10,b=(i+1)*Math.PI/10;gpuGeometry.polygon([at(a,r),at(a,outer),at(b,outer),at(b,r)],outline,null,-.001)}
  }else{ctx.save();ctx.beginPath();ctx.arc(screen[0],screen[1],r,0,Math.PI*2);ctx.fillStyle=entryRGBA(e);ctx.fill();ctx.beginPath();ctx.arc(screen[0],screen[1],r+.625,0,Math.PI*2);ctx.strokeStyle=outline;ctx.lineWidth=1.25;ctx.stroke();ctx.restore()}
- drawnPointHits.push({id:e.id,entry:vgPointLabelEntry({id:e.id,entry:e}),point,screen,radius:outer});
+ drawnPointHits.push({id:e.id,entry:vgPointLabelEntry({id:e.id,entry:e}),part,point,screen,radius:outer,below});
 }
-function vgPaintPointLabels(){for(const hit of drawnPointHits){const {point,screen,radius}=hit;if(!vgPointLabelEntry(hit).labelVisible)continue;
- const txt=(point.label?point.label+' = ':'')+'('+point.coord.slice(0,point.dimension).map(formatNumber).join(', ')+')';
- vgPaintPointLabel(txt,screen,radius);
-}}
-function vgPaintPointLabel(txt,screen,radius){
+function vgVectorLabel(coord,notation){
+ if(notation!=='basis')return '⟨'+coord.map(formatNumber).join(', ')+'⟩';
+ let result='';
+ for(const [i,n] of coord.entries()){
+  if(!n)continue;
+  const multiple=formatNumber(Math.abs(n));
+  result+=(n<0?(result?' − ':'−'):(result?' + ':''))+(multiple==='1'?'':multiple)+['î','ĵ','k̂'][i];
+ }
+ return result||'0';
+}
+function vgPaintPointLabels(){
+ for(const hit of drawnPointHits){
+  const {point,screen,radius,part}=hit,entry=vgPointLabelEntry(hit);
+  if(!(part==='tail'?entry.tailLabelVisible:entry.labelVisible))continue;
+  const coord=point.coord.slice(0,point.dimension);
+  const value=part==='vector'?vgVectorLabel(coord,vectorNotation):'('+coord.map(formatNumber).join(', ')+')';
+  vgPaintPointLabel((point.label?point.label+' = ':'')+value,screen,radius,hit.below);
+ }
+}
+function vgPaintPointLabel(txt,screen,radius,below=false){
  ctx.save();ctx.font='12px ui-sans-serif,system-ui';const w=ctx.measureText(txt).width;
- const x=Math.max(6,Math.min(CW-w-8,screen[0]+radius+6)),y=Math.max(20,Math.min(CH-7,screen[1]-radius-6));
+ const x=Math.max(6,Math.min(CW-w-8,screen[0]+radius+6)),y=Math.max(20,Math.min(CH-7,screen[1]+(below?radius+21:-radius-6)));
  if(!gpuCapture){ctx.fillStyle='#fff';ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-5,y-15,w+10,23,5);ctx.fill();ctx.stroke();}
  ctx.fillStyle='#17233b';ctx.fillText(txt,x,y);ctx.restore();
 }
@@ -8003,18 +8120,24 @@ function fieldSamplePositions(is3,field2D,extend3D=true,density=6,reach=0){
  return points;
 }
 function vectorArrows(entry,is3,field,field2D=false){
+ if(!field){
+  const {from,to,vec}=entry._vgVector||vgStandaloneVector(entry);
+  if(Math.hypot(...vec)<=1e-10||!vgAllows(entry,vgCoords(...from)))return [];
+  const segment=vgClipArrow(from,to,is3);
+  return segment?[segment]:[];
+ }
  const axes=is3?['x','y','z']:['x','y'];
  const size=Math.min(...axes.map(a=>2*viewHalf(a)));
  const fraction=fieldLengthMode==='constant'?fieldFixedFraction:fieldRelativeFraction;
  const reach=fieldLengthMode==='actual'?size:size*fraction*vectorLengthScale;
- const positions=field?fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry),offscreenVectors?reach:0):[{...entry.origin||{x:0,y:0,z:0},t:frameTime}];
+ const positions=fieldSamplePositions(is3,field2D,extends3D(entry),fieldEntryDensity(entry),offscreenVectors?reach:0);
  const raw=[];
  // Parse each field once, using the vector evaluator's general fallback
  // for notation that cannot be compiled to component expressions.
- const sample=field?compiledCurveEvaluator(entry):p=>evalVector(entry.text,p);
+ const sample=compiledCurveEvaluator(entry);
  const domain=entry._vgDomain||vgSplitDomain(entry.text).domain;
- const lattice=field&&fieldGridMode==='world'?vgSamples(sample,'field',domain):null;
- const relative=field&&fieldLengthMode==='relative';
+ const lattice=fieldGridMode==='world'?vgSamples(sample,'field',domain):null;
+ const relative=fieldLengthMode==='relative';
  const visibleBounds=relative?axes.map(axis=>plotBounds(axis,is3)):null;
  let maxVisible=0,maxSampled=1e-12;
  for(const pos of positions){try{
@@ -8032,27 +8155,23 @@ function vectorArrows(entry,is3,field,field2D=false){
  }catch{}}
  const maxMag=maxVisible||maxSampled;
  const arrows=[];
- for(const {pos:origin,vec,mag} of raw){let pos={...origin};
-  if(!field){const fr=frameReference(vectorNotationPlain(entry.text));
-   if(fr&&entry.anchorOnCurve===false)pos={x:0,y:0,z:0};
-   else if(fr){try{const at=frenetFrame(fr.name,evaluate(compiled(fr.arg),origin),fr.which).at;pos={x:at[0],y:at[1],z:at[2]}}catch{}}
-  }
+ for(const {pos,vec,mag} of raw){
   let length;
-  // Standalone arrows must end at origin + vector, in world units.
-   // The scale slider only adjusts the visualization of sampled fields.
-   if(!field)length=mag;
-   else if(fieldLengthMode==='actual')length=mag*vectorLengthScale;
+  if(fieldLengthMode==='actual')length=mag*vectorLengthScale;
   else if(fieldLengthMode==='constant')length=size*fieldFixedFraction*vectorLengthScale;
   else length=size*fieldRelativeFraction*vectorLengthScale*Math.min(1,mag/maxMag);
   const dir=vec.map(v=>v*length/mag),from=[pos.x,pos.y,pos.z],to=from.map((v,i)=>v+dir[i]);
-  const clipped=clipParametricSegment(from,to,is3);
-  if(!clipped)continue;
-  const tailVisible=clipped[0].every((value,i)=>value===from[i]);
-  if(!offscreenVectors&&!tailVisible)continue;
-  const tipVisible=clipped[1].every((value,i)=>value===to[i]);
-  arrows.push(offscreenArrowheads||tailVisible&&tipVisible?clipped:[...clipped,[from,to]]);
+  const segment=vgClipArrow(from,to,is3);
+  if(segment)arrows.push(segment);
  }
  return arrows;
+}
+function vgClipArrow(from,to,is3){
+ const clipped=clipParametricSegment(from,to,is3);
+ if(!clipped)return null;
+ const tailVisible=clipped[0]===from;
+ if(!offscreenVectors&&!tailVisible)return null;
+ return offscreenArrowheads||tailVisible&&clipped[1]===to?clipped:[...clipped,[from,to]];
 }
 function vgSceneArrows(e,is3,field,field2D=false){
  const key=is3&&field&&fieldOrbitMode.includes('cached')?JSON.stringify([e.text,e._vgDomain?.source,field2D,e.extend3d,fieldEntryDensity(e),fieldGridMode,fieldLengthMode,fieldFixedFraction,fieldRelativeFraction,vectorLengthScale,offscreenVectors,offscreenArrowheads,frameTime,vgDefinitionSignature,pan,scale,span,axisZoom]):null;
@@ -8070,10 +8189,32 @@ function vgSceneArrows(e,is3,field,field2D=false){
 function drawVec(e,is3,field,field2D=false){
  const project=is3?project3:project2,arrows=vgSceneArrows(e,is3,field,field2D);
  if(is3&&field&&arrows.length&&gpuCapture&&offscreenArrowheads&&allowShader&&arrowProgram&&fieldOrbitMode.includes('shader'))return shaderArrows(e,arrows);
+ let tailBelow=true;
  for(const [a,b,original=[]] of arrows){
   const from=project(...a),to=project(...b);
   const color=entryRGBA(e),width=vgLineWeight(e,field?1.6:3);
-  arrow(from,to,color,width,...original.map(p=>project(...p)));if(!field)dot(from,color,3);
+  const ends=original.map(p=>project(...p));
+  if(field){arrow(from,to,color,width,...ends);continue;}
+  const segments=arrowSegments(from,to,width,...ends);
+  for(const [p,q] of segments)lineProjected(p,q,color,width);
+  if(segments.length&&entryAlpha(e)>0){
+   // Keep the two labels on opposite sides as the arrow rotates.
+   tailBelow=from[1]>=to[1];
+   const def=sourceDefinition(e.text),coord=e._vgVector.vec;
+   const dimension=splitComponents(vectorNotationPlain(def?.rhs||e.text)).length===2?2:3;
+   const point={coord,dimension,label:def?.kind==='constant'?def.name:''};
+   drawnPointHits.push({id:e.id,entry:vgPointLabelEntry({id:e.id,entry:e}),part:'vector',point,
+    screen:to,radius:width/2,segments,below:!tailBelow});
+  }
+ }
+ if(!field&&e.tailVisible!==false){
+  const coord=e._vgVector.from,text=e.tailText?.trim()||vgAutomaticTail(e,vgFrameForVector(e));
+  if(vgAllows(e,vgCoords(...coord))){
+   const name=pointDefs.has(text)?text:'';
+   const source=name?pointDefs.get(name).rhs:text;
+   const dimension=splitComponents(vectorNotationPlain(source)).length===2?2:3;
+   drawPointMarker(e,is3,{coord,dimension,label:name},'tail',tailBelow);
+  }
  }
 }
 
@@ -8975,7 +9116,11 @@ function paintVolumeGeometry(plottable,geo,surfaceFrames,includeLabels=true,stro
     const a=project3(...a0),b=project3(...b0);
     const width=vgLineWeight(e,field?1.6:3),gpu=vgPrefersGPU('vectors','3d')&&!gpuGeometry.failed;
     for(const [p,q] of arrowSegments(a,b,width,...original.map(p=>project3(...p))))strokes.segment(p,q,width,opacity,gpu);
-    if(!field)strokes.disk(a,3,opacity);
+   }
+   if(!field&&e.tailVisible!==false){
+    const p=e._vgVector.from;
+    if(p.every((v,i)=>v>=[X,Y,Z][i][0]&&v<=[X,Y,Z][i][1])&&vgAllows(e,vgCoords(...p)))
+     strokes.disk(project3(...p),vgPointSize(e)/2+1.25,opacity);
    }
 
   }
@@ -10854,6 +10999,10 @@ function draw(fullDetail=false,progress){
   if(kind.startsWith('inequality'))plottable.push({entry:e,kind,region:vgRegion(e.text)});
   else{
    const entry=d.domain?{...e,text:d.base,_vgDomain:vgPredicate(d.domain,vgParametricAxes(sourceDefinition(d.base))??[])}:e;
+   if(kind==='vector2'||kind==='vector3'){
+    const vector=vgStandaloneVector(entry);
+    plottable.push({kind,entry:{...entry,_vgVector:vector}});continue;
+   }
    const parametric=kind==='parametricSurface'||kind==='parametricSolid';
    const model=parametric&&mode==='3d'?vgParametricModel(entry,kind):null;
    plottable.push({entry,kind,model,region:model?.region});
@@ -11596,7 +11745,7 @@ if(vgOffscreen){
    if(scene!==lastScene){
     vgRayViews.clear();vgClearHeatmaps();
     const s=JSON.parse(scene);
-    ({expressions,constants,cubeSize,cameraDistance,positiveColor,negativeColor,mode,span,quality,cloudDensity,cloudQuality,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,renderModes,fieldOrbitMode,darkGraph,CW,CH,dpr,hoveredPointId,vgHoveredExtremum}=s);
+    ({expressions,constants,cubeSize,cameraDistance,positiveColor,negativeColor,mode,span,quality,cloudDensity,cloudQuality,showZeroSlice,cloudAppearance,cloudOpacity,cloudThreshold,frameTime,vectorLengthScale,fieldLengthMode,fieldGridMode,fieldFixedFraction,fieldRelativeFraction,axesOn,axisNumbersOn,gridLinesOn,offscreenVectors,offscreenArrowheads,vectorNotation,renderModes,fieldOrbitMode,darkGraph,CW,CH,dpr,hoveredPointId,vgHoveredExtremum}=s);
     for(const k of Object.keys(graphColorOverrides))delete graphColorOverrides[k];
     Object.assign(graphColorOverrides,s.graphColorOverrides);
     Object.assign(numberSettings,s.numberSettings);
@@ -11795,7 +11944,26 @@ function moveConstrained(dx,dy){
  for(const key of (keys.length?keys:['x','y','z']))pan[key]-=shift[key];
 }
 function pointAtPixel(x,y){
- let best=null,distance=Infinity;for(const hit of drawnPointHits){const d=Math.hypot(x-hit.screen[0],y-hit.screen[1]);if(d<=Math.max(7,hit.radius+3)&&(d<distance||d===distance&&(hit.screen[2]??0)<(best?.screen[2]??0))){best=hit;distance=d}}return best;
+ let best=null,distance=Infinity,arrow=null,nearest=Infinity;
+ for(const hit of drawnPointHits){
+  if(hit.part==='vector'){
+   // Test the actual projected shaft and both head strokes, including clipped arrows.
+   for(const [a,b] of hit.segments){
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+    const d=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
+    if(d<=hit.radius+5&&d<nearest){arrow=hit;nearest=d;}
+   }
+   continue;
+  }
+  const d=Math.hypot(x-hit.screen[0],y-hit.screen[1]);
+  // A named point used as a tail must still be draggable.
+  const depth=(hit.screen[2]??0)-(best?.screen[2]??0);
+  if(d<=Math.max(7,hit.radius+3)&&(d<distance||d===distance&&(depth<0||depth===0&&best.part==='tail'))){
+   best=hit;distance=d;
+  }
+ }
+ return best||arrow;
 }
 function movePoint(hit,dx,dy){
  const {entry,point}=hit;if(String(entry.text).trim()==='O')return;let coord=point.coord.slice();
@@ -11825,9 +11993,25 @@ function movePoint(hit,dx,dy){
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect();const hit=pointAtPixel(e.clientX-rect.left,e.clientY-rect.top);
  const extremum=e.button===0?vgExtremumAt(e.clientX-rect.left,e.clientY-rect.top):null;
  if(extremum){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,extremum,moved:false};return;}
+ if(hit&&e.button===0&&(hit.part==='vector'||hit.part==='tail')){
+  drag={x:e.clientX,y:e.clientY,button:0,vectorHit:hit,moved:false};return;
+ }
  if(hit&&e.button===0){drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,point:hit,moved:false};return;}
  drag={x:e.clientX,y:e.clientY,button:e.button,moved:false};});
-canvas.addEventListener('pointerup',()=>{if(drag?.moved)schedule();if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);if(drag?.point&&!drag.moved){const e=vgPointLabelEntry(drag.point);e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);save();schedule()}drag=null});
+canvas.addEventListener('pointerup',()=>{
+ if(drag?.moved)schedule();
+ if(drag?.extremum&&!drag.moved)vgToggleExtremumLabel(drag.extremum);
+ const hit=drag?.vectorHit||drag?.point;
+ if(hit&&!drag.moved){
+  const e=vgPointLabelEntry(hit);
+  if(hit.part==='tail'){
+   e.tailLabelVisible=!e.tailLabelVisible;
+   e.styleLabel?.closest('.expression-style')?.querySelector('.vg-tail-label')?.setAttribute('aria-pressed',String(e.tailLabelVisible));
+  }else{e.labelVisible=!e.labelVisible;vgSyncStyleLabel(e);}
+  save();schedule();
+ }
+ drag=null;
+});
 canvas.addEventListener('pointercancel',()=>{if(drag?.moved)schedule();drag=null});
 canvas.addEventListener('pointerleave',()=>{if(hoveredPointId!==null||vgHoveredExtremum!==null){hoveredPointId=null;vgHoveredExtremum=null;schedule()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -11838,7 +12022,7 @@ canvas.addEventListener('pointermove',e=>{
   const heatmap=typeof status==='string'&&status.includes('heatmap')?' · '+status:'';
   $('hud').textContent=`x ${fmt(pan.x+(sx-CW/2)/screenX())} · y ${fmt(pan.y+(CH/2-sy)/screenY())}${heatmap}`;
  }
- if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.id??null;const extremum=vgExtremumAt(sx,sy)?.key??null;canvas.style.cursor=hit||extremum?'pointer':'grab';if(id!==hoveredPointId||extremum!==vgHoveredExtremum){hoveredPointId=id;vgHoveredExtremum=extremum;schedule()}return;}
+ if(!drag){const hit=pointAtPixel(sx,sy),id=hit?.part==='vector'?null:hit?.id??null;const extremum=vgExtremumAt(sx,sy)?.key??null;canvas.style.cursor=hit||extremum?'pointer':'grab';if(id!==hoveredPointId||extremum!==vgHoveredExtremum){hoveredPointId=id;vgHoveredExtremum=extremum;schedule()}return;}
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
  if(drag.extremum){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>=4)drag.moved=true;return;}
  if(drag.point){if(!drag.moved){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;dx=e.clientX-drag.startX;dy=e.clientY-drag.startY}movePoint(drag.point,dx,dy);return;}
@@ -11918,6 +12102,7 @@ function validateProject(doc){
  const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  const numbers=(o,keys)=>{for(const k of keys)if(o[k]!=null&&!Number.isFinite(o[k]))throw Error('Invalid numeric project setting: '+k);};
  const optionalObject=k=>{if(w[k]!=null&&!obj(w[k]))throw Error('Invalid project setting: '+k);return w[k]||{};};
+ if(w.vectorNotation!=null&&!['components','basis'].includes(w.vectorNotation))throw Error('Invalid vector notation.');
  if(w.cloudQuality!=null&&!['auto','direct','128','256'].includes(w.cloudQuality))throw Error('Invalid cloud quality.');
  numbers(w,['cubeSize','cameraDistance','sidebarWidth','span','quality','cloudDensity','cloudOpacity','cloudThreshold','frameTime','vectorLengthScale','fieldFixedFraction','fieldRelativeFraction','fieldDensity']);
  const view=optionalObject('view');numbers(view,['scale','yaw','pitch']);
@@ -11929,6 +12114,8 @@ function validateProject(doc){
   numbers(e,['opacity','lineWeight','pointSize','fieldDensity','animationPeriod','animationRate']);
   if(e.animationPeriod!=null&&e.animationPeriod<=0)throw Error('Invalid animation period.');
   if(e.animationMode!=null&&!['bounce','loop','once','continuous','manual'].includes(e.animationMode))throw Error('Invalid animation mode.');
+  if(e.tailText!=null&&(typeof e.tailText!=='string'||e.tailText.length>20000))throw Error('Invalid vector tail.');
+  for(const key of ['tailVisible','tailLabelVisible'])if(e[key]!=null&&typeof e[key]!=='boolean')throw Error('Invalid vector tail visibility.');
   if(e.origin!=null){if(!obj(e.origin))throw Error('Invalid vector origin.');numbers(e.origin,['x','y','z']);if(!['x','y','z'].every(k=>Number.isFinite(e.origin[k])))throw Error('Invalid vector origin.');}
  }
  return w;
@@ -11960,7 +12147,17 @@ function setGraphPanelCollapsed(collapsed){
 $('minimizeHelp').onclick=()=>setGraphPanelCollapsed(true);
 $('expandHelp').onclick=()=>setGraphPanelCollapsed(false);
 window.addEventListener('resize',queueResize);new ResizeObserver(queueResize).observe(canvas);
+typeset($('vectorBasis'),'\\hat{\\imath}+\\hat{\\jmath}+\\hat{k}');
+typeset($('vectorComponents'),'\\langle\\;,\\;,\\;\\rangle');
+for(const [id,value] of [['vectorBasis','basis'],['vectorComponents','components']]){
+ $(id).onclick=()=>{
+  if(vectorNotation===value)return;
+  vectorNotation=value;updateGraphVisibility();save();schedule();
+ };
+}
 function updateGraphVisibility(){
+ $('vectorBasis').setAttribute('aria-pressed',String(vectorNotation==='basis'));
+ $('vectorComponents').setAttribute('aria-pressed',String(vectorNotation==='components'));
  for(const [id,on] of [['axes',axesOn],['axisNumbers',axisNumbersOn],['gridLines',gridLinesOn],['offscreenVectors',offscreenVectors],['offscreenArrowheads',offscreenArrowheads]]){
   $(id).setAttribute('aria-pressed',String(on));
  }
