@@ -20,13 +20,14 @@ const fs=require('node:fs'),path=require('node:path');
   await page.route('http://localhost:4321/',route=>route.fulfill({contentType:'text/html',body:html}));
   await page.goto('http://localhost:4321/');
   const ready=()=>page.waitForFunction(()=>vgNavigation.failed||(!drawPending&&!vgNavigation.busy&&vgNavigation.frames.has(vgNavigation.key)));
-  for(const [dimension,text,grid='box'] of [
-   ['2d','x^2+y^2=9'],['3d','R(u,v)=<v cos u,v sin u,.2u>'],['3d','r(t)=<3cos(t),3sin(t),t/2>'],
+  for(const [dimension,text,grid='box',surfaceGrid] of [
+   ['2d','x^2+y^2=9'],['3d','R(u,v)=<v cos u,v sin u,.2u>'],
+   ['3d','R(u,v)=<v cos u,v sin u,.2u>','box','cartesian'],['3d','r(t)=<3cos(t),3sin(t),t/2>'],
    ['3d','F(x,y)=<-y,x>','world'],['3d','F(x,y)=<-y,x>'],['3d','f(x,y,z)=sin(x)cos(y)exp(-z^2/9)'],['2d','f(x,y)=sin(x)cos(y)']
   ]){
-   await page.evaluate(([dimension,text,grid])=>{
+   await page.evaluate(([dimension,text,grid,surfaceGrid])=>{
     mode=dimension;drag=null;pan={x:0,y:0,z:0};scale=1;span=6;yaw=.4;pitch=.3;
-    fieldGridMode=grid;constants=[];expressions=[{text,color:'#66cbff',id:1,show:true}];
+    fieldGridMode=grid;constants=[];expressions=[{text,surfaceGrid,color:'#66cbff',id:1,show:true}];
     rebuildDefinitions();draw();
     drag={button:mode==='3d'?0:2};
     if(mode==='3d')yaw+=.1;
@@ -37,7 +38,7 @@ const fs=require('node:fs'),path=require('node:path');
      if(vgWarmContours())throw Error('Cold contours need background sampling');
     }else pan.x+=.2;
     schedule();
-   },[dimension,text,grid]);
+   },[dimension,text,grid,surfaceGrid]);
    await ready();
    assert.deepEqual(errors,[]);
    const result=await page.evaluate(()=>{
@@ -54,7 +55,7 @@ const fs=require('node:fs'),path=require('node:path');
     }
     return {reused,difference,visible,errors:previousGraphErrors.size};
    });
-   console.log(text,grid,result);
+   console.log(text,surfaceGrid||grid,result);
    assert(result.reused&&result.visible>100&&!result.errors);
    assert(result.difference<result.visible*.03);
   }

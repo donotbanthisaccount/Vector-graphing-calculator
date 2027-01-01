@@ -469,6 +469,9 @@ body.dark-ui .constant-tile{border-color:#354761!important;background:#1b273b}.g
  #expressions>.expr .row-actions>.iconbtn{grid-column:2;grid-row:1;box-sizing:border-box;width:22px;height:20px;min-width:22px;min-height:20px;justify-self:end;align-self:start;display:flex;align-items:center;justify-content:center;font-size:16px;padding:0;line-height:1}
  #expressions>.expr .row-actions>.extend3d,#expressions>.expr .row-actions>.vg-answer-toggles,#expressions>.expr .row-actions>.frame-anchor{grid-column:1;grid-row:auto;justify-self:end}
  #expressions>.expr .vg-answer-toggles{display:flex;flex-direction:column;align-items:stretch;height:auto;gap:2px}
+ #expressions>.expr .vg-surface-grid{width:22px}
+ #expressions>.expr .vg-surface-grid button{display:grid;place-items:center;padding:0}
+ #expressions>.expr .vg-surface-grid svg{width:16px;height:16px}
  #expressions>.expr .vg-answer-toggle{width:100%}
  /* Match the exact/decimal pressed-state fill while preserving the 3D chip's original size, shape and text. */
  #expressions>.expr :is(.vg-answer-toggle,.extend3d)[aria-pressed="true"]{background:#2674b7;color:#fff;border-color:#2674b7}
@@ -647,7 +650,7 @@ body.theme-light :is(.toolbar .btn,.corner .btn,.hud,.info,.info p,.info kbd,.in
 </dl>
 <h3>3. Vectors and constants</h3>
 <p>Type <code>&lt;&gt;</code> for vector angle brackets (an arrow), or parentheses for a point. Standalone vectors use their actual coordinate lengths; the field arrow scale changes sampled fields only. Use <code>|</code> for absolute value or vector magnitude, <code>vec</code> for an arrow and <code>hat</code> for a hat. Tab accepts suggested accents for defined vectors and basis vectors. Uppercase and lowercase names are distinct. Use <code>dot</code> or <code>cross</code> between vectors. Define constants with the + beside Constants; <code>O</code> already denotes (0,0,0).</p>
-<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
+<p>Give a vector function one named parameter for a curve, two for a surface, or three for a solid where the map has volume. Use 3D mode for surfaces and solids. Unbounded surface parameters follow the visible plotting box. The wavy grid is selected by default and holds one parameter fixed along each curve. Choose <b>#</b> for slices at constant x, y, or z. Solid parameters default to [−π, π] unless you give bounds. Multi-input functions using only x, y, and z remain arrow fields; use parameters such as u, v, and w to plot the image instead.</p>
 <p><code>C(u)=\langle\cos(u),\sin(u),u\rangle</code> · <code>S(u,v)=\langle u,v,u^2-v^2\rangle</code> · <code>V(u,v,w)=\langle u,v,w\rangle\forall u\in[0,1]\cap v\in[0,1]\cap w\in[0,1]</code></p>
 <h3>4. Calculus and domains</h3>
 <p>Type <code>int</code>, <code>sum</code>, <code>prod</code> or <code>lim</code> to create an operator. Use Up/Down to switch bounds. In sums, products, and limits, use parentheses to keep addition or subtraction inside the operator. Type <code>d</code> or <code>partial</code>, then Tab for a derivative fraction. Type <code>del</code> or <code>nabla</code> for ∇. Define a function before differentiating it; prime notation also works for vector functions.</p>
@@ -4040,6 +4043,32 @@ function addConstantRow(){
 function renderConstants(focusId=null){renderRows(focusId,true)}
 function refreshConstants(){for(const entry of constants)if(entry.updatePreview)entry.updatePreview();refreshSettingExpressions()}
 
+function vgSurfaceGridButtons(entry){
+ const group=document.createElement('div');
+ group.className='vg-answer-toggles vg-surface-grid';
+ group.setAttribute('role','group');group.setAttribute('aria-label','Surface grid curves');
+ const selected=vgSurfaceGridMode(entry);
+ const options=[
+  ['parametric','Parametric grid curves (one parameter held constant)','M8 2C13 8 3 16 8 22M16 2C21 8 11 16 16 22M2 8C8 2 16 14 22 8M2 16C8 10 16 22 22 16'],
+  ['cartesian','Cartesian grid curves (constant x, y, or z)','M8 2V22M16 2V22M2 8H22M2 16H22']
+ ];
+ for(const [mode,title,path] of options){
+  const button=document.createElement('button');
+  button.type='button';button.className='vg-answer-toggle';button.title=title;
+  button.setAttribute('aria-label',title);
+  button.setAttribute('aria-pressed',String(selected===mode));
+  button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="${path}"/></svg>`;
+  button.onmousedown=event=>event.preventDefault();
+  button.onclick=()=>{
+   if(button.getAttribute('aria-pressed')==='true')return;
+   entry.surfaceGrid=mode;
+   for(const option of group.children)option.setAttribute('aria-pressed',String(option===button));
+   schedule();save();
+  };
+  group.append(button);
+ }
+ return group;
+}
 function renderRows(focusId=null,constantMode=false){
  let host=$(constantMode?'constants':'expressions');host.textContent='';
  (constantMode?constants:expressions).forEach((entry,index)=>{
@@ -4186,7 +4215,14 @@ function renderRows(focusId=null,constantMode=false){
  const syncStyle=()=>{let kind='';try{kind=resolvedKind(entry)}catch{};const scalar=kind==='scalar2'||kind==='cloud3';visible.setAttribute('aria-pressed',String(entry.show));extrema.hidden=!vgExtremaKinds.has(kind);extrema.setAttribute('aria-pressed',String(vgExtremaEnabled(entry,kind)));labelCheck.hidden=kind!=='point'&&!vgExtremaKinds.has(kind);vgSyncStyleLabel(entry);extremaSizeLine.hidden=!vgExtremaKinds.has(kind);extremaSize.value=vgPointSize(entry);sizeLine.hidden=!['point','func2','implicit2','curve2','curve3','vector2','vector3','field2','field3','inequality2'].includes(kind)&&!(mode==='2d'&&['surface','implicit3'].includes(kind));sizeRow.hidden=sizeLine.hidden&&extremaSizeLine.hidden;const isPoint=kind==='point';sizeLine.firstChild.nodeValue=isPoint?'Point size':'Line weight';sizeInput.min=isPoint?'2':'.5';sizeInput.max=isPoint?'48':'24';sizeInput.step=isPoint?'1':'.1';sizeInput.value=isPoint?vgPointSize(entry):vgLineWeight(entry,vgDefaultWeight(kind));sizeInput.setAttribute('aria-label',isPoint?'Point size':'Line weight');densityLine.hidden=!(kind==='field2'||kind==='field3');const region=kind==='inequality2'||kind==='inequality3'||!!vgSplitDomain(entry.text).domain;boundaryColorLine.hidden=!region;const spatialRegion=mode==='3d'&&(kind==='inequality2'||kind==='inequality3'),solid=mode==='3d'&&kind==='parametricSolid';if(spatialRegion||solid)sizeRow.hidden=true;const opacityTitle=spatialRegion?'Boundary opacity':'Opacity';opacityLine.firstChild.nodeValue=opacityTitle;opacity.setAttribute('aria-label',opacityTitle);patternLine.hidden=!spatialRegion;boundaryOpacityLine.hidden=!spatialRegion;regionOpacityLine.hidden=!(spatialRegion||solid);const fr=frameReference(vectorNotationPlain(entry.text));anchorLine.hidden=!(fr&&kind==='vector3');anchor.checked=entry.anchorOnCurve!==false;fieldGroup.hidden=!scalar;negLine.hidden=!scalar;posLine.hidden=!scalar};
  stylePanel.addEventListener('click',ev=>ev.stopPropagation());toggle.addEventListener('click',syncStyle);syncStyle();
   let extend=document.createElement('button');extend.type='button';extend.className='extend3d';
+  let gridButtons;
   function updateExtend(){let kind;try{kind=resolvedKind(entry)}catch{kind=''}
+   const surface=!constantMode&&kind==='parametricSurface';
+   if(surface&&!gridButtons){
+    gridButtons=vgSurfaceGridButtons(entry);del.before(gridButtons);
+   }else if(!surface&&gridButtons){
+    gridButtons.remove();gridButtons=null;
+   }
    extend.hidden=!canExtend3D(kind);answerToggles.hidden=constantMode||!['value','vector2','vector3'].includes(kind);extend.classList.toggle('off',!extends3D(entry));
    extend.textContent=extends3D(entry)?'3D ↗':'3D —';extend.title='Extend to 3D (off keeps the graph on z = 0)';
    extend.setAttribute('aria-pressed',String(extends3D(entry)));
@@ -6180,6 +6216,14 @@ function draw3Axes(){
 // used only to rasterize each distinct glyph string once per display scale.
 // Convert horizontal runs of equal coverage into tiny quads; opaque glyph
 // cores and antialiased edges use the existing stroke shader passes.
+function vgRasterLabel(label,r,color){
+ const tile=vgCanvas(),c=tile.getContext('2d',{willReadFrequently:true});
+ c.font=label.font;
+ const width=Math.ceil(c.measureText(label.text).width+6),height=26;
+ tile.width=Math.ceil(width*r);tile.height=Math.ceil(height*r);
+ c.scale(r,r);c.font=label.font;c.fillStyle=color;c.textBaseline='middle';c.textAlign='left';c.fillText(label.text,3,height/2);
+ return {tile,c,rgba:c.getImageData(0,0,tile.width,tile.height).data};
+}
 const vgLabelGlyphCache=new Map();
 let vgLabelGlyphScale=0;
 function vgLabelGlyph(label){
@@ -6188,12 +6232,7 @@ function vgLabelGlyph(label){
  const key=label.font+'|'+label.text;
  let glyph=vgLabelGlyphCache.get(key);
  if(glyph)return glyph;
- const tile=vgCanvas(),c=tile.getContext('2d',{willReadFrequently:true});
- c.font=label.font;
- const width=Math.ceil(c.measureText(label.text).width+6),height=26;
- tile.width=Math.ceil(width*r);tile.height=Math.ceil(height*r);
- c.scale(r,r);c.font=label.font;c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';c.fillText(label.text,3,height/2);
- const rgba=c.getImageData(0,0,tile.width,tile.height).data,w=tile.width,h=tile.height,runs=[];
+ const {tile,rgba}=vgRasterLabel(label,r,'#fff'),w=tile.width,h=tile.height,runs=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;){
   const alpha=rgba[4*(y*w+x)+3];let end=x+1;
   while(end<w&&rgba[4*(y*w+end)+3]===alpha)end++;
@@ -6230,17 +6269,30 @@ function vgGPUScene(plottable){
  }
  return gpuGeometry.ready();
 }
-// Original CPU/mixed-renderer fallback, with scene-aware occlusion.
+// Reuse the unoccluded glyphs during Canvas rotation. Visibility against
+// the projected surfaces must still be evaluated for every camera.
+const vgLabelTiles=new VGMeshCache();
 function vgPaintAxisLabelsCPU(plottable,surfaceFrames){
  if(!vgAxisLabels.length)return;
  const ratio=Math.min(1,Math.sqrt(200000/(CW*CH))),W=Math.max(1,Math.round(CW*ratio)),H=Math.max(1,Math.round(CH*ratio));
- const geo=paintVolumeGeometry(plottable,volumeGeometry(W,H),surfaceFrames,false);
- const r=Math.max(1,dpr),measure=vgCanvas().getContext('2d');
- for(const l of vgAxisLabels){
-  measure.font=l.font;const width=Math.ceil(measure.measureText(l.text).width+6),height=26,x=l.x-3,y=l.y-height/2;
-  const tile=vgCanvas();tile.width=Math.ceil(width*r);tile.height=Math.ceil(height*r);
-  const c=tile.getContext('2d',{willReadFrequently:true});c.scale(r,r);c.font=l.font;c.fillStyle=l.color;c.textBaseline='middle';c.textAlign='left';c.fillText(l.text,3,height/2);
-  const img=c.getImageData(0,0,tile.width,tile.height),data=img.data;
+ const geo=volumeGeometry(W,H),r=Math.max(1,dpr);
+ // Only label pixels can read this depth mask. Clip triangle scans to
+ // the bounds of the labels on each row (and column for tall triangles).
+ const ranges=n=>({lo:new Int32Array(n).fill(Math.max(W,H)),hi:new Int32Array(n).fill(-1)});
+ const rows=geo.labelRows=ranges(H),cols=geo.labelCols=ranges(W);
+ const labels=vgAxisLabels.map(l=>{
+  const x=l.x-3,y=l.y-13,key=JSON.stringify([l.font,l.text,l.color,r]);
+  let mask=vgLabelTiles.get(key);
+  if(!mask){mask=vgRasterLabel(l,r,l.color);vgLabelTiles.set(key,mask);}
+  const x0=Math.max(0,Math.floor(x*geo.sx)),x1=Math.min(W-1,Math.floor((x+mask.tile.width/r)*geo.sx));
+  const y0=Math.max(0,Math.floor(y*geo.sy)),y1=Math.min(H-1,Math.floor((y+mask.tile.height/r)*geo.sy));
+  for(let i=y0;i<=y1;i++){rows.lo[i]=Math.min(rows.lo[i],x0);rows.hi[i]=Math.max(rows.hi[i],x1);}
+  for(let i=x0;i<=x1;i++){cols.lo[i]=Math.min(cols.lo[i],y0);cols.hi[i]=Math.max(cols.hi[i],y1);}
+  return {l,x,y,mask};
+ });
+ paintVolumeGeometry(plottable,geo,surfaceFrames,false);
+ for(const {l,x,y,mask} of labels){
+  const {tile,c,rgba}=mask,img=new ImageData(rgba.slice(),tile.width,tile.height),data=img.data;
   let visible=0;
   for(let py=0;py<tile.height;py++)for(let px=0;px<tile.width;px++){
    const at=(py*tile.width+px)*4+3;if(!data[at])continue;
@@ -6406,9 +6458,11 @@ function clippedSurfacePlane(ast,box,kind,allowConstantTerms=false){
  }
  return distinct;
 }
-function implicitSurfaceShade([a,b,c]){
- const ab=b.map((v,i)=>v-a[i]),ac=c.map((v,i)=>v-a[i]),n=vecCross(ab,ac);
- return .88+.07*Math.abs((n[0]*.45+n[1]*.62+n[2]*.64)/(Math.hypot(...n)||1));
+function vgFaceNormal([a,b,c]){
+ return vecCross([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]);
+}
+function implicitSurfaceShade(p,n=vgFaceNormal(p),length=Math.hypot(...n)){
+ return .88+.07*Math.abs((n[0]*.45+n[1]*.62+n[2]*.64)/(length||1));
 }
 function surfaceMesh(e,kind,usePlane,allowPreview=false,progress){
  const axes=['x','y','z'],origin=axes.map(a=>pan[a]),half=axes.map(viewHalf),box=axes.map(bounds),domain=e._vgDomain;
@@ -6466,51 +6520,67 @@ function surfaceMesh(e,kind,usePlane,allowPreview=false,progress){
  const gridStyle=implicit||extruded?2:plane?1:0;
  return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,seed,plane:!!plane,gridStyle,grid:quality,opacity:implicit?1:extruded?.86:.87,origin,half});
 }
-function projectSurfaceMesh(mesh){
+// All face vertices in a pass use the same camera transform.
+function vgSurfaceProjector(){
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),focal=unit();
+ const hx=viewHalf('x'),hy=viewHalf('y'),hz=viewHalf('z');
+ return (v,out)=>vgProjectNormalized((v[0]-pan.x)/hx,(v[1]-pan.y)/hy,(v[2]-pan.z)/hz,cy,sy,cp,sp,focal,out);
+}
+function projectSurfaceMesh(mesh,project){
  const vertices=new Map();
  return mesh.polygons.map(({p,shade})=>({shade,p:p.map(v=>{
-  if(!vertices.has(v))vertices.set(v,project3(...v));
+  if(!vertices.has(v))vertices.set(v,project(v,[]));
   return vertices.get(v);
  })}));
 }
-// Intersect a face with the same coordinate grid used by the world-space shader.
-function surfaceGridLines(p,mesh){
- const grid=p.map(v=>v.map((n,i)=>(1+(n-mesh.origin[i])/mesh.half[i])*.5*mesh.grid));
- const normal=vecCross(grid[1].map((n,i)=>n-grid[0][i]),grid[2].map((n,i)=>n-grid[0][i]));
- const length=Math.hypot(...normal);
+function vgSurfaceGridMode(entry){
+ return entry.surfaceGrid==='cartesian'?'cartesian':'parametric';
+}
+// Two rows can share a mesh and its GPU buffer but choose different grids.
+function vgSurfaceGridStyle(mesh,entry){
+ return mesh.hasUV&&vgSurfaceGridMode(entry)==='parametric'?3:mesh.gridStyle;
+}
+// Intersect a face with the same coordinate grid used by the shader.
+function surfaceGridLines(p,mesh,style=mesh.gridStyle){
+ const uv=style===3;
+ const {origin,half}=mesh,scale=.5*mesh.grid;
+ const grid=uv?p:p.map(v=>origin.map((n,i)=>(1+(v[i]-n)/half[i])*scale));
+ const normal=uv?null:vgFaceNormal(grid);
+ const length=uv?1:Math.hypot(...normal);
  if(!length)return [];
  const lines=[];
- for(let axis=0;axis<3;axis++){
-  // Fade lines for coordinates that are nearly constant on this face.
-  const t=Math.max(0,Math.min(1,(Math.abs(normal[axis])/length-.55)/.3));
+ for(const axis of uv?[3,4]:[0,1,2]){
+  // Fade lines for world coordinates that are nearly constant on this face.
+  const t=uv?0:Math.max(0,Math.min(1,(Math.abs(normal[axis])/length-.55)/.3));
   const alpha=1-t*t*(3-2*t);
   if(alpha<.01)continue;
-  const coords=grid.map(v=>v[axis]),segments=[],last=Math.floor(Math.max(...coords));
-  for(let level=Math.floor(Math.min(...coords))+1;level<=last;level++){
-   const crossings=[];
-   for(let i=0;i<p.length;i++){
-    const j=(i+1)%p.length,a=coords[i],b=coords[j];
-    if((a<level)===(b<level))continue;
-    const u=(level-a)/(b-a);
-    crossings.push(p[i].map((n,k)=>n+u*(p[j][k]-n)));
-   }
-   if(crossings.length===2)segments.push(crossings);
-  }
-  if(segments.length)lines.push({alpha,segments});
+  let lo=Infinity,hi=-Infinity;
+  for(const v of grid){lo=Math.min(lo,v[axis]);hi=Math.max(hi,v[axis]);}
+  if(Math.floor(lo)===Math.floor(hi))continue;
+  lines.push({alpha,axis,grid,first:Math.floor(lo)+1,last:hi});
  }
  return lines;
 }
 function drawSurfaceMesh(e,mesh,polygons,arr){
  const rgb=hexRgb(e.color),alpha=entryAlpha(e),fillAlpha=mesh.opacity*alpha;
- const worldGrid=mesh.gridStyle===2;
- if(worldGrid)mesh.canvasGrid??=mesh.polygons.map(({p})=>surfaceGridLines(p,mesh));
+ const style=vgSurfaceGridStyle(mesh,e);
+ let lines;
+ if(style>=2){
+  mesh.canvasGrid??={};
+  lines=mesh.canvasGrid[style]??=mesh.polygons.map(({p})=>surfaceGridLines(p,mesh,style));
+ }
  const stroke=mesh.grid?`rgba(${rgb.join(',')},${.14*alpha})`:null;
- const gridRgb=worldGrid?rgb.map(v=>Math.round(v*.8+51)).join(','):null;
+ const gridRgb=lines?rgb.map(v=>Math.round(v*.8+51)).join(','):null;
+ const gridStroke=mesh.hasUV?`rgba(${gridRgb},${.2*alpha})`:null;
+ const fills=new Map();
  for(let i=0;i<polygons.length;i++){
   const {p,shade}=polygons[i],depth=p.reduce((sum,q)=>sum+q[2],0)/p.length;
-  const fill=`rgba(${rgb.map(v=>Math.round(v*shade)).join(',')},${fillAlpha})`;
-  const gridLines=worldGrid?mesh.canvasGrid[i]:null;
-  arr.push({depth,fill,stroke:worldGrid?fill:stroke,p,gridLines,gridRgb,gridAlpha:.2*alpha});
+  const r=Math.round(rgb[0]*shade),g=Math.round(rgb[1]*shade),b=Math.round(rgb[2]*shade);
+  const key=(r<<16)|(g<<8)|b;
+  let fill=fills.get(key);
+  if(!fill){fill=`rgba(${r},${g},${b},${fillAlpha})`;fills.set(key,fill);}
+  const gridLines=lines?.[i];
+  arr.push({depth,fill,stroke:lines?fill:stroke,p,gridLines,gridStroke,gridRgb,gridAlpha:.2*alpha});
  }
 }
 // Keep the settled adaptive sampler for calculus. For navigation, certify
@@ -6657,16 +6727,63 @@ function extruded2DPolygons(entry,kind,ast,raw=null){
  }
  return quads;
 }
+// Grid levels are linear in world/parameter space. Interpolate in screen
+// space with the two camera ray distances to preserve perspective without
+// allocating and reprojecting a pair of 3D points for every crossing.
+function vgTraceGrid(path,p,{axis,grid,first,last}){
+ for(let level=first;level<=last;level++){
+  let found=false,x,y;
+  for(let i=0;i<p.length;i++){
+   const j=(i+1)%p.length,a=grid[i][axis],b=grid[j][axis];
+   if((a<level)===(b<level))continue;
+   const A=p[i],B=p[j],d=(level-a)*B[2],t=d/(d+(b-level)*A[2]);
+   const u=A[0]+t*(B[0]-A[0]),v=A[1]+t*(B[1]-A[1]);
+   if(found){
+    if(x!==u||y!==v){path.moveTo(x,y);path.lineTo(u,v);}
+    break;
+   }
+   found=true;x=u;y=v;
+  }
+ }
+}
 function drawPolygon(q){
  const p=q.p;
  ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)ctx.lineTo(p[k][0],p[k][1]);
  ctx.closePath();ctx.fillStyle=q.fill;ctx.fill();
  if(q.stroke){ctx.strokeStyle=q.stroke;ctx.lineWidth=.55;ctx.stroke()}
- for(const {alpha,segments} of q.gridLines??[]){
-  ctx.beginPath();
-  for(const [a,b] of segments){const A=project3(...a),B=project3(...b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);}
-  ctx.strokeStyle=`rgba(${q.gridRgb},${q.gridAlpha*alpha})`;ctx.lineWidth=.75;ctx.stroke();
+ if(!q.gridLines?.length)return;
+ ctx.lineWidth=.75;
+ if(!q.gridStroke){
+  for(const group of q.gridLines){
+   ctx.beginPath();vgTraceGrid(ctx,p,group);
+   ctx.strokeStyle=`rgba(${q.gridRgb},${q.gridAlpha*group.alpha})`;ctx.stroke();
+  }
+  return;
  }
+ // Apply the shader's antialiasing fade to dense parametric surface grids.
+ // Compute grid units per device pixel from each projected triangle.
+ const [a,b,c]=p,dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
+ const area=Math.abs(dx*ey-dy*ex)*dpr;
+ if(!area)return;
+ ctx.strokeStyle=q.gridStroke;
+ const original=ctx.globalAlpha;
+ let opacity=0;
+ for(const group of q.gridLines){
+  const {axis,grid,alpha}=group;
+  const s=grid[1][axis]-grid[0][axis],t=grid[2][axis]-grid[0][axis];
+  const gx=s*ey-t*dy,gy=t*dx-s*ex;
+  const slope=Math.sqrt(gx*gx+gy*gy)/area;
+  if(slope>=.6)continue;
+  const f=Math.max(0,(slope-.25)/.35);
+  const strength=alpha*(1-f*f*(3-2*f));
+  if(opacity!==strength){
+   if(opacity)ctx.stroke();
+   ctx.beginPath();opacity=strength;ctx.globalAlpha=original*strength;
+  }
+  vgTraceGrid(ctx,p,group);
+ }
+ if(opacity)ctx.stroke();
+ ctx.globalAlpha=original;
 }
 // Parametric curves are sampled over the *visible* mathematical region, not a fixed t interval.
 // Estimate persistent linear drift at +/-2π (periodic components cancel); use it
@@ -7249,14 +7366,23 @@ function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
  const polygons=[];
  const face=p=>{
   if(p.some(v=>!v))return;
-  const [a,b,c]=p,normal=vecCross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
-  if(Math.hypot(...normal)>0)polygons.push({p,shade:implicitSurfaceShade(p)});
+  const normal=vgFaceNormal(p),length=Math.hypot(...normal);
+  if(length>0)polygons.push({p,shade:implicitSurfaceShade(p,normal,length)});
  };
  if(!solid){
   for(let i=0;i<boxes.length;i++){
    const box=useViewport?vgSurfaceWindow(limits[i],boxes[i],p=>sample(p,false,false),world,evaluatePoint.vgAffine):boxes[i];
    const values=vgSurfaceGrid(box,steps,ruling,world,sample);
-   const rows=values[1].map(v=>values[0].map(u=>sample([u,v],true)));
+   // Carry grid coordinates alongside XYZ so vgClipTileEdge interpolates
+   // both at the same crossing. Never mutate the shared evaluator samples.
+   const grid=values.map((axis,k)=>{
+    const [lo,hi]=box[k];
+    return axis.map((value,i)=>axis.length===steps+1?i:(value-lo)/(hi-lo)*steps);
+   });
+   const rows=values[1].map((v,j)=>values[0].map((u,i)=>{
+    const p=sample([u,v],true);
+    return p&&[p[0],p[1],p[2],grid[0][i],grid[1][j]];
+   }));
    const mid=values.map(axis=>axis.slice(1).map((value,i)=>(axis[i]+value)/2));
    // Along a certified straight ruling the midpoint validity only needs
    // checking once per curved strip. Grid vertices still check each endpoint.
@@ -7266,6 +7392,9 @@ function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
    });
    for(let j=0;j<rows.length-1;j++)for(let i=0;i<values[0].length-1;i++){
     const a=rows[j][i],b=rows[j][i+1],c=rows[j+1][i+1],d=rows[j+1][i];
+    // Both triangles use the diagonal AC. A hole there leaves no face
+    // for the midpoint test to accept, even if the other corners exist.
+    if(!a||!c||(!b&&!d))continue;
     if(!(strips?strips[ruling===0?j:i]:sample([mid[0][i],mid[1][j]])))continue;
     face([a,b,c]);face([a,c,d]);
    }
@@ -7280,7 +7409,7 @@ function vgParametricModel(entry,kind,world=['x','y','z'].map(bounds)){
   const padded=box.map(([a,b],i)=>[a-step[i]/2,b+step[i]/2]);
   for(const p of extractImplicitSurface(size+2,padded,null,region))polygons.push({p,shade:1});
  }
- return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,region});
+ return rememberSurfaceMesh(surfaceMeshCache,key,{polygons,region,solid:true});
 }
 
 // Rasterize the union of the mapped parameter cells. Sampling a Jacobian
@@ -7382,7 +7511,7 @@ function vgParametricFrames(entry,model){
    }
    if(p.length>=3)polygons.push({p,shade:face.shade});
   }
-  mesh={polygons,grid:model.region?0:quality,gridStyle:0,opacity:model.region?1:.87,origin,half};
+  mesh={polygons,grid:model.region?0:quality,gridStyle:model.solid?0:2,hasUV:!model.solid,opacity:model.region?1:.87,origin,half};
   model.frame={key,mesh};
  }
  if(!mesh.polygons.length)return [];
@@ -8166,7 +8295,7 @@ function vgRequestSamples(task){
 }
 function startImplicitWorker(){
  try{
-  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgIntegrand,vgQuadrature,vgDot,vgProjectionDirection,vgSamples,vgRememberSample,vgVectorOperand,vgVectorScalar,vgComputeExtrema,vgSpatialExtrema,vgCurveExtrema,vgExtremaStep,vgAdaptiveGraphSegments,vgExplicitSamplePoints,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,vgGridEvaluator,vgRefineHeight,heightSurfacePolygons,bounded,implicitSurfaceShade,vecCross];
+  const functions=[vgRealRoot,cardinalTrig,vgReciprocalTrig,vgDoubleFactorial,vgPow,vgMathFunctions,vgCoords,evaluate,evaluateScalarCalculus,vgIntegrand,vgQuadrature,vgDot,vgProjectionDirection,vgSamples,vgRememberSample,vgVectorOperand,vgVectorScalar,vgComputeExtrema,vgSpatialExtrema,vgCurveExtrema,vgExtremaStep,vgAdaptiveGraphSegments,vgExplicitSamplePoints,zeroSetAST,vgEdgeZero,vgContourSampler,extractImplicitSurface,vgBuildTile,vgGridEvaluator,vgRefineHeight,heightSurfacePolygons,bounded,vgFaceNormal,implicitSurfaceShade,vecCross];
   const source=`'use strict';
 ${functions.map(fn=>fn.toString()).join('\n')}
 const FUN=vgMathFunctions(),c=v=>({k:'n',v}),op=(s,a,b)=>({k:'o',s,a,b});
@@ -8765,10 +8894,14 @@ function volumeGeometry(W,H,depth=new Float32Array(W*H),depthOnly=false){
   // containing each crossing, then use the original pixel-centre test
   // with its shared-edge tolerance and perspective-correct depth.
   const dx2=ay-by,dy2=bx-ax,limit=-1e-6*signed;
-  const perspective=mode==='3d';
+  const perspective=mode==='3d',ranges=sx===1?geo.labelRows:geo.labelCols;
   for(let y=y0;y<=y1;y++){
-   const py=y+.5-cy,k0=dy0*py,k1=dy1*py;
    let left=x0,right=x1;
+   if(ranges){
+    left=Math.max(left,ranges.lo[y]);right=Math.min(right,ranges.hi[y]);
+    if(left>right)continue;
+   }
+   const py=y+.5-cy,k0=dy0*py,k1=dy1*py;
    if(dx0){
     const x=cx+(limit-k0)/dx0;
     if(dx0*signed>0)left=Math.max(left,Math.floor(x));else right=Math.min(right,Math.floor(x));
@@ -8804,9 +8937,7 @@ function volumeStrokes(plottable,surfaceFrames,W,H){
 // On the GPU surface path there is no projected Canvas mesh to reuse.
 // Project directly into a triangle fan without allocating a second mesh.
 function vgSurfaceDepth(geo,mesh,alpha){
- const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),focal=unit();
- const hx=viewHalf('x'),hy=viewHalf('y'),hz=viewHalf('z');
- const project=(v,out)=>vgProjectNormalized((v[0]-pan.x)/hx,(v[1]-pan.y)/hy,(v[2]-pan.z)/hz,cy,sy,cp,sp,focal,out);
+ const project=vgSurfaceProjector();
  const a=[0,0,0];let b=[0,0,0],c=[0,0,0];
  for(const {p} of mesh.polygons){
   if(p.length<3)continue;
@@ -10123,6 +10254,7 @@ uniform vec4 uRotation; // cos(yaw), sin(yaw), cos(pitch), sin(pitch)
 uniform vec2 uCamera; // focal length in CSS pixels, camera distance
 uniform vec4 uMaterial;
 uniform float uGrid;
+uniform highp int uGridStyle;
 out vec4 vColor;out float vEdge;out float vHalf;
 out vec3 vGrid;
 void main(){
@@ -10135,7 +10267,7 @@ void main(){
   float z=clamp(0.5-0.5/max(0.05,ray),-0.98,0.98);
   gl_Position=vec4(2.0*uCamera.x*vec2(side,up)/uViewport,z*ray,ray);
   vColor=vec4(uMaterial.rgb*aEdge,uMaterial.a);
-  vGrid=(vec3(aPosition,aDepth)+1.0)*0.5*uGrid;
+  vGrid=uGridStyle==3?vec3(aColor.xy,0.0):(vec3(aPosition,aDepth)+1.0)*0.5*uGrid;
   vEdge=0.0;vHalf=0.0;
  }else{
   gl_Position=vec4(2.0*aPosition.x/uViewport.x-1.0,1.0-2.0*aPosition.y/uViewport.y,aDepth,1.0);
@@ -10147,7 +10279,7 @@ precision highp float;
 in vec4 vColor;in float vEdge;in float vHalf;out vec4 fragColor;
 in vec3 vGrid;
 uniform float uGrid;uniform vec4 uMaterial;uniform float uPixelRatio;
-uniform int uGridStyle; // 0=sampled height, 1=planar height, 2=world-space grid
+uniform highp int uGridStyle; // 0=sampled height, 1=planar height, 2=XYZ, 3=UV
 uniform int uStrokePass; // 0=solid triangles, 1=opaque stroke cores, 2=antialiased edges
 uniform int uPeel; // 0=normal, 1=first transparent layer, 2=subsequent layer
 uniform sampler2D uOpaqueDepth;uniform sampler2D uPreviousDepth;
@@ -10174,8 +10306,8 @@ void main(){
      edge*=1.0-smoothstep(0.55,0.85,abs(normal)/max(length(normal),0.000001));
      gridCoverage=max(max(edge.x,edge.y),edge.z);
    }
-   float lineAlpha=gridCoverage*(uGridStyle==2?0.2:0.16)*uMaterial.a;
-   vec3 gridColor=uGridStyle==2?mix(uMaterial.rgb,vec3(1.0),0.2):uMaterial.rgb;
+   float lineAlpha=gridCoverage*(uGridStyle>=2?0.2:0.16)*uMaterial.a;
+   vec3 gridColor=uGridStyle>=2?mix(uMaterial.rgb,vec3(1.0),0.2):uMaterial.rgb;
    float combined=alpha+lineAlpha*(1.0-alpha);
    color=mix(color,gridColor,lineAlpha/combined);
    alpha=combined;
@@ -10216,27 +10348,31 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
  resetFrame(){batch=null;this.verts=[];this.transVerts=[];this.strokeVerts=[];this.surfaces=[];this.enabled=false;},
  queueSurface(mesh,e){
   const alpha=entryAlpha(e)*mesh.opacity;
-  if(mesh.polygons.length&&alpha>=.002)this.surfaces.push({mesh,alpha,rgb:hexRgb(e.color).map(v=>v/255)});
+  if(mesh.polygons.length&&alpha>=.002)this.surfaces.push({mesh,gridStyle:vgSurfaceGridStyle(mesh,e),alpha,rgb:hexRgb(e.color).map(v=>v/255)});
  },
  surfaceBuffer(mesh){
   if(this.surfaceBuffers.has(mesh))return this.surfaceBuffers.get(mesh);
-  const data=new Float32Array(mesh.polygons.reduce((size,{p})=>size+12*(p.length-2),0));
-  const {origin,half}=mesh;
+  const {origin,half,hasUV}=mesh,stride=hasUV?6:4;
+  const data=new Float32Array(mesh.polygons.reduce((size,{p})=>size+3*stride*(p.length-2),0));
   let i=0;
   for(const {p,shade} of mesh.polygons)for(let j=1;j<p.length-1;j++)for(const v of [p[0],p[j],p[j+1]]){
    data[i++]=(v[0]-origin[0])/half[0];
    data[i++]=(v[1]-origin[1])/half[1];
    data[i++]=(v[2]-origin[2])/half[2];
    data[i++]=shade;
+   if(hasUV){data[i++]=v[3];data[i++]=v[4];}
   }
   const gl=this.gl,vao=gl.createVertexArray(),vbo=gl.createBuffer();
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
   gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  for(const [name,size,offset] of [['aPosition',2,0],['aDepth',1,2],['aEdge',1,3]]){
+  // Surface colour is uniform, so this attribute is free for UVs.
+  const attributes=[['aPosition',2,0],['aDepth',1,2],['aEdge',1,3]];
+  if(hasUV)attributes.push(['aColor',2,4]);
+  for(const [name,size,offset] of attributes){
    const location=this.attributes[name];
-   gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,16,offset*4);
+   gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride*4,offset*4);
   }
-  const buffer={vao,vbo,count:data.length/4};
+  const buffer={vao,vbo,count:data.length/stride};
   this.surfaceBuffers.set(mesh,buffer);
   return buffer;
  },
@@ -10315,11 +10451,11 @@ precision highp float;in vec2 uv;uniform sampler2D image;out vec4 fragColor;void
    const drawSurfaces=surfaces=>{
     if(!surfaces.length)return;
     gl.uniform1i(this.uStrokePass,0);gl.uniform1i(U.uWorld,1);
-    for(const {mesh,alpha,rgb} of surfaces){
+    for(const {mesh,alpha,rgb,gridStyle} of surfaces){
      const {vao,count}=this.surfaceBuffer(mesh);
      gl.bindVertexArray(vao);
      gl.uniform4f(U.uMaterial,...rgb,alpha);
-     gl.uniform1f(U.uGrid,mesh.grid);gl.uniform1i(U.uGridStyle,mesh.gridStyle);
+     gl.uniform1f(U.uGrid,mesh.grid);gl.uniform1i(U.uGridStyle,gridStyle);
      gl.drawArrays(gl.TRIANGLES,0,count);
     }
     gl.bindVertexArray(this.vao);gl.uniform1i(U.uWorld,0);gl.uniform1f(U.uGrid,0);
@@ -10760,6 +10896,7 @@ function draw(fullDetail=false,progress){
   const labelsOnGPU=sceneOnGPU&&vgAxisLabels.length>0;
   const labelsOnCPU=!labelsOnGPU&&(axesOn||axisNumbersOn);
   const surfaceFrames=new Map(),surfacesOnGPU=useGPU('surfaces');
+  const project=surfacesOnGPU?null:vgSurfaceProjector();
   const frame=hasVolume&&renderModes.volume!=='cpu'&&renderModes.depth==='gpu'&&sceneOnGPU?
    {axesEnd:gpuGeometry.strokeVerts.length/9,points:[],pointCount:0}:null;
   for(const {entry:e,kind,region,model} of plottable){try{
@@ -10774,7 +10911,7 @@ function draw(fullDetail=false,progress){
    for(const frame of frames){
     if(surfacesOnGPU)gpuGeometry.queueSurface(frame.mesh,frame.material);
     else{
-     frame.projected=projectSurfaceMesh(frame.mesh);
+     frame.projected=projectSurfaceMesh(frame.mesh,project);
      drawSurfaceMesh(frame.material,frame.mesh,frame.projected,renderables);
     }
    }
@@ -11769,6 +11906,7 @@ function validateProject(doc){
   if(!Array.isArray(rows)||rows.length>2000)throw new Error('Invalid expression or constant list.');
   for(const e of rows){
    if(!e||!Number.isSafeInteger(e.id)||e.id<0||e.id>=Number.MAX_SAFE_INTEGER-2001||seen.has(e.id)||typeof e.text!=='string'||e.text.length>20000||typeof e.color!=='string'||typeof e.show!=='boolean')throw new Error('Invalid or duplicate expression entry.');
+   if(e.surfaceGrid!=null&&!['cartesian','parametric'].includes(e.surfaceGrid))throw Error('Invalid surface grid.');
    if(e.factorAnswer!=null&&typeof e.factorAnswer!=='boolean')throw Error('Invalid Factor setting.');
    if(e.extrema!=null&&typeof e.extrema!=='boolean')throw new Error('Invalid Extrema setting.');
    if(e.extremaLabelOverrides!=null&&(!Array.isArray(e.extremaLabelOverrides)||e.extremaLabelOverrides.some(p=>
