@@ -20,7 +20,7 @@ async function trial(browser,file,name,cpu){
  });
  const html=fs.readFileSync(file,'utf8')
   .replace('const values=vgSurfaceGrid(', "console.log('Orbit work: sample');const values=vgSurfaceGrid(")
-  .replace('const buffer={vao,vbo,count:data.length/4}',"console.log('Orbit work: upload');const buffer={vao,vbo,count:data.length/4}")
+  .replace('this.surfaceBuffers.set(mesh,buffer);',"console.log('Orbit work: upload');this.surfaceBuffers.set(mesh,buffer);")
   .replace('self.postMessage(vgComputeExtrema(',"console.log('Orbit work: extrema');self.postMessage(vgComputeExtrema(");
  await page.route('http://localhost:4321/',r=>r.fulfill({contentType:'text/html',body:html}));
  await page.addInitScript(()=>localStorage.setItem('vectorgraph-v1',JSON.stringify({mode:'3d',expressions:[],constants:[]})));

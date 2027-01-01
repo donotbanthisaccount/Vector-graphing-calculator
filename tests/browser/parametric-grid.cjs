@@ -4,11 +4,18 @@ const fs=require('node:fs'),path=require('node:path');
 const current=path.resolve(__dirname,'../../index.html');
 const surface=String.raw`\vec{r}(u,v)=u\hat{i}\cos v+v\hat{j}\sin u+\sqrt{v}\hat{k}`;
 
-async function open(browser,file){
+async function open(browser,file,track=false){
  const page=await browser.newPage({viewport:{width:1030,height:550}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('http://localhost:4321/',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8')}));
+ let html=fs.readFileSync(file,'utf8');
+ const work=[];
+ if(track){
+  page.on('console',m=>{if(m.text().startsWith('Grid work:'))work.push(m.text())});
+  html=html.replace('const values=vgSurfaceGrid(', "console.log('Grid work: sample');const values=vgSurfaceGrid(")
+   .replace('this.surfaceBuffers.set(mesh,buffer);',"console.log('Grid work: upload');this.surfaceBuffers.set(mesh,buffer);");
+ }
+ await page.route('http://localhost:4321/',r=>r.fulfill({contentType:'text/html',body:html}));
  await page.addInitScript(()=>{
   if(!localStorage.getItem('vectorgraph-v1'))localStorage.setItem('vectorgraph-v1',JSON.stringify({mode:'3d',expressions:[],constants:[]}));
  });
@@ -16,18 +23,17 @@ async function open(browser,file){
  await idle(page);
  await page.evaluate(()=>document.fonts.ready);
  assert.deepEqual(errors,[]);
- return {page,errors};
+ return {page,errors,work};
 }
 const idle=page=>page.waitForFunction(()=>!drawPending&&!vgNavigation.busy&&!vgNavigation.finishing&&!implicitJobs.current);
 
 async function check(browser){
- const {page,errors}=await open(browser,current);
+ const {page,errors,work}=await open(browser,current,true);
  await page.evaluate(text=>{
   expressions=[text,'1+2','(1,2,3)','r(t)=<t,t,t>','F(x,y)=<-y,x>','V(u,v,w)=<u,v,w>'].map((text,i)=>({text,id:i+1,color:'#e7d17a',show:i===0}));
-  span=2;yaw=0;pitch=.087;rebuildDefinitions();renderRows();draw();
-  const sample=vgSurfaceGrid;
-  window.samples=0;vgSurfaceGrid=(...args)=>{samples++;return sample(...args)};
+  span=2;yaw=0;pitch=.087;rebuildDefinitions();renderRows();schedule();
  },surface);
+ await idle(page);
  const row=page.locator('#expressions .expr').first();
  const buttons=row.locator('.vg-surface-grid button');
  assert.equal(await page.locator('.vg-surface-grid').count(),1);
@@ -66,20 +72,32 @@ async function check(browser){
   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)));
  });
+ // Check the actual worker before inspecting buffers and label masks
+ // directly in the foreground fallback.
+ assert(await page.evaluate(()=>!!vgNavigation.settledView));
+ assert(work.includes('Grid work: sample')&&work.includes('Grid work: upload'));
+ const initial=await pixels();
+ work.length=0;
+ await cartesian.click();await idle(page);
+ assert.notDeepEqual(await pixels(),initial);
+ await wavy.click();await idle(page);
+ assert.deepEqual(await pixels(),initial);
+ assert.deepEqual(work,[],'Grid selection rebuilt worker geometry');
+ await page.evaluate(()=>{vgReleaseViewWorker();window.Worker=undefined});
  for(const renderer of ['gpu','cpu']){
   await page.evaluate(renderer=>{
    renderModes.surfaces=renderer;draw();
    window.buffer=[...gpuGeometry.surfaceBuffers.values()][0];
    if(renderer==='gpu'&&!buffer)throw Error('Missing GPU surface');
   },renderer);
-  const original=await pixels();
+  const original=await pixels();work.length=0;
   await cartesian.click();await idle(page);
   assert.deepEqual(await pressed(),['false','true']);
   assert.notDeepEqual(await pixels(),original,renderer+' grid did not change');
   await wavy.click();await idle(page);
   assert.deepEqual(await pressed(),['true','false']);
   assert.deepEqual(await pixels(),original,renderer+' grid did not restore');
-  assert.equal(await page.evaluate(()=>samples),0,'Grid selection resampled the surface');
+  assert.deepEqual(work,[],'Grid selection rebuilt foreground geometry');
   if(renderer==='gpu'){
    assert(await page.evaluate(()=>gpuGeometry.surfaceBuffers.size===1&&[...gpuGeometry.surfaceBuffers.values()][0]===buffer),'Reuploaded GPU buffer');
   }else{
